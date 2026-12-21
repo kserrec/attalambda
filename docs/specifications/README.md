@@ -121,8 +121,8 @@ specification bytes are preserved. Before these amendments, the hashes were
 The Terminal Line Input Amendments (2026-09-14) incorporate the
 [authorized input contract](../terminal-input-spec.md). They add only unary
 `read-line UNIT` and its standard-input host operation, preserving every
-earlier specification byte. Implementation is tracked in PLAN.md; this
-feature is not present in the published 0.7.0 binary. Before these amendments,
+earlier specification byte. Line input shipped with the interactive shell in
+[0.8.0](../releases/0.8.0.md). Before these amendments,
 the respective hashes were `382e2ff41b46deff3f5dd9d519d47e323155016d6ea6e59c3009301de5bf9386`,
 `4ad64530f84bb96fb37424318a631b022a7cc7ec9a0f44e0f4a4ed3ed3834be3`,
 `c97a8e9527fe495b27c03f879f49773e7da51bf7762751a9beecfc1e1f2f5142`.
@@ -131,17 +131,15 @@ The Interactive Tooling Amendments (2026-09-14) incorporate the
 [authorized REPL contract](../interactive-implementation-spec.md) without
 changing any earlier canonical bytes. They authorize exact private shell/module
 scaffolding, preserve absolute object-language purity and the sole host, and
-add no public language operation. Implementation and candidate verification are
-tracked in PLAN.md; publication remains unauthorized. Before these amendments,
+add no public language operation. Before these amendments,
 the respective hashes were `cf91183a48194707c48f33d4dde83030475b34c8c2e72ad3491e588e642459a1`, `63acc294b842f9bb7d01495fa5239b84d9cfcea8bcc6ab56c0f3d7048d7ef6c7`, `1afb240d197d268b1b7e8e73d8396c3420aa8132d195ccf17ea61e45e846d8cd`.
 
 Implementation record: the exact source classes and observed module/session
 mechanism are described in [ARCHITECTURE.md](../../ARCHITECTURE.md#frontend-runner-and-observation).
-The session uses fixed language declarations and fresh runtime instances;
-source, editor, history, and result observation remain separate tooling roles.
-Completion and standalone candidate verification remain open. No additional
-canonical amendment or change to the preceding contract is made by this record.
-
+The session uses fixed language declarations and fresh runtime instances.
+Source, editor, history and result observation remain separate tooling roles.
+The [0.8.0 acceptance record](../ACCEPTANCE.md#published-080--interactive-attalambda)
+covers completion, terminal behavior and the relocated Linux download.
 
 ## Optional Static Checking Amendments (2026-09-17)
 
@@ -150,8 +148,9 @@ optional standalone-file inference/checking and its narrowly classified private
 frontend/launcher scaffolding. These appended amendments supersede earlier
 exclusions only within that scope. They do not change runtime typing, grammar,
 representations, host capabilities, public expression bindings, or ordinary
-execution. The command is planned, not implemented or published; the active
-[plan](../../PLAN.md) records the baseline and subsequent steps.
+execution. Optional `--check` shipped in [0.9.0](../releases/0.9.0.md).
+The [contract inventory](../static-checking-contracts.md) distinguishes
+complete from partial contracts for the current public bindings.
 
 Every preceding canonical byte is preserved. The hashes immediately before
 these amendments were:
@@ -160,22 +159,26 @@ these amendments were:
 - `02-type-tags-and-absolute-lambda-purity.md`: `1223746f4b281195ee2a4bf2543b021067c6e73069098a7dd52340c36ad22d65`.
 - `03-canonical-public-naming-and-host-isolation.md`: `afb63b2a8a85ad77b91dc5c77059263ec617745bde4e077d0ad504e96358ee37`.
 
-The supplied specification is saved verbatim with SHA-256
+Commit `8bde48d` saved the supplied specification verbatim with SHA-256
 `56aa3e0e8ef7688b439168e8f382698dcafa9e8f043097241fb29f588299f6c0`.
-Phase 0 changes only planning and contracts; later implementation must satisfy
-the unchanged structural gates and each specified acceptance checkpoint.
+Commit `f3afa42` trimmed the report example and related requirements.
+The supporting document now has SHA-256
+`d8a8054dfa0df6558b19daa1e3f145d134db1e6b64ea63528d5ab6e73cc3d190`.
+Phase 0 covered planning and contracts. The
+[implementation record](../../PLAN.md#static-checking) documents the
+structural checks and acceptance checkpoints that followed.
 
 ## List Eliminator and Comparable Checkers Amendments (2026-09-19)
 
-The comparable-checkers specification (assigned 2026-09-19, kept outside the
-repository)
+The comparable-checkers specification assigned on 2026-09-19
 authorizes one public List eliminator, `list-case`, and a selectable static
 type system (`--check=hm`, the unchanged default, and `--check=simple`,
 monomorphic definitions over the same polymorphic library). These appended
 amendments to the core-language and canonical-naming documents change no
 earlier canonical byte; the type-tag addendum is unchanged. The runtime gains
-only `list-case`, built from existing pure pieces. Implementation is tracked
-in [PLAN.md](../../PLAN.md); merge and publication await separate approval.
+only `list-case`, built from existing pure pieces. Both changes shipped in
+[0.10.0](../releases/0.10.0.md). See the
+[type-system comparison](../API.md#type-systems) for example reports.
 
 The hashes immediately before these amendments were:
 
@@ -190,4 +193,7 @@ The amendments as first committed linked to a saved copy of that specification
 (`e384705f05041b3490a8b4bb6919688b275215557a6bacf1e5b9edc180efce4f` and
 `86a5be4cf3bd8580a180809aa8d281beb7f6dbaa30462d25d91fb02704fa2c79`). The copy
 was removed from the repository and the link text replaced by a plain
-reference; only that sentence changed, and the table shows the current hashes.
+reference. Release preparation commit `c4389a8` restored the original supporting copy
+at `docs/comparable-checkers-spec.md`. The canonical amendment text still
+reflects the earlier removal. The three hashes above cover the canonical
+documents only.

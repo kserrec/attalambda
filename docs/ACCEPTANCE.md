@@ -2,10 +2,25 @@
 
 This is the compact evidence map for the implemented language. The three
 [language specifications](specifications/README.md) define the contract; tests
-and structural checkers show how the repository enforces it. Historical phase
-completion is recorded in [`PLAN-ARCHIVE.md`](../PLAN-ARCHIVE.md), and binary
+and structural checkers show how the repository enforces it. The
+[plan index](../PLAN.md#historical-plans) links to completed phases. Binary
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
+
+## Published 0.10.0 — List elimination and selectable static checking
+
+The [publication record](../HANDOFF.md) identifies `a370b48` as the build
+commit and records 106 test files, 27,097 reported Racket tests, 49 Python
+terminal methods, the 40-module purity check and the repository boundary
+check. The [release notes](releases/0.10.0.md) cover compatibility.
+
+| Behavior | Executable evidence |
+| --- | --- |
+| `list-case` evaluates only the selected branch and passes head and tail to a curried callback. | [List tests](../tests/lists-test.rkt) cover partial application, laziness and Errors. [Language tests](../tests/language-test.rkt) exercise the public name and callback Error frames. |
+| Both systems infer `List(Rat) -> Rat` for a sum using `list-case`. Empty-list Errors keep the equivalent `head` and `tail` implementation partial. | [List inference](../tests/static-lists-test.rkt) and [system comparisons](../tests/static-simple-system-test.rkt) check both outcomes. [Catalog tests](../tests/static-contracts-test.rkt) compare public exports against the [130 audited contracts](static-checking-contracts.md). |
+| Plain `--check` agrees with `--check=hm`. Under `simple`, later uses can constrain earlier definitions. Unknown system names exit 64. | [Launcher tests](../tests/static-cli-test.rkt) check report bytes, line numbers, signatures and statuses. [Callable tests](../tests/static-incomplete-callables-test.rkt) retain input conflicts when an argument is unproved. |
+| File runs ignore adjacent bytecode, reject reader extensions and report source positions and interruptions. | [Runner tests](../tests/runner-test.rkt) check diagnostics, exit status and absence of unintended effects. |
+| File replacement is atomic and TCP listeners enable address reuse. | [File tests](../tests/file-host-test.rkt) cover failed renames, permissions and symbolic links. [TCP tests](../tests/tcp-host-test.rkt) rebind a closed loopback port. |
 
 ## Published 0.9.0 — optional static checking
 
@@ -243,7 +258,7 @@ passed exact source-launcher probes. Evidence is recorded in
 | Char is a byte-valued character, Byte has exactly 256 values, String is `List Char`, and binary payloads are `List Byte`. | [`chars-test.rkt`](../tests/chars-test.rkt), [`byte-test.rkt`](../tests/byte-test.rkt), [`strings-test.rkt`](../tests/strings-test.rkt), [`codec-test.rkt`](../tests/codec-test.rkt), and real file/TCP host tests cover canonical conversion and byte-exact round trips. |
 | Unit carries successful no-value results; Option represents expected absence; Map is persistent and pure. | [`unit-test.rkt`](../tests/unit-test.rkt), [`option-test.rkt`](../tests/option-test.rkt), and [`map-test.rkt`](../tests/map-test.rkt) cover tags, operations, contracts, laziness, persistence, and custom equality. |
 | Effects construct typed requests and invoke only the injected unary host. | [`stdout-test.rkt`](../tests/stdout-test.rkt), [`files-test.rkt`](../tests/files-test.rkt), [`tcp-test.rkt`](../tests/tcp-test.rkt), and [`exit-test.rkt`](../tests/exit-test.rkt) use fake-host traces to pin request shape, order, validation precedence, and one invocation. |
-| The host implements exactly stdout, whole-file I/O, blocking TCP, and explicit exit. | [`host-test.rkt`](../tests/host-test.rkt), [`file-host-test.rkt`](../tests/file-host-test.rkt), and [`tcp-host-test.rkt`](../tests/tcp-host-test.rkt) exercise all ten routes, native failures, binary data, partial writes, bounds, handles, cleanup, and nonreturning exit in child processes. |
+| The host implements eleven operations covering stdout, line input, whole-file I/O, blocking TCP and explicit exit. | [Host](../tests/host-test.rkt), [input stream](../tests/stdin-stream-test.rkt), [file](../tests/file-host-test.rkt), [TCP](../tests/tcp-host-test.rkt) and [exit](../tests/exit-test.rkt) tests cover the routes, native failures, byte preservation, partial writes, bounds, cleanup and process termination. |
 | Only Rat 0/1 can request exit; pure programs decide fatal versus recoverable failure. | [`exit-test.rkt`](../tests/exit-test.rkt) proves pure validation, Error bubbling, invalid-argument non-dispatch, and fake-host laziness. [`runner-test.rkt`](../tests/runner-test.rkt) proves exact silent OS statuses 0/1, unchanged no-exit Error/Err completion at 0, missing-file Err choices, unselected exit, and before/after effect ordering. |
 | Pure HTTP values, incremental framing/accumulation, parsing/rendering, routing, and the sequential server stay lambda-built. | [`http-test.rkt`](../tests/http-test.rkt) and [`http-server-test.rkt`](../tests/http-server-test.rkt) cover every nonempty two-chunk split, byte-at-a-time input, delimiter overlaps, exact/over-cap requests, EOF, trailing data, failures, cleanup, re-forcing, and real loopback behavior. Source inspection proves no incomplete-chunk full parse or repeated old-prefix append/recount. |
 | A source file runs through the public language without exposing loader machinery. | [`runner-test.rkt`](../tests/runner-test.rkt), [`language-test.rkt`](../tests/language-test.rkt), and [`milestone-two-acceptance-test.rkt`](../tests/milestone-two-acceptance-test.rkt) cover paths, diagnostics, one load, public examples, effects, Error/Err completion, and the foundational values together. |
@@ -254,9 +269,9 @@ passed exact source-launcher probes. Evidence is recorded in
 | --- | --- | --- |
 | Definition and producer export of `host` | [`runtime/host.rkt`](../runtime/host.rkt) | The boundary checker requires exactly one definition and sole export, locks its imports and vocabulary, and rejects another producer. |
 | Deterministic lambda/host conversion | [`runtime/codec.rkt`](../runtime/codec.rkt), imported in production only by the host | Exact exports and imports are checked; the codec has no effects or registry. Codec tests prove canonical conversion, malformed-value rejection, and cycle handling. |
-| Native stdout, filesystem, DNS, TCP, handle registry, failure mapping, and program-requested exit | [`runtime/host.rkt`](../runtime/host.rkt) | Closed imports, host-only primitives, dispatcher vocabulary, and production-wide scans reject the capabilities elsewhere. Real-host suites exercise each route. Runner-native exit has only its separate launcher role. |
+| Native stdout, line input, filesystem, DNS, TCP, handle registry, failure mapping, and program-requested exit | [`runtime/host.rkt`](../runtime/host.rkt) | Closed imports, host-only primitives, dispatcher vocabulary, and production-wide scans reject the capabilities elsewhere. Real-host suites exercise each route. Runner-native exit has only its separate launcher role. |
 | Request construction and all higher computation | [`effects/`](../effects) | The expanded purity scanner permits only pure core/effect dependencies and application of the injected unary host argument. Fake-host tests pin canonical requests. |
-| Public binding of that host to the ten wrappers | [`lang/expander.rkt`](../lang/expander.rkt) | Exact facade imports/exports and fixed injection definitions allow this module to import and re-export the host without direct operating-system capability. The sole public `exit` spelling is pinned to its export; helper/template native uses, including nested syntax-data containers, are rejected. |
+| Public binding of that host to the eleven direct wrappers | [`lang/expander.rkt`](../lang/expander.rkt) | Exact imports, exports and injection definitions pin each wrapper to the same host. Generic `print` receives the existing stdout wrapper. Only the public export may use the name `exit`, including in nested syntax data. |
 | Process launch and one requested module load | [`runner/attalambda.rkt`](../runner/attalambda.rkt) | The non-exporting runner validates only its requested source, emits fixed diagnostics, imports neither host nor codec, observes no lambda value, and is unreachable from production computation. |
 | Observation, tests, and repository checks | [`readers/`](../readers), [`tests/`](../tests), and [`tooling/`](../tooling) | These nonproduction classes are inventoried separately. Reader capability is constrained, unknown source locations fail closed, and production dependencies on support code are rejected. |
 
@@ -273,9 +288,11 @@ suite checks all build/consumer scripts and the CI workflow. The Linux consumer
 then verifies a real archive in digest-pinned Ubuntu 24.04 without Racket or a
 checkout, including checksum, guide commands, relocation, stdout, file/TCP/HTTP
 behavior, explicit/default program statuses, and the complete public List API
-with Char literals and ordinary identifiers. Fixed launcher failures are
-covered by the source runner suite; they are not claimed as Linux consumer
-cases.
+with Char literals and ordinary identifiers. The
+[Linux archive test](../tooling/test-linux-distribution.sh) also compares both
+static systems, checks a recursive `list-case` sum and verifies its printed
+result before and after relocation. The source runner suite covers the
+complete set of launcher failures.
 
 The 0.3.0 publication used release commit `1b51603` and annotated tag
 `v0.3.0`. Its sole binary archive is 13,938,743 bytes with SHA-256

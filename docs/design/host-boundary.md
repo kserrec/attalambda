@@ -83,7 +83,7 @@ automatically.
 | `stdout String` | String bytes | `Ok(UNIT)` after write and flush |
 | `read-line` | no request arguments; public call is `read-line UNIT` | `Ok(Some(String))`, or `Ok(NONE)` at end of input |
 | `read-file String` | path bytes must be UTF-8 | `Ok(List Byte)` with the complete file |
-| `write-file String (List Byte)` | UTF-8 path and byte payload | `Ok(UNIT)` after truncating replacement |
+| `write-file String (List Byte)` | UTF-8 path and byte payload | `Ok(UNIT)` after atomic replacement |
 | `tcp-connect String Rat` | nonempty UTF-8 hostname; whole port 1..65535 | `Ok(Rat)` connection handle |
 | `tcp-listen String Rat Rat` | UTF-8 interface; whole port 0..65535; whole backlog 1..65535 | `Ok(List)` containing handle Rat and bound-port Rat |
 | `tcp-accept Rat` | positive whole listener handle | `Ok(Rat)` connection handle |
@@ -230,11 +230,17 @@ Path and TCP name Strings are the exception: the host interprets their bytes
 as UTF-8. Invalid encoding returns `invalid-text`. Host rejection of a decoded
 path returns the applicable closed filesystem code.
 
-Relative paths use the process's current directory; absolute paths are
-allowed. Host-default symlink traversal applies. `read-file` reads the complete
-file. `write-file` creates a missing file or truncates and replaces an existing
-one. It creates no parent directory and is not atomic, so a failed write may
-leave a partial file.
+Relative paths use the process's current directory. Absolute paths are
+allowed. `read-file` follows symbolic links and reads the complete file.
+
+Since [0.10.0](../releases/0.10.0.md), `write-file` writes a temporary file
+in the destination directory and atomically renames it into place. The
+parent directory must exist. When replacing a regular file, the host copies
+its permission bits to the temporary file. A failure before the rename
+leaves the destination intact. If the final path component is a symbolic
+link, the rename replaces the link itself with a regular file. The former
+target keeps its contents. See [`perform-write-file`](../../runtime/host.rkt)
+and the [file tests](../../tests/file-host-test.rkt).
 
 `stdout` writes raw String bytes to the current output port and flushes before
 returning. It appends nothing and does not write stderr.
@@ -258,6 +264,9 @@ shutdown, but normal language paths still close handles explicitly.
 The TCP API is synchronous and blocking. It has no timeout argument,
 half-close, readiness, TLS, UDP, asynchronous operation, production thread, or
 cancellation surface. Hostname resolution is part of `tcp-connect`.
+In 0.10.0, `tcp-listen` enables address reuse. The
+[loopback test](../../tests/tcp-host-test.rkt) closes an accepted connection
+and its listener, then binds a new listener to the same port.
 
 ## Laziness and order
 
@@ -287,9 +296,10 @@ and scaffolding failures; only the host performs program-requested exit.
 
 The real host has the launching process's relevant authority. An AttaLambda
 program can read standard input, write stdout, read permitted files, create
-or truncate permitted paths including symlink targets, resolve names, connect to permitted remote TCP
-endpoints, bind permitted local ports, and terminate its own process with
-status 0 or 1. Users must inspect and trust a program before running it.
+or replace files in writable directories, resolve names, connect to permitted
+remote TCP endpoints, bind permitted local ports, and terminate its own
+process with status 0 or 1. Users must inspect and trust a program before
+running it.
 
 The closed host does not expose environment enumeration, subprocesses, shell
 commands, dynamic loading, evaluation, namespaces, FFI, directory listing or

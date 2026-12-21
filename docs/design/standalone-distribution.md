@@ -6,14 +6,11 @@ is defined by the [specifications](../specifications/README.md); the
 [host-boundary design](host-boundary.md) defines the effects available to a
 running program.
 
-The current published release is 0.9.0, adding optional static checking without
-running the program. It retains runtime line input, the interactive shell,
-the four small Lisp sugars, twelve pure value renderers
-and generic `print` through the existing stdout capability, pure `rec`,
-rejection of recursive module bindings, explicit exit, lowercase public
-callables, ASCII Char literals, and the complete List library. The
-[0.9.0 release notes](../releases/0.9.0.md) describe checking and compatibility;
-the release ledger records published artifacts.
+The [0.10.0 release](../releases/0.10.0.md) adds `list-case` and selectable
+static checking. It also changes file-run diagnostics, file replacement
+and TCP address reuse. The [API reference](../API.md) describes the complete
+public surface. The [release ledger](#public-release-ledger) records the
+published artifacts.
 
 ## Current public support
 
@@ -41,10 +38,6 @@ the corresponding downloaded-user path.
 
 ## Source and command contract
 
-Optional static checking is released in 0.9.0. The exact source, archive and
-public-download consumer identities are recorded in the release ledger below
-and the current handoff. Earlier local candidates remain historical evidence.
-
 [`runner/attalambda.rkt`](../../runner/attalambda.rkt) implements the complete
 command surface:
 
@@ -53,8 +46,11 @@ attalambda
 attalambda --no-history
 attalambda --repl
 attalambda --repl --no-history
+attalambda --no-history --repl
 attalambda FILE.attl
 attalambda --check FILE.attl
+attalambda --check=hm FILE.attl
+attalambda --check=simple FILE.attl
 attalambda --help
 attalambda --version
 ```
@@ -66,7 +62,12 @@ supports only file/help/version. `--repl` explicitly permits transcripts;
 without it, no-file startup requires terminal stdin and stderr. See the
 [shell contract and statuses](../API.md#interactive-shell).
 
-`--check` accepts exactly one source path and no accompanying flags. It uses
+Optional checking first shipped in 0.9.0. In 0.10.0, `--check` and
+`--check=hm` select the same type system. `--check=simple` gives each user
+binding one type across all its uses. Both systems retain polymorphic
+built-ins. Any other system name is command misuse (64).
+
+Each check form accepts exactly one source path and no accompanying flags. It uses
 the same source validation and restricted reader, then expansion-only type
 inference over the captured snapshot. It does not instantiate/evaluate the user
 module, perform program effects, consume answers, or access shell history.
@@ -90,12 +91,14 @@ A runnable source has these properties:
   evaluator, or literal implementation.
 - Relative and absolute paths, spaces, and non-ASCII path characters are
   supported. The launcher leaves the caller's working directory unchanged.
-- File mode loads exactly the supplied source once; checking analyzes its one
-  validated snapshot without instantiation. Neither performs project,
+- File mode compiles the supplied source directly, ignoring adjacent compiled
+  bytecode. The module reader disables reader extensions, nested language
+  declarations and compiled input. Checking analyzes the validated snapshot
+  without instantiation. Neither mode performs project,
   import, package, directory, or network discovery.
 
-A path component is refused, case-insensitively, when its name matches
-`(^|\.)env($|\.)`. The launcher checks both supplied components and resolved
+A path component is refused, case-insensitively, when its name is `.env`
+or starts with `.env.`. The launcher checks both supplied components and resolved
 parent components before reading source content. It may inspect only the path
 metadata needed to make that decision. The original command-line spelling is
 always the public diagnostic name.
@@ -140,6 +143,7 @@ Launcher-controlled completion uses this table:
 | `65` | invalid source | suffix, declaration, encoding, read, syntax, or expansion failure |
 | `66` | unavailable/refused input | forbidden path, symlink, missing path, nonregular input, or inspection/read failure |
 | `70` | unexpected launcher failure | a catchable Racket failure outside the preceding classes and approved host Results |
+| `130` | interrupted | a caught Ctrl+C during file execution |
 
 Checking has separate success semantics: 0 means FULL PASS plus successful
 report emission/flush, 1 means a static FAIL, and 2 means PARTIAL. It retains
@@ -185,7 +189,7 @@ The exact reasons are:
 | --- | ---: | --- |
 | command misuse | 64 | `expected attalambda [--repl] [--no-history], attalambda FILE.attl, attalambda --check FILE.attl, attalambda --check=SYSTEM FILE.attl, attalambda --help, or attalambda --version` |
 | implicit nonterminal startup | 64 | `a terminal is required; use attalambda --repl for redirected source` |
-| forbidden path | 66 | `refused source path because dotenv files are never read` |
+| forbidden path | 66 | `refused source path because dotenv files are never loaded as source` |
 | wrong extension | 65 | `source file name must end in lowercase .attl` |
 | source symlink | 66 | `refused symbolic-link source; choose a regular .attl file` |
 | uninspectable metadata | 66 | `source path could not be inspected` |
@@ -195,10 +199,14 @@ The exact reasons are:
 | malformed declaration | 65 | `line 1 must be exactly #lang attalambda` |
 | invalid encoding | 65 | `source is not valid UTF-8` |
 | reader failure | 65 | `source could not be read; check delimiters and UTF-8 encoding` |
+| duplicate definition | 65 | `duplicate definition: IDENTIFIER` |
+| self-reference in `def` | 65 | `recursive def binding is not allowed; use rec for self recursion` |
+| definition cycle | 65 | `module-binding recursion is forbidden; rec supports only self recursion` |
 | unavailable identifier | 65 | `unknown AttaLambda name: IDENTIFIER` |
 | unsupported datum | 65 | `unsupported literal; only exact Rat, String, and ASCII Char literals are supported` |
 | other expansion failure | 65 | `source has invalid syntax` |
 | unexpected failure | 70 | `unexpected launcher failure; verify the AttaLambda installation` |
+| interrupted file run | 130 | `interrupted` |
 
 No exception message, stack trace, package path, checkout path, or build path
 is copied into a diagnostic.
@@ -271,8 +279,7 @@ different syntax, so build tooling checks this closed projection:
 | `0.9.0` | `0.9` |
 | `0.10.0` | `0.10` |
 
-A new version state requires an explicit plan change. Kyle authorized the
-completed 0.9.0 release after its verified local candidate and independent review.
+A new version state requires an explicit plan change.
 The release ledger records observed publication and public-download verification.
 Completed releases do not authorize another release.
 
@@ -338,10 +345,8 @@ then runs that exact image ID without network access, as a non-root user with
 a read-only root filesystem and the existing capability/process/memory limits.
 The consumer has no Racket command or source checkout and receives only the
 archive, checksum, self-contained shell harness, and `interactive_pty.py`.
-The clean merged release from `f309199` and its fresh public download pass this
-isolated consumer, including all 25 terminal/transcript methods at both
-extraction paths. The [release notes](../releases/0.8.0.md) record its exact hashes and the
-[handoff](../../HANDOFF.md) records runtime, commands and completed review.
+The [handoff](../../HANDOFF.md) records the runtime, commands and consumer
+results for the published builds.
 Existing checks verify the checksum,
 layout, permissions, manifest, legal bytes, guide commands, version/help,
 stdout, byte-exact file-example round-trip, TCP/HTTP loopback behavior, and
@@ -358,6 +363,10 @@ networking is disabled; only ephemeral loopback service is used. Added checks
 exercise saved runtime input, byte preservation, EOF, the documented snapshot
 transcript, and the actual executable's CLIProbe/TranscriptProbe terminal cases
 before and after relocation. Source-only Racket probe classes are excluded.
+At both paths the consumer compares plain `--check` with `--check=hm` on
+the same file, checks the conflicting uses of `identity` under
+`--check=simple`, and rejects an unknown system. It checks a recursive
+`list-case` sum under both systems and runs the program to verify the output.
 The terminal invocations use `LC_ALL=C.UTF-8` to match their UTF-8 input with
 the native editor's console encoding. Archive sorting and byte comparisons retain
 the surrounding `C` locale. The consumer records this terminal locale explicitly.
@@ -370,6 +379,23 @@ Each publication needs Kyle's explicit approval for the exact commit, tag,
 files, checksums, support claims, and public action.
 
 ## Public release ledger
+
+### AttaLambda 0.10.0 — 2026-09-20 UTC
+
+The annotated tag `v0.10.0` points to the merged source
+`a370b482c82ab4111d0726a20ec840c2fb2c2e08`, tree
+`7e01678c84b1f3bef2a222b553eb4e29f9a9ffc6`.
+[Release 392521750](https://github.com/kserrec/attalambda/releases/tag/v0.10.0)
+was published at `2026-09-20T17:57:32Z`. The [release notes](../releases/0.10.0.md)
+describe compatibility and known limits.
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `attalambda-0.10.0-linux-x86_64.tar.gz` | 19,896,130 | `00489a12b9ac974d09a38b5674bc7dd9b426f24d5165bdca1b9357012f742260` |
+| `SHA256SUMS` | 104 | `9da043050ab0dae470d771b0cf16e746ad2f2e8433f015c434a751b1e7a93c04` |
+
+The [publication record](../../HANDOFF.md) documents verification of both
+the original archive and a fresh public download before and after relocation.
 
 ### AttaLambda 0.9.0 — 2026-09-18 UTC
 

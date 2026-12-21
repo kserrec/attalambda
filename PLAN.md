@@ -1,3 +1,77 @@
+# AttaLambda plan
+
+## Current work
+
+The latest completed milestone is [0.10.0](docs/releases/0.10.0.md).
+The maintenance phase below is complete. No further step or release is
+scheduled. The
+[three specifications](docs/specifications/README.md) govern language
+behavior. The [handoff](HANDOFF.md) records the published build.
+
+## Direction
+
+Keep ordinary computation expressible as variables, unary lambdas and
+application. Keep program effects behind the [single host](docs/design/host-boundary.md)
+and static checking optional. The clearest example is `list-case`. Giving
+the empty list its own branch lets both checkers establish a recursive
+sum's type using existing List operations. The equivalent `head` and `tail`
+version still reports the possible empty-list Errors.
+
+One way to evaluate a proposal is to write a small program using the public
+API, then compare its result, the branches it forces and what each checker
+can establish. The [five examples](docs/static-checking-corpus.md) and
+[audited contracts](docs/static-checking-contracts.md) provide the baseline.
+Three examples are partial under both systems. Keep the reasons visible
+whenever the checker cannot establish a result.
+
+The [deferred List cases](#deferred-list-cases) remain outside this work.
+Raw functions in containers have unspecified runtime behavior. An Error
+passed as the first argument of `cons` propagates. Neither a function tag
+nor a change to Error propagation is planned.
+
+## Completed maintenance phase — Source and distribution checks (2026-12-21)
+
+- [x] 1. Reviewed the released implementation and deferred decisions at
+  `ae6b56a`. The three specification hashes matched. The boundary check
+  and 174 focused tests passed on corrected Racket CS 9.3.
+- [x] 2. Consolidated the 32 required module paths and classes. The original
+  and revised checkers agreed on all 214 source classifications and on
+  diagnostics for empty, malformed and unexpected-file fixtures. Moved
+  mock projects out of the checkout after concurrent scans detected their
+  examples. All 175 focused tests passed, including a scan while a fixture
+  contains a misplaced module.
+- [x] 3. Extended `tooling/test-linux-distribution.sh` to check both
+  systems and run a recursive `list-case` sum. A fresh 0.10.0 download
+  matched both [published hashes](docs/design/standalone-distribution.md#public-release-ledger)
+  and passed the isolated consumer, including 25 terminal tests at each
+  installation path. All 15 source reports for the five examples and
+  three check flags matched the [recorded corpus](docs/static-checking-corpus.md).
+- [x] 4. Indexed the historical plans and reconciled the specification
+  index, host and launcher guides, and acceptance evidence with 0.10.0.
+  The three canonical documents and all prior plan records are preserved.
+  In an isolated Racket CS 9.3 container, `./run-all-tests.sh` passed all
+  106 files (27,098 reported Racket tests), 49 Python terminal tests,
+  the purity check over 40 production files and the boundary check in
+  34m57s. The changes affect tooling, tests and documentation only.
+
+## Historical plans
+
+All work below is historical, including sections labelled active, next or
+authorized. Earlier approvals confer no authority to start another release.
+
+| Release | Implementation and verification records |
+| --- | --- |
+| [0.10.0](#plan-010) | [`list-case` and checker selection](#comparable-checkers), [diagnostics and file handling](#file-run), [callable constraints](#callable-constraints) |
+| [0.9.0](#plan-09) | [Optional static checking](#static-checking) and [independent review](#checker-review) |
+| [0.8.0](#plan-08) | Interactive shell and [terminal input](#terminal-input) |
+| [0.7.0](#plan-07) | Small Lisp syntax additions and [cleanup](#minimal-cleanup) |
+| [0.6.0](#plan-06) | [Pure value rendering and printing](#pure-printing) |
+| [0.5.0](#plan-05) | Recursive definitions and expanded purity checks |
+| [0.4.0](#plan-04) | [Public names and List library](#public-api-list), [HTTP and exit](#http-exit) |
+| [Earlier milestones](PLAN-ARCHIVE.md) | Language foundations through 0.3.0 and [subsequent simplification](#non-core-cleanup) |
+
+<a id="plan-010"></a>
+
 # Release 0.10.0 — published 2026-09-20 (historical)
 
 Kyle approved on 2026-09-20 the cold review of PR #11, fixes, archive build and
@@ -36,6 +110,8 @@ evidence). Completed releases grant no authority for another release.
   download verified with the same consumer; publication record committed.
 
 ---
+
+<a id="comparable-checkers"></a>
 
 # `list-case` and a selectable static checker — merged to main via PR #11 on 2026-09-19 (historical)
 
@@ -241,6 +317,8 @@ and was merged to `main` as PR #11 (`f6fc441`) with Kyle's approval on
 
 ---
 
+<a id="file-run"></a>
+
 # Diagnostics and robustness fixes — merged to main via PR #10 on 2026-09-19 (historical)
 
 Kyle assigned the 0.9.0 diagnostics/robustness/safety specification (kept
@@ -289,6 +367,8 @@ patch below is a separate pending assignment.
   and raised the B1 mode-bit widening, the A6 wording, a Ctrl+C window before
   the break handler, and three stale comments; all fixed above.
 
+<a id="deferred-list-cases"></a>
+
 Deferred, Kyle decides (unchanged in code):
 
 - D1/D3: real. `typed-cons` forces its payload through
@@ -302,6 +382,8 @@ Deferred, Kyle decides (unchanged in code):
   propagates") and a language-design decision.
 
 ---
+
+<a id="callable-constraints"></a>
 
 # Callable constraints through unknown arguments — completed source patch
 
@@ -368,6 +450,8 @@ No release is authorized; further work precedes the next release.
 - [x] 1.3 Focused report test passes; passing and failing reports end at their
   last content section. Full suite result recorded in the commit message.
 
+<a id="plan-09"></a>
+
 # Release 0.9.0 — published and public download verified (historical)
 
 Kyle authorized the complete 0.9.0 release after the independent review. That
@@ -429,6 +513,8 @@ record its own identity. The handoff and GitHub Actions retain that lookup.
 
 ---
 
+<a id="checker-review"></a>
+
 # Completed optional static-checking independent review (historical)
 
 Kyle approved one focused independent correctness review and a security review
@@ -474,6 +560,8 @@ scenarios are retained in the review reports. The isolated corrected Racket CS
   taken and no review finding or authorized delivery step remains open.
 
 ---
+
+<a id="static-checking"></a>
 
 # Completed implementation milestone (before independent review)
 
@@ -1254,6 +1342,8 @@ macOS/Windows consumer execution is not claimed.
 
 
 ---
+
+<a id="plan-08"></a>
 
 # Historical plan — Interactive AttaLambda, published 0.8.0
 
@@ -3258,6 +3348,8 @@ in the post-commit receipt rather than relabeling the earlier archive.
 
 ---
 
+<a id="terminal-input"></a>
+
 # Historical plan — terminal input
 
 # Terminal line input
@@ -3446,6 +3538,8 @@ part of this work.
 
 ---
 
+<a id="plan-07"></a>
+
 # Completed small Lisp sugar and release 0.7.0 (historical)
 
 Status: complete. PR #6 is merged, and AttaLambda 0.7.0 is published and verified.
@@ -3554,6 +3648,8 @@ these records. No implementation, review, merge, or publication work remains.
 Future work needs a new instruction.
 
 ---
+
+<a id="minimal-cleanup"></a>
 
 # Completed minimal cleanup (historical)
 
@@ -3706,6 +3802,8 @@ all checks must pass before merging; stop after the merge.
 
 ---
 
+<a id="plan-06"></a>
+
 # Completed release 0.6.0 (historical)
 
 # Release 0.6.0 — Generic pure printing
@@ -3833,6 +3931,8 @@ No implementation, merge, or release action remains pending. Future work
 requires a new instruction.
 
 ---
+
+<a id="pure-printing"></a>
 
 # Completed printing implementation (historical)
 
@@ -4176,6 +4276,8 @@ no executable production, test, checker, or dependency file changed.
 
 # Completed plans (historical; no further authority)
 
+<a id="plan-05"></a>
+
 # Milestone 5 — Pure recursive definitions (target 0.5.0)
 
 Status: complete on main. PR #3 merged and 0.5.0 is published and verified.
@@ -4418,6 +4520,8 @@ asset preservation, and final whitespace/source-diff checks were also verified.
 
 ---
 
+<a id="plan-04"></a>
+
 # Release 0.4.0 (complete; historical)
 
 Status: complete on main. PR #2 merged and 0.4.0 published and verified.
@@ -4548,6 +4652,8 @@ passed. No further release or feature work is authorized by this completed
 plan.
 
 ---
+
+<a id="public-api-list"></a>
 
 # Completed Public API and List library update
 
@@ -5152,6 +5258,8 @@ The material below completed before merge `097deb5`. Its branch directions,
 starting-state observations, approvals, and stop conditions describe that
 completed work only. The Public API and List library plan above is active.
 
+<a id="http-exit"></a>
+
 # HTTP, empty-List consistency, and explicit exit plan
 
 Status: all five Phases complete on 2026-09-05; verified for Kyle's review.
@@ -5651,6 +5759,8 @@ that final record on the existing branch, then stop for Kyle's branch review.
 No further refactor, pull request, merge, tag, or release is part of this pass.
 
 ---
+
+<a id="non-core-cleanup"></a>
 
 # Completed non-core simplification plan
 

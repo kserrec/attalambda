@@ -131,11 +131,47 @@
   (check-equal? (kinds findings) '(disallowed-boundary-root))
   (check-equal? access-count 0))
 
+;; Independent of the tool's inventory. The same paths must be classified
+;; when present and reported in this order even in an empty checkout.
+(define expected-modules
+  '((macro-shell "macros/lazy-with-macros.rkt")
+    (macro "macros/macros.rkt")
+    (codec "runtime/codec.rkt")
+    (host "runtime/host.rkt")
+    (language-expander "lang/expander.rkt")
+    (language-reader "lang/reader.rkt")
+    (runner "runner/attalambda.rkt")
+    (source-reader "runner/source-reader.rkt")
+    (session "runner/session.rkt")
+    (static-frontend "runner/static/frontend.rkt")
+    (static-data "lang/static-data.rkt")
+    (static-source "lang/static-source.rkt")
+    (static-types "runner/static/types.rkt")
+    (static-proof "runner/static/proof.rkt")
+    (static-substitution "runner/static/substitution.rkt")
+    (static-unification "runner/static/unification.rkt")
+    (static-type-display "runner/static/type-display.rkt")
+    (static-systems "runner/static/systems.rkt")
+    (static-contracts "runner/static/contracts.rkt")
+    (static-inference "runner/static/inference.rkt")
+    (static-analysis "runner/static/analysis.rkt")
+    (static-coverage "runner/static/coverage.rkt")
+    (static-report "runner/static/report.rkt")
+    (static-command "runner/static/command.rkt")
+    (source-file "runner/source-file.rkt")
+    (diagnostics "runner/diagnostics.rkt")
+    (repl "runner/repl.rkt")
+    (shell-output "runner/output.rkt")
+    (editor-output "runner/editor-output.rkt")
+    (editor "runner/editor.rkt")
+    (history "runner/history.rkt")
+    (package-info "info.rkt")))
+
 (define (temporary-project procedure)
+  ;; The fixture has its own examples and deliberately invalid modules. A
+  ;; concurrent inventory of the real checkout must never discover them.
   (define root
-    (make-temporary-file "attalambda-boundary-~a"
-                         'directory
-                         (current-directory)))
+    (normalize-path (make-temporary-file "attalambda-boundary-~a" 'directory)))
   (dynamic-wind
     (lambda ()
       (for ([directory
@@ -143,40 +179,13 @@
                         "readers" "tests" "tooling" "examples"
                         "runner"))])
         (make-directory (build-path root directory)))
-      (copy-file (build-path project-root "lang" "expander.rkt")
-                 (build-path root "lang" "expander.rkt"))
-      (copy-file (build-path project-root "lang" "reader.rkt")
-                 (build-path root "lang" "reader.rkt"))
-      (for ([name '("static-data.rkt" "static-source.rkt")])
-        (copy-file (build-path project-root "lang" name) (build-path root "lang" name)))
-      (copy-file (build-path project-root "info.rkt")
-                 (build-path root "info.rkt"))
-      (copy-file (build-path project-root "VERSION")
-                 (build-path root "VERSION"))
-      (copy-file (build-path project-root "runner" "attalambda.rkt")
-                 (build-path root "runner" "attalambda.rkt"))
-      (copy-file (build-path project-root "runner" "source-reader.rkt")
-                 (build-path root "runner" "source-reader.rkt"))
-      (copy-file (build-path project-root "runner" "session.rkt")
-                 (build-path root "runner" "session.rkt"))
       (make-directory (build-path root "runner" "static"))
-      (for ([name '("frontend.rkt" "types.rkt" "proof.rkt" "substitution.rkt" "unification.rkt" "type-display.rkt" "systems.rkt" "contracts.rkt" "inference.rkt" "analysis.rkt" "coverage.rkt" "report.rkt" "command.rkt")])
-        (copy-file (build-path project-root "runner" "static" name)
-                   (build-path root "runner" "static" name)))
-      (copy-file (build-path project-root "runner" "source-file.rkt")
-                 (build-path root "runner" "source-file.rkt"))
-      (copy-file (build-path project-root "runner" "diagnostics.rkt")
-                 (build-path root "runner" "diagnostics.rkt"))
-      (copy-file (build-path project-root "runner" "output.rkt")
-                 (build-path root "runner" "output.rkt"))
-      (copy-file (build-path project-root "runner" "history.rkt")
-                 (build-path root "runner" "history.rkt"))
-      (copy-file (build-path project-root "runner" "editor.rkt")
-                 (build-path root "runner" "editor.rkt"))
-      (copy-file (build-path project-root "runner" "editor-output.rkt")
-                 (build-path root "runner" "editor-output.rkt"))
-      (copy-file (build-path project-root "runner" "repl.rkt")
-                 (build-path root "runner" "repl.rkt"))
+      ;; Macros and runtime have small, hand-written fixtures below.
+      (for ([entry (in-list expected-modules)]
+            #:unless (memq (car entry) '(macro-shell macro codec host)))
+        (define relative (cadr entry))
+        (copy-file (build-path project-root relative) (build-path root relative)))
+      (copy-file (build-path project-root "VERSION") (build-path root "VERSION"))
       (for ([name (in-list '("hello.attl"
                              "stdout.attl"
                              "file-round-trip.attl"
@@ -239,12 +248,46 @@
 (define project-classifications
   (project-source-classifications project-root))
 
-(check-equal?
- (sort (remove-duplicates
-        (map source-classification-class project-classifications))
-       symbol<?)
- '(application codec diagnostics editor editor-output effect history host language-expander language-reader macro
-   macro-shell package-info pure-core reader repl runner session shell-output source-file source-reader static-analysis static-command static-contracts static-coverage static-data static-frontend static-inference static-proof static-report static-source static-substitution static-systems static-type-display static-types static-unification test tooling))
+(test-case "each required source has its own class and a missing-file diagnostic"
+  (define required
+    (for/list ([entry (in-list expected-modules)])
+      (source-classification (normalized (build-path project-root (cadr entry)))
+                             (car entry))))
+  (define (by-path sources)
+    (sort sources path<? #:key source-classification-path))
+  (define other-classes '(application effect pure-core reader test tooling))
+  (check-equal?
+   (by-path (filter (lambda (item) (not (memq (source-classification-class item) other-classes)))
+                    project-classifications))
+   (by-path required))
+  (check-equal?
+   (sort (remove-duplicates (map source-classification-class project-classifications)) symbol<?)
+   (sort (append other-classes (map car expected-modules)) symbol<?))
+  (define root (normalize-path (make-temporary-file "attalambda-empty-~a" 'directory)))
+  (dynamic-wind
+   void
+   (lambda ()
+     (check-equal?
+      (for/list ([finding (in-list (project-boundary-violations root))]
+                 #:when (eq? (boundary-violation-kind finding) 'missing-boundary-file))
+        (boundary-violation-path finding))
+      (for/list ([entry (in-list expected-modules)])
+        (normalized (build-path root (cadr entry))))))
+   (lambda () (delete-directory root))))
+
+(test-case "moving a static helper cannot grant its permissions to a new path"
+  (temporary-project
+   (lambda (root)
+     (define original (build-path root "runner" "static" "systems.rkt"))
+     (define moved (build-path root "runner" "systems.rkt"))
+     (rename-file-or-directory original moved)
+     (check-equal? (project-boundary-violations project-root) '()
+                   "the invalid fixture must stay outside the real inventory")
+     (check-equal? (project-boundary-violations root)
+                   (list (boundary-violation original 'missing-boundary-file (format "~s" original))
+                         (boundary-violation moved 'unclassified-runner-module (format "~s" moved))))
+     (check-equal? (kinds (file-boundary-violations moved 'static-unknown root))
+                   '(unknown-boundary-class)))))
 
 (check-equal?
  (count (lambda (classification)

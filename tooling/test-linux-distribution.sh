@@ -542,8 +542,8 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
         assert result.returncode == status, (arguments, result.returncode, result.stdout, result.stderr)
         return result
 
-    def check(body, status, reason=None, **options):
-        result = invoke(["--check", source(body)], status, **options)
+    def check_file(path, status, reason=None, *, flag="--check", **options):
+        result = invoke([flag, path], status, **options)
         header = {0: b"FULL PASS", 1: b"FAIL", 2: b"PARTIAL"}[status]
         assert result.stdout.startswith(b"Static type check: " + header + b"\n"), result.stdout
         assert result.stderr == b"", result.stderr
@@ -551,9 +551,29 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
             assert reason in result.stdout, result.stdout
         return result
 
-    complete = check('(def identity x = x) (identity 1) (identity "s")', 0)
+    def check(body, status, reason=None, **options):
+        return check_file(source(body), status, reason, **options)
+
+    # Reuse one path so the Scope line also participates in byte comparison.
+    identity = source('(def identity x = x)\n(identity 1)\n(identity "s")')
+    complete = check_file(identity, 0)
+    assert complete.stdout.splitlines()[2] == b"System: hm", complete.stdout
     assert b"identity : forall a. a -> a" in complete.stdout
     assert b"Expressions: 7/7 fully checked (100.0%)" in complete.stdout
+    assert check_file(identity, 0, flag="--check=hm").stdout == complete.stdout
+    simple = check_file(identity, 1, b"TYPE_CONFLICT", flag="--check=simple")
+    assert simple.stdout.splitlines()[2] == b"System: simple", simple.stdout
+    assert b"identity : Rat -> Rat" in simple.stdout, simple.stdout
+    assert invoke(["--check=unknown", identity], 64).stdout == b""
+
+    # Recursion selects both list-case branches. Only ordinary execution prints.
+    summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
+                       '(print (sum (list 1 2 3)))')
+    for flag in ("--check=hm", "--check=simple"):
+        check_file(summation, 0, b"sum : List(Rat) -> Rat", flag=flag)
+    rendered = invoke([summation], 0)
+    assert (rendered.stdout, rendered.stderr) == (b"6", b""), rendered
+
     conflict = check('(add 1 "bad")', 1, b"TYPE_CONFLICT")
     assert b"Expressions: 3/4 fully checked (75.0%)" in conflict.stdout
     assert b"add argument 2 expects Rat" in conflict.stdout

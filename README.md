@@ -214,9 +214,9 @@ It includes pure value renderers and generic `print` through the stdout boundary
 The purity rule against recursive module bindings continues to apply. Rat
 remains the only public number type; Unit, Byte, Option, Map, and byte-based
 file/TCP payloads retain their existing representations.
-[`PLAN.md`](PLAN.md) holds the current roadmap and
-[`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md) the completed phase history; this README
-intentionally repeats neither.
+[`PLAN.md`](PLAN.md) records current work and
+[indexes the completed plans](PLAN.md#historical-plans).
+[`PLAN-ARCHIVE.md`](PLAN-ARCHIVE.md) covers the foundations through 0.3.0.
 
 ## Repository guide
 

@@ -658,7 +658,7 @@ boundaries through renaming and selective export.
 | [`effects/`](effects) | Pure requests, wrappers, HTTP messages, routing, and sequential serving. |
 | [`runtime/`](runtime) | Deterministic conversion and the sole privileged host. |
 | [`lang/`](lang) | The public `#lang attalambda` reader and expander. |
-| [`runner/`](runner) | The non-exporting command-line loader. |
+| [`runner/`](runner) | Command-line launch, source inspection, interactive sessions and optional static checking. |
 | [`readers/`](readers) | One-way observation outside production computation. |
 | [`examples/`](examples) | Programs using only the public language. |
 | [`tests/`](tests) | Behavioral and adversarial verification. |
@@ -682,6 +682,15 @@ importer, closed frontend and runner surfaces, effect-free readers, no upward
 production dependency, and no unknown source location. Its rules include
 closed imports and vocabularies so renamed or implicit host capabilities do not
 slip through a shorter blacklist.
+
+The ordered `required-modules` list in [the boundary checker](tooling/check-boundaries.rkt)
+maps each required path to its class. It incorporates the paths and classes
+from [the static helper rules](tooling/static-boundary-contracts.rkt).
+The checker visits every required path even when a file is absent. It also
+scans the checkout for unexpected modules. A module copied to a new path
+cannot inherit permissions from its filename. The
+[boundary tests](tests/boundary-check-test.rkt) keep independent expectations
+for the mapping and the order of missing-file diagnostics.
 
 Focused suites exercise representations, strict typing, errors, laziness,
 request precedence, codec canonicality, native failure mapping, TCP cleanup,

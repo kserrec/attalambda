@@ -470,7 +470,7 @@ SOME(OK([1, TRUE]))
 | `read-line UNIT` | Read one line from standard input; Ok(Some(String)) or Ok(NONE) at end of input. |
 | `print value` | Render tagged data through pure `value-to-string`, then delegate to stdout; Ok UNIT. Added in 0.6.0. |
 | `read-file path` | Ok containing the complete List of Byte. |
-| `write-file path bytes` | Replace file contents from List of Byte; Ok UNIT. |
+| `write-file path bytes` | Atomically create or replace a file from a List of Byte and return Ok UNIT. |
 | `exit status` | Terminate with status 0 or 1; no return value or automatic output. |
 | `tcp-connect hostname port` | Ok containing a Rat connection handle. |
 | `tcp-listen interface port backlog` | Ok containing a two-element List: listener handle and bound port. |
@@ -491,6 +491,12 @@ the [host boundary contract](design/host-boundary.md#closed-operation-table).
 Expected external failures return Result Err. `exit` accepts only Rat 0 or 1:
 other Rats return InvalidCount, wrong types return TypeMismatch, and neither
 failure calls the host. Without explicit exit, normal completion is status 0.
+
+`write-file` needs an existing, writable parent directory. In 0.10.0 it
+writes beside the destination and renames the completed file into place.
+If the destination is a symbolic link, the new file replaces the link and
+the former target keeps its contents. See the
+[file replacement rules](design/host-boundary.md#bytes-paths-and-files).
 
 <a id="terminal-line-input-unreleased"></a>
 

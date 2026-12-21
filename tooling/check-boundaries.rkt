@@ -2706,8 +2706,7 @@
      (violation path 'invalid-static-frontend-operation operation))
    (strict-vocabulary-violations path root static-frontend-vocabulary 'unapproved-static-frontend-identifier)))
 
-(define (static-helper-violations path info root class)
-  (define rule (assq class static-helper-rules))
+(define (static-helper-violations path info root rule)
   (append
    (exact-language-violations path info 'racket/base 'invalid-static-helper-language)
    (exact-require-violations path info (caddr rule) 'invalid-static-helper-imports)
@@ -2757,13 +2756,14 @@
           [(history) (history-violations source info root)]
           [(session) (session-violations source info root)]
           [(static-frontend) (static-frontend-violations source info root)]
-          [(static-data static-source static-types static-proof static-substitution static-unification static-type-display static-systems static-contracts static-inference static-analysis static-coverage static-report static-command)
-           (static-helper-violations source info root class)]
           [(package-info) (package-info-violations source info root)]
           [(codec) (codec-violations source info root)]
           [(host) (host-violations source info root)]
           [else
-           (list (violation source 'unknown-boundary-class class))])])]))
+           (define rule (assq class static-helper-rules))
+           (if rule
+               (static-helper-violations source info root rule)
+               (list (violation source 'unknown-boundary-class class)))])])]))
 
 (define (excluded-discovery-entry? path)
   (define name
@@ -2787,6 +2787,35 @@
      (list (normalized directory))]
     [else '()]))
 
+;; These modules are required even if discovery finds no files. Keep this
+;; order for diagnostics. Each static helper already declares its class and
+;; relative path alongside its exact imports, exports and vocabulary.
+(define required-modules
+  (append
+   '((macro-shell "macros/lazy-with-macros.rkt")
+     (macro "macros/macros.rkt")
+     (codec "runtime/codec.rkt")
+     (host "runtime/host.rkt")
+     (language-expander "lang/expander.rkt")
+     (language-reader "lang/reader.rkt")
+     (runner "runner/attalambda.rkt")
+     (source-reader "runner/source-reader.rkt")
+     (session "runner/session.rkt")
+     (static-frontend "runner/static/frontend.rkt"))
+   (map (lambda (rule) (take rule 2)) static-helper-rules)
+   '((source-file "runner/source-file.rkt")
+     (diagnostics "runner/diagnostics.rkt")
+     (repl "runner/repl.rkt")
+     (shell-output "runner/output.rkt")
+     (editor-output "runner/editor-output.rkt")
+     (editor "runner/editor.rkt")
+     (history "runner/history.rkt")
+     (package-info "info.rkt"))))
+
+(define required-module-classes
+  (for/hash ([entry (in-list required-modules)])
+    (values (explode-path (cadr entry)) (car entry))))
+
 (define (source-class path project-root)
   (define root
     (normalized project-root))
@@ -2804,67 +2833,18 @@
     [(equal? extension #".attl")
      (and (equal? first-part "examples") 'application)]
     [(not (equal? extension #".rkt")) #f]
-    [(equal? source (normalized (build-path root "info.rkt")))
-     'package-info]
+    [(hash-ref required-module-classes relative-parts #f) => values]
+    ;; Directory classifications also cover unexpected files. The separate
+    ;; inventory check below rejects extras in closed directories.
     [(equal? first-part "core") 'pure-core]
     [(equal? first-part "effects") 'effect]
-    [(equal? first-part "macros")
-     (cond
-       [(equal? source
-                (normalized
-                 (build-path root "macros" "lazy-with-macros.rkt")))
-        'macro-shell]
-       [(equal? source
-                (normalized
-                 (build-path root "macros" "macros.rkt")))
-        'macro]
-       [else 'macro])]
-    [(equal? first-part "runtime")
-     (cond
-       [(equal? source
-                (normalized (build-path root "runtime" "codec.rkt")))
-        'codec]
-       [(equal? source
-                (normalized (build-path root "runtime" "host.rkt")))
-        'host]
-       [else 'runtime])]
-    [(for/or ([rule (in-list static-helper-rules)])
-       (equal? source (normalized (build-path root (cadr rule)))))
-     (car (findf (lambda (rule) (equal? source (normalized (build-path root (cadr rule)))))
-                 static-helper-rules))]
-    [(equal? first-part "lang")
-     (cond
-       [(equal? source
-                (normalized (build-path root "lang" "reader.rkt")))
-        'language-reader]
-       [(equal? source
-                (normalized (build-path root "lang" "expander.rkt")))
-        'language-expander]
-       [else 'language])]
+    [(equal? first-part "macros") 'macro]
+    [(equal? first-part "runtime") 'runtime]
+    [(equal? first-part "lang") 'language]
     [(equal? first-part "readers") 'reader]
     [(equal? first-part "tests") 'test]
     [(equal? first-part "tooling") 'tooling]
     [(equal? first-part "examples") 'application]
-    [(equal? source (normalized (build-path root "runner" "source-reader.rkt")))
-     'source-reader]
-    [(equal? source (normalized (build-path root "runner" "source-file.rkt")))
-     'source-file]
-    [(equal? source (normalized (build-path root "runner" "diagnostics.rkt")))
-     'diagnostics]
-    [(equal? source (normalized (build-path root "runner" "repl.rkt")))
-     'repl]
-    [(equal? source (normalized (build-path root "runner" "history.rkt")))
-     'history]
-    [(equal? source (normalized (build-path root "runner" "editor.rkt")))
-     'editor]
-    [(equal? source (normalized (build-path root "runner" "editor-output.rkt")))
-     'editor-output]
-    [(equal? source (normalized (build-path root "runner" "output.rkt")))
-     'shell-output]
-    [(equal? source (normalized (build-path root "runner" "session.rkt")))
-     'session]
-    [(equal? source (normalized (build-path root "runner" "static" "frontend.rkt")))
-     'static-frontend]
     [(equal? first-part "runner") 'runner]
     [else #f]))
 
@@ -3116,52 +3096,23 @@
     [else
      ;; No directory discovery or source read occurs until the complete
      ;; authorization anchor above has passed component-by-component checks.
-     (define effects-directory (build-path root "effects"))
-     (define macros-directory (build-path root "macros"))
-     (define runtime-directory (build-path root "runtime"))
-     (define language-directory (build-path root "lang"))
-     (define runner-directory (build-path root "runner"))
-     (define package-info
-       (normalized (build-path root "info.rkt")))
-     (define runner
-       (normalized (build-path runner-directory "attalambda.rkt")))
-     (define source-reader
-       (normalized (build-path runner-directory "source-reader.rkt")))
-     (define session
-       (normalized (build-path runner-directory "session.rkt")))
-     (define static-frontend
-       (normalized (build-path runner-directory "static" "frontend.rkt")))
-     (define source-file
-       (normalized (build-path runner-directory "source-file.rkt")))
-     (define diagnostics
-       (normalized (build-path runner-directory "diagnostics.rkt")))
-     (define history
-       (normalized (build-path runner-directory "history.rkt")))
-     (define editor
-       (normalized (build-path runner-directory "editor.rkt")))
-     (define editor-output
-       (normalized (build-path runner-directory "editor-output.rkt")))
-     (define shell-output
-       (normalized (build-path runner-directory "output.rkt")))
-     (define repl
-       (normalized (build-path runner-directory "repl.rkt")))
-     (define macro-shell
-       (normalized (build-path macros-directory "lazy-with-macros.rkt")))
-     (define macro-definitions
-       (normalized (build-path macros-directory "macros.rkt")))
-     (define codec (normalized (build-path runtime-directory "codec.rkt")))
-     (define host (normalized (build-path runtime-directory "host.rkt")))
-     (define language-expander
-       (normalized (build-path language-directory "expander.rkt")))
-     (define language-reader
-       (normalized (build-path language-directory "reader.rkt")))
-     (define static-helper-files
-       (map (lambda (rule) (normalized (build-path root (cadr rule)))) static-helper-rules))
-     (define effect-files (racket-files-under effects-directory))
-     (define macro-files (racket-files-under macros-directory))
-     (define runtime-files (racket-files-under runtime-directory))
-     (define language-files (racket-files-under language-directory))
-     (define runner-files (racket-files-under runner-directory))
+     (define (module-file entry)
+       (normalized (build-path root (cadr entry))))
+     (define required-files (map module-file required-modules))
+     (define (file-for class)
+       (module-file (assq class required-modules)))
+     (define codec (file-for 'codec))
+     (define host (file-for 'host))
+     (define language-expander (file-for 'language-expander))
+     (define effect-files (racket-files-under (build-path root "effects")))
+     (define macro-files (racket-files-under (build-path root "macros")))
+     (define runtime-files (racket-files-under (build-path root "runtime")))
+     (define language-files (racket-files-under (build-path root "lang")))
+     (define runner-files (racket-files-under (build-path root "runner")))
+     (define (unexpected-modules files kind)
+       (for/list ([path (in-list files)]
+                  #:unless (member path required-files equal?))
+         (violation path kind path)))
      (define repository-files (racket-files-under root))
      (define classifications
        (classify-sources repository-files root))
@@ -3171,15 +3122,9 @@
      (define application-files
        (files-in-class classifications 'application))
      (define production-files
-       (append
-        (racket-files-under package-info)
-        (append-map
-         racket-files-under
-         (list (build-path root "core")
-               effects-directory
-               macros-directory
-               runtime-directory
-               language-directory))))
+       (append (racket-files-under (file-for 'package-info))
+               (racket-files-under (build-path root "core"))
+               effect-files macro-files runtime-files language-files))
      (append
       (version-file-violations root)
       (unsafe-repository-path-violations repository-files root)
@@ -3189,30 +3134,9 @@
       (append-map (lambda (path)
                     (file-boundary-violations path 'effect root))
                   effect-files)
-      (file-boundary-violations macro-shell 'macro-shell root)
-      (file-boundary-violations macro-definitions 'macro root)
-      (file-boundary-violations codec 'codec root)
-      (file-boundary-violations host 'host root)
-      (file-boundary-violations language-expander
-                                'language-expander
-                                root)
-      (file-boundary-violations language-reader
-                                'language-reader
-                                root)
-      (file-boundary-violations runner 'runner root)
-      (file-boundary-violations source-reader 'source-reader root)
-      (file-boundary-violations session 'session root)
-      (file-boundary-violations static-frontend 'static-frontend root)
-      (append-map (lambda (path rule) (file-boundary-violations path (car rule) root))
-                  static-helper-files static-helper-rules)
-      (file-boundary-violations source-file 'source-file root)
-      (file-boundary-violations diagnostics 'diagnostics root)
-      (file-boundary-violations repl 'repl root)
-      (file-boundary-violations shell-output 'shell-output root)
-      (file-boundary-violations editor-output 'editor-output root)
-      (file-boundary-violations editor 'editor root)
-      (file-boundary-violations history 'history root)
-      (file-boundary-violations package-info 'package-info root)
+      (append-map (lambda (path entry)
+                    (file-boundary-violations path (car entry) root))
+                  required-files required-modules)
       (append-map (lambda (path)
                     (file-boundary-violations path 'reader root))
                   reader-files)
@@ -3233,26 +3157,14 @@
                                     root
                                     phase16-host-vocabulary
                                     'unapproved-host-identifier)
-      (strict-vocabulary-violations macro-definitions
+      (strict-vocabulary-violations (file-for 'macro)
                                     root
                                     macro-vocabulary
                                     'unapproved-macro-identifier)
-      (for/list ([path (in-list macro-files)]
-                 #:unless (member path
-                                  (list macro-shell macro-definitions)
-                                  equal?))
-        (violation path 'unclassified-macro-module path))
-      (for/list ([path (in-list runtime-files)]
-                 #:unless (member path (list codec host) equal?))
-        (violation path 'unclassified-runtime-module path))
-      (for/list ([path (in-list language-files)]
-                 #:unless (member path
-                                  (append (list language-expander language-reader) static-helper-files)
-                                  equal?))
-        (violation path 'unclassified-language-module path))
-      (for/list ([path (in-list runner-files)]
-                 #:unless (member path (append (list runner source-reader session source-file diagnostics repl shell-output editor-output editor history static-frontend) static-helper-files) equal?))
-        (violation path 'unclassified-runner-module path))
+      (unexpected-modules macro-files 'unclassified-macro-module)
+      (unexpected-modules runtime-files 'unclassified-runtime-module)
+      (unexpected-modules language-files 'unclassified-language-module)
+      (unexpected-modules runner-files 'unclassified-runner-module)
       (unclassified-require-specs production-files root)
       (reintroduced-nat-surface-violations production-files root)
       (production-nonproduction-imports production-files root)
