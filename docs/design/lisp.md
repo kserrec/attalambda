@@ -105,18 +105,22 @@ must lead to the right piece of source in each case.
 
 ### 3. Share the form
 
-**Proposed.** Move `if-zero` and its helper into a library. Export the macro
-and keep `zero?` private. Let one client run the example above. Give a second
-client a nonzero test and a different local definition of `zero?`. It must
-select its own final argument. A direct client reference to the private
-helper with no local definition must fail.
+**Proposed.** Use four files. The library exports `if-zero` and keeps
+`zero?` private. Each client imports the library and exports a result.
+The entry file imports both clients and prints the results. Only the
+entry file contains top-level program expressions.
 
-A third file imports both clients. When both demand the same exported
-value from one shared library, its computation should happen once. Test
-with a single read from a controlled input stream and verify that the next
-line is still available. Importing alone and checking the graph must leave
-the entire stream untouched. The [module decisions](#module-decisions)
-come before choosing syntax or accepting any new source path.
+| Client | Local bindings | Call | Expected result |
+| --- | --- | --- | --- |
+| Left | `tmp` is `7` and a local `zero?` always returns `FALSE` | `(if-zero 0 tmp 9)` | `7` |
+| Right | A local `zero?` always returns `TRUE` | `(if-zero 1 4 8)` | `8` |
+
+Run each client with its own entry file too. Remove the local `zero?`
+and try calling the private helper directly. That reference must fail
+even though the macro can still use the helper. Repeat with a shared
+[input value](#sharing-at-runtime) and [identity function](#sharing-during-checking).
+The [module decisions](#module-decisions) come before choosing syntax or
+accepting any new source path.
 
 ## What 0.11.0 already accepts
 
@@ -147,6 +151,32 @@ must still work, and a previously free name must still produce its System F
 diagnostic. A distinct form such as `(Symbol)` occupies a source position
 that 0.11.0 rejects. Evaluate that option against the consistency of the
 existing type notation before adopting any spelling.
+
+### Compatibility across versions
+
+Treat the table as observations of 0.11.0. Classify each case before
+implementing a new form.
+
+- **Preserve existing programs.** For example, the local call
+  `(print (let ((quote (lambda ((: x Rat)) (add x 1)))) '4))` prints
+  `5` and passes all three checkers in 0.11.0. In the shell, enter
+  `(def quote (: x Rat) = (add x 1))`, then `(quote 4)` and `'4`
+  as separate entries. Both calls display `=> 5`.
+- **Preserve real errors.** In 0.11.0, `(def x = (quote x))` followed by
+  `(def quote a = a)` and `(print x)` is rejected as a recursive
+  definition in every mode. The forward binding makes the argument a
+  reference. Treating it as inert data would hide the cycle.
+- **Identify intentional changes.** Without a binding for `quote`, the
+  first row is a candidate for newly valid syntax. Record the expected
+  value, display and three verdicts in L1. The rejected `(Symbol)` type
+  may change only if that spelling is adopted. Keep the old rejection
+  for every unsupported shape. An existing static conflict in valid
+  source is different from a reader or expansion rejection.
+
+At the start of each milestone, keep the 0.11.0 cases and add the
+previous milestone's new programs and rejection cases. Compare the same
+source bytes at the same paths. Record each expected change against its
+specific amendment so a new test expectation cannot mask a regression.
 
 ## Data decisions
 
@@ -195,7 +225,8 @@ permission to execute it.
    syntax. Resolve names introduced by a template in its definition
    context. Give new local binders fresh identities on every expansion.
    Cover a macro shadowed by a local value, two invocations in one scope,
-   nested macros, a forward reference and a private library helper.
+   nested macros and a forward reference. Add private library helpers
+   when modules become available.
    An ordinary runtime symbol carries no authority to create a binding.
 3. **Expansion.** Resolve declarations and scopes, expand active uses,
    check the resulting dependencies, then derive typed and erased views
@@ -207,14 +238,63 @@ permission to execute it.
    repeated uses and an argument discarded by a rule. Show the expansion
    trace at the call and definition. An unexpanded template cannot count
    as a proved expression. A generated conflict cannot disappear from
-   coverage. Test missing or forged metadata, and preserve diagnostics
-   and reports for programs without macros.
+   coverage. Compare a rule that discards `(add TRUE 1)` during expansion
+   with one that places it in an unselected `if` branch. Both can print
+   `7`. Only the second expansion contains the bad call. Specify what
+   the report counts and how it explains each outcome. Test missing or
+   forged metadata and preserve reports for programs without macros.
 5. **Limits.** Agree on reproducible depth, work and output bounds and
    how to report an exhausted bound. Test self-expansion, mutual expansion,
    duplication, large failed matches and interruption. No partial module,
    shell definition or success report may survive failure. Only trusted
    mechanical matching and substitution run during expansion. No user
    transformer code, arbitrary Racket syntax, source imports or effects.
+
+### Binding a caller's name
+
+The `if-zero` example protects a private temporary. Also test a macro
+that deliberately binds a name supplied by the caller. For example, let
+`(bind-one (x (add x 1)) (add x 2))` introduce `x` only in its body.
+With an outer `x` of `20`, its hand expansion is runnable in 0.11.0.
+
+```lisp
+#lang attalambda
+(print (let ((x 20)) (let ((x (add x 1))) (add x 2))))
+```
+
+The initializer uses the outer `x`. The body uses the new `x`, which is
+`21`. The result is `23` and all three checks pass. A macro that leaves
+both references pointing at the outer name would print `22`.
+
+### Protecting type variables
+
+Suppose a macro wraps a supplied expression in a type abstraction.
+The caller supplies `(lambda ((: x a)) x)` inside an outer
+`(type-lambda (a) ...)`. The macro's own type parameter must stay
+distinct even if the template also calls it `a`. Here is the intended
+expansion with that inner parameter printed as `b`.
+
+```lisp
+#lang attalambda
+(def choose =
+  (type-lambda (a)
+    (type-lambda (b)
+      (lambda ((: x a)) x))))
+(print ((type-apply (type-apply choose Rat) Bool) 7))
+```
+
+In 0.11.0 this prints `7` and passes all three checks. Change just the
+inner binder from `(b)` to `(a)`. Now `x` takes its type from the inner
+binder. System F expects a Boolean and rejects `7`. The other two
+checkers still pass and the output is still `7`, because erasure removes
+the evidence of capture.
+
+The [source view](../../lang/static-source.rkt) records the spelling of
+each written type. [System F](../../runner/static/system-f.rkt) resolves
+the name in the current type context. In M1 specify how to retain the
+original scope through expansion for both `type-lambda` and `forall`.
+Test the generated code against the intended expansion. The deliberately
+shadowed hand-written variant must keep failing for the same reason.
 
 ## Module decisions
 
@@ -251,6 +331,64 @@ Calling it to resolve imports would execute code during checking.
   shell reload, old closures and failed loads. Specify which changes become
   visible together. An already performed external effect cannot be undone
   by discarding the new bindings.
+
+### Sharing at runtime
+
+Use the four-file arrangement above, with `shared` in the library,
+`left` and `right` in their respective clients and the three prints in
+the entry file. First run the single-file equivalent on 0.11.0.
+
+```lisp
+#lang attalambda
+(def shared = (read-line UNIT))
+(def left = shared)
+(def right = shared)
+(print left)
+(print right)
+(print (read-line UNIT))
+```
+
+Supply three lines containing `first`, `second` and `third` in order.
+The measured output has no trailing newline.
+
+```text
+OK(SOME("first"))OK(SOME("first"))OK(SOME("second"))
+```
+
+If each client gets an independent read, the three results contain
+`first`, `second`, `third` in order. Both single-file variants pass every
+checker. Test a third variant with only the final print. It must still
+read `first` because nothing demanded the shared value. Checking must
+leave the input stream untouched in all three cases.
+
+### Sharing during checking
+
+Put `id` in the library. Keep the client definitions and the final
+expression in their respective files. Use the following 0.11.0 program
+as the reference for the whole graph.
+
+```lisp
+#lang attalambda
+(def id x = x)
+(def left = (id TRUE))
+(def right = (id 7))
+(print (if left right 0))
+```
+
+All three versions below print `7`. These are measured single-file
+verdicts. Require the same distinctions after splitting the program.
+
+| Version | Simple | Hindley–Milner | System F |
+| --- | --- | --- | --- |
+| One shared definition as above | FAIL | FULL PASS | PARTIAL |
+| A separate `(def copy x = x)` used only by `right` | FULL PASS | FULL PASS | PARTIAL |
+| One explicitly polymorphic `id`, specialized at each call | FAIL | FULL PASS | FULL PASS |
+
+For the last row use `(def id = (type-lambda (a) (lambda ((: x a)) x)))`,
+`((type-apply id Bool) TRUE)` and `((type-apply id Rat) 7)`.
+Under `simple` both clients must constrain one shared type. Checking
+them independently could produce the second row for the first program.
+Require the same verdict after reversing the order of the imports.
 
 ## Acceptance matrix
 

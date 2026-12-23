@@ -79,6 +79,11 @@ runtime evaluator or access to the host language.
   the choices. Agree on the change before amending the affected documents.
   Preserve their earlier bytes, append dated amendments and update the
   index and hashes. Only implement forms and permissions they specify.
+- Close a design phase only when every required case has a specified
+  outcome for reading, expansion, execution and each checker. For each
+  unresolved choice, record the smallest program whose outcome depends on
+  it. Keep the phase open until it is resolved or explicitly deferred
+  with all dependent work removed from that milestone.
 - Keep every program and type in Lisp S-expressions. Keep ordinary
   computation in pure untyped lambda calculus, with the same lazy evaluation,
   runtime checks and single host. Static checking stays optional. Neither
@@ -96,18 +101,18 @@ runtime evaluator or access to the host language.
 - [ ] 1. Reproduce the [compatibility cases](docs/design/lisp.md#what-0110-already-accepts)
   with the published binary and source launcher. Extend them to local,
   forward and interactive bindings, punctuation and non-ASCII names.
-  Record the exact outputs, reports and statuses. Include the old type
-  variable named `Symbol` and the free type name with the same spelling.
+  Separate [behavior to preserve from newly accepted syntax](docs/design/lisp.md#compatibility-across-versions).
+  Record outputs, reports and statuses for the bound and free uses of
+  `Symbol` as well as valid and invalid calls to a user-defined `quote`.
 - [ ] 2. Settle the [data decisions](docs/design/lisp.md#data-decisions)
   with a table for each proposed form. Give its grammar, scope, pure
   construction, result, errors, demand, checker rules and source counts.
   Include nested data, mixed Lists, name encoding, printed syntax and
   splice errors. Sketch the walker in L6 using only the proposed public
   operations. Give each valid form a hand-expanded counterpart.
-- [ ] 3. Resolve the public type and tag changes, names and static rules
-  in the specifications. Check hashes, links and old reports. This
-  design phase changes documents only. Leave any disputed row open and
-  identify which later steps depend on it.
+- [ ] 3. Record the agreed public type, tag, naming and static rules in
+  the affected specifications. Check hashes, links and old reports.
+  This phase changes documents only.
 
 #### Phase L2 — Represent and inspect symbols
 
@@ -131,7 +136,7 @@ runtime evaluator or access to the host language.
   data restrictions and how to print it without capturing type names.
 - [ ] 2. Provide the approved pure operations for distinguishing a
   symbol, a List and another supported atom. Demonstrate a walk over
-  a mixed tree without parsing printed text or inspecting raw functions.
+  a mixed tree built with explicit constructors, before quotation exists.
   Check every branch under the agreed data contracts.
 - [ ] 3. Exercise aliases, higher-order uses, invalid conversions,
   containers and name collisions through file execution and checking.
@@ -165,13 +170,21 @@ runtime evaluator or access to the host language.
   binding and two independent insertions. Compare effect order and
   demand with the hand-written program, including unselected branches.
 
-#### Phase L6 — Deliver the data candidate
+#### Phase L6 — Prepare the data candidate
 
 - [ ] 1. Write a public-language expression walker that finds and
   replaces a symbol in nested data. Demonstrate that inspecting a call
   leaves its apparent effects inert. Explain the three verdicts.
-- [ ] 2. Run [candidate verification](#candidate-verification) with the
-  walker, name collisions and a nested template. Publish no assets.
+- [ ] 2. Follow [candidate preparation](#candidate-preparation) with the
+  walker, name collisions and a nested template. Compare quoted and
+  explicitly constructed trees using the same walker.
+
+#### Phase L7 — Verify the data candidate
+
+- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+  on the L6 commit. Include quoted type syntax and a live insertion.
+- [ ] 2. Record the tested commit and results. Carry the data cases
+  forward as regression tests for macros and modules.
 
 ### Lisp milestone 2 — Hygienic macros
 
@@ -179,7 +192,7 @@ runtime evaluator or access to the host language.
 
 - [ ] 1. Settle [the macro cases](docs/design/lisp.md#macro-decisions).
   Specify the exact pattern and template subset, literal matching,
-  repetition, scopes, visibility, ordering and expansion limits.
+  repetition, term and type scopes, visibility, ordering and expansion limits.
   Decide how generated expressions map back to a user's source.
 - [ ] 2. Specify expansion before dependency checking and type erasure,
   including failure precedence, shell redefinition and how an inert
@@ -191,7 +204,8 @@ runtime evaluator or access to the host language.
 - [ ] 1. Implement the restricted declarative rules privately. Match
   literals by binding, retain the scopes of substituted expressions,
   give introduced binders fresh identities and preserve definition-site
-  references. Do not expose a Racket transformer or evaluator.
+  references. Distinguish [a name supplied by the caller](docs/design/lisp.md#binding-a-callers-name)
+  from a private temporary. Do not expose a Racket transformer or evaluator.
 - [ ] 2. Test mismatch, ambiguous and repeated variables, empty and
   mismatched repetitions, shadowing, capture in both directions and
   nested expansion. Bound cycles, depth and total output size even
@@ -202,9 +216,10 @@ runtime evaluator or access to the host language.
 - [ ] 1. Integrate expansion with the restricted frontend and declaration
   graph. Preserve macro call and definition locations. Test the worked
   expansion privately with a typed parameter and with a shadowing value.
-- [ ] 2. Reject a macro concealing a recursive `def`, attempting to
-  introduce an import, or forging trusted metadata. Verify that quotation
-  blocks expansion and an active insertion restores it.
+- [ ] 2. Reject a macro concealing a recursive `def`, producing a
+  declaration in expression position or forging trusted metadata.
+  Verify that quotation blocks expansion and an active insertion restores
+  it. A call to an ordinary function named `import` remains a call.
 
 #### Phase M4 — Check and run user-defined macros
 
@@ -212,17 +227,25 @@ runtime evaluator or access to the host language.
   views. Check generated obligations. Account for discarded and repeated
   arguments without false coverage. Test an ill-typed unselected branch.
 - [ ] 2. Compare expanded and hand-written programs in all modes.
-  Include the two capture counterexamples. Assert the exact number and
-  order of effects when running and zero program effects when checking.
+  Include both term capture cases and [type variable capture](docs/design/lisp.md#protecting-type-variables).
+  Assert the exact number and order of effects when running and zero
+  program effects when checking.
 
-#### Phase M5 — Use macros interactively and deliver
+#### Phase M5 — Use macros interactively and prepare the candidate
 
 - [ ] 1. Test definition, use, redefinition, failed entries, `:load`
   and `:reset`. Existing closures retain their bindings. Update editor
   completion and help for approved names.
-- [ ] 2. Run [candidate verification](#candidate-verification) with
-  the worked macro, a second independently written macro and the
-  capture, diagnostics and expansion-limit cases.
+- [ ] 2. Follow [candidate preparation](#candidate-preparation) with
+  the worked macro, a caller-supplied binder and the capture, diagnostics
+  and expansion-limit cases.
+
+#### Phase M6 — Verify the macro candidate
+
+- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+  on the M5 commit. Exercise both macros in files and the shell.
+- [ ] 2. Record the tested commit and results. Keep these examples for
+  cross-module tests of private helpers and imported macros.
 
 ### Lisp milestone 3 — Modules and libraries
 
@@ -240,39 +263,50 @@ runtime evaluator or access to the host language.
 #### Phase P2 — Validate and link a closed set of modules
 
 - [ ] 1. Extend trusted source preparation only as specified. Capture
-  each approved source once, validate the whole graph, then resolve
-  imports and exports by identity. Keep loading independent of analysis.
+  each approved source once. Identify explicit module declarations,
+  resolve the graph and its exported names, then expand expressions in
+  dependency order. Keep loading independent of analysis.
 - [ ] 2. Reject missing, duplicate, cyclic, conflicting, private and
   out-of-set names. Test path aliases, replacement after capture and
-  inaccessible files. A late error must precede any program effect.
+  inaccessible files. Reject generated imports while preserving ordinary
+  calls to shadowing names. Any graph or expansion error must precede
+  all program effects.
 
 #### Phase P3 — Share definitions across modules
 
 - [ ] 1. Link definitions by identity. Test hidden helpers, re-export
   policy, macro hygiene across modules and colliding private names.
-- [ ] 2. Exercise the linked graph privately. Compare with a single-file
-  equivalent. Prove no eager initialization and one demand for a shared
-  value used by two clients. Isolate independent runs.
+- [ ] 2. Exercise the linked graph privately. Compare with the
+  [single-file input test](docs/design/lisp.md#sharing-at-runtime).
+  Check no eager initialization and one read for a shared value forced
+  by two clients. Isolate independent runs.
 
 #### Phase P4 — Check and run a complete program
 
 - [ ] 1. Check the same graph in each mode, including unused code.
-  Compare monomorphic and polymorphic imports, source-qualified errors,
-  cross-module conflicts and complete coverage. Prove checking consumes
-  no input and instantiates no user module.
+  Use [one definition across two clients](docs/design/lisp.md#sharing-during-checking)
+  to detect separate inference runs that miss a conflict. Check source
+  locations, complete coverage, no program input and no instantiation.
 - [ ] 2. Expose the specified public commands. Repeat graph failures,
   checking and execution from an unrelated working directory through a
   fresh install. Confirm single-file command behavior and error statuses.
 
-#### Phase P5 — Reuse libraries and deliver
+#### Phase P5 — Reuse libraries and prepare the candidate
 
 - [ ] 1. Test interactive loading, failed updates and retained bindings
   against the agreed session policy. Keep plain `:load` working.
   Run two standalone clients of one library in fresh directories.
-- [ ] 2. Run [candidate verification](#candidate-verification) with
-  the library and both clients. Demonstrate the complete worked example
-  from quoted data to a checked multi-file program using the installed
-  command and only public AttaLambda.
+- [ ] 2. Follow [candidate preparation](#candidate-preparation) with
+  the library, clients and a separate entry file that uses both clients.
+
+#### Phase P6 — Verify the module candidate
+
+- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+  on the P5 commit. Demonstrate the complete example from quoted data to
+  a checked multi-file program using only the public distribution.
+- [ ] 2. Record the tested commit and results. Review the evidence against
+  [what counts as a usable Lisp](#what-counts-as-a-usable-lisp) before
+  planning the return to type theory.
 
 ### Verification for each phase
 
@@ -292,18 +326,29 @@ runtime evaluator or access to the host language.
    before each commit. Record focused and complete results, unresolved
    issues and the next step. Commit and push only the verified phase.
 
+### Candidate preparation
+
+Complete the examples, reference, architecture, contracts, interactive
+guide and distribution instructions affected by the milestone. Distinguish
+the candidate from the released version. Test links and examples. The
+[Linux builder](tooling/build-linux-distribution.sh) and
+[installation tests](tooling/test-linux-distribution.sh) specify the files
+included in the archive. Keep extra test programs in isolated fixtures
+unless the distribution contract explicitly includes them. Commit the
+verified changes before starting the clean build.
+
 ### Candidate verification
 
-1. Update the API, architecture, examples, checker contracts, interactive
-   guide and distribution instructions where affected. Distinguish the
-   candidate from the released version. Verify links and executable
-   examples against the candidate.
-2. Build from a clean checkout. Run the [Linux installation tests](tooling/test-linux-distribution.sh)
-   before and after relocation without a system Racket. Include old and
-   new programs, invalid source, diagnostics and the interactive shell.
-3. Compare the final source and installed command on the same fixtures.
-   Record the commit, evidence, known limitations and outstanding decisions.
-   Stop at a verified candidate. Keep release and site work separate.
+1. Build from a clean checkout of the preparation commit. Verify that
+   the manifest identifies that commit and a clean tree. Check the
+   archive checksum. Test the installed command without a system Racket
+   before and after relocation. Compare against the source command on
+   identical old and new fixtures, invalid source, diagnostics and shell
+   transcripts. Include the milestone-specific cases at both paths.
+2. Record the build commit, checksum, evidence and limitations in a
+   documentation-only commit. If any build or test input changes, repeat
+   preparation and verification on the corrected commit. Keep release
+   and website work separate.
 
 ### Planning baseline — 2026-12-23
 
@@ -319,6 +364,13 @@ Racket CS 9.3 suite passed all 110 files (27,204 reported tests), 49
 terminal tests, purity over 40 production files and the boundary check
 in 37m53s. Verified the three specification hashes and retained the
 earlier plan sections verbatim. Phase L1 remains the first open phase.
+
+Review of `b7dd611` extended the comparison to 25 single-file cases,
+including type capture, shared input and cross-client type constraints.
+All 125 invocations of the public 0.11.0 executable matched the expected
+outputs and statuses. The shell also preserved both calls to a user-defined
+`quote`. These results establish reference behavior for the proposed
+features. The same full suite and structural checks passed in 42m30s.
 
 ### After the Lisp foundations
 
