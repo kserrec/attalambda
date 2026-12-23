@@ -650,6 +650,13 @@ PROBE
                   20)
      #rx"expected .*lambda.*at least one identifier")
 
+    (define quoted-program (build-path temporary-root "quoted.attl"))
+    (write-source quoted-program "#lang attalambda\n(stdout (symbol-name 'quoted))\n")
+    (check-command-success
+     (run-command isolated-environment racket-executable
+                  (list (path->string quoted-program)) 20)
+     #"quoted")
+
     (for ([source
            (in-list
             '("(define leaked 1)"
@@ -661,7 +668,7 @@ PROBE
               "language-fix"
               "(typed-if TRUE \"yes\" \"no\")"
               "(_if TRUE \"yes\" \"no\")"
-              "'quoted"))]
+              "(quote-syntax quoted)" "language-quote" "typed-make-symbol"))]
           [index (in-naturals)])
       (define isolated-program
         (build-path temporary-root

@@ -26,7 +26,7 @@
                         "eval" "read-syntax" "current-input-port" "dynamic-require"
                         "language-discard" "(lambda (x) (eval x))"
                         "(#%top . eval)" "(#%top . dynamic-require)"
-                        "(#%variable-reference)" "(quote 1)"
+                        "(#%variable-reference)" "(quote)" "(quote #t)" "(quote 1 2)"
                         "(module native racket/base (display \"oops\"))"
                         "(def f = (lambda (x y) g)) (def g = (let ((x f)) x))"
                         "(def x = 1) (def x = 2)" "(def x = (let ((x x)) x))")])
@@ -40,6 +40,7 @@
        (check-equal? (get-output-bytes output) #"AB"))
      (test-case "automatic observation uses canonical rendering of computed results"
        (for ([example '(("(add 1/2 1/3)" "5/6")
+                        ("(quote 1)" "1")
                         ("(list 1 (some TRUE) (make-ok (list NONE UNIT)))"
                          "[1, SOME(TRUE), OK([NONE, UNIT])]")
                         ("(div 1 0)" "ERR(ERROR(DIVIDE-BY-ZERO))")

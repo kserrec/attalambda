@@ -14,9 +14,9 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L4](#phase-l4--quote-an-expression).**
-Implement binding-aware quotation over the public Symbol operations.
-The released language remains [0.11.0](docs/releases/0.11.0.md).
+**Next when work resumes — [Phase L5](#phase-l5--build-expressions-from-templates).**
+Add templates with depth-sensitive escapes. The released language
+remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -198,17 +198,29 @@ check on corrected Racket CS 9.3 in 25m30s.
 
 #### Phase L4 — Quote an expression
 
-- [ ] 1. Implement the approved `quote` rule in the shared frontend.
+- [x] 1. Implement the approved `quote` rule in the shared frontend.
   Distinguish quoted identifiers from references before collecting
   dependencies. Preserve calls to user bindings with the same name.
   Construct proper Lists and atoms using only pure operations.
-- [ ] 2. Carry the distinction through source validation, typed and
+- [x] 2. Carry the distinction through source validation, typed and
   erased views and all three checkers. Exercise empty, homogeneous,
   mixed and nested data. Quoted type forms impose no type obligations.
-- [ ] 3. Test identical file and shell behavior. Quoting an unknown name,
+- [x] 3. Test identical file and shell behavior. Quoting an unknown name,
   a self-reference, a call to `stdout` or an infinite loop must never
   demand it. Compare each with a live call or reference and test malformed
   input, including a quoted attempt to use a forbidden reader extension.
+
+**L4 verification.** Quotation builds pure values with lexical shadowing.
+Its coverage counts only the quotation, while diagnostics retain element
+locations. Passed 38 focused frontend, checker and runtime checks and
+matched 113 commands against the 0.11.0 results. Updated two older
+rejection fixtures after the suite identified the newly valid forms
+`(quote 1)` and `'quoted`. All 7 shell session and 215 installation
+checks passed with explicit valid and forbidden cases.
+
+`./run-all-tests.sh` passed all 113 files (27,542 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 25m46s.
 
 #### Phase L5 — Build expressions from templates
 

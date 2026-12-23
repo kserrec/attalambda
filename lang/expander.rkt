@@ -164,6 +164,7 @@
                      [language-lambda lambda]
                      [language-type-lambda type-lambda]
                      [language-type-apply type-apply]
+                     [language-quote quote]
                      [language-rec rec]
                      [language-let let]
                      [language-list list]
@@ -471,6 +472,11 @@
            '()))]
     [else
      (syntax-case expression ()
+       [(head . remaining)
+        (and (identifier? #'head)
+             (not (language-bound-name #'head (append bound names)))
+             (free-identifier=? #'head #'language-quote))
+        '()]
        [(head first second)
         (and (identifier? #'head)
              (not (language-bound-name #'head (append bound names)))
@@ -625,6 +631,7 @@
                 (list (cons 'lambda #'language-lambda) (cons 'let #'language-let)
                       (cons 'type-lambda #'language-type-lambda)
                       (cons 'type-apply #'language-type-apply)
+                      (cons 'quote #'language-quote) (cons 'make-symbol #'typed-make-symbol)
                       (cons 'application #'language-application) (cons 'datum #'language-datum)
                       (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
                       (cons 'cond #'language-cond) (cons 'rec #'language-rec)
@@ -710,6 +717,15 @@
   (syntax-case stx ()
     [(_ body type) (read-type #'type) #'body]
     [_ (raise-syntax-error #f "expected (type-apply expression type)" stx)]))
+(define-syntax (language-quote stx)
+  (walk-quotation
+   stx
+   (lambda (item)
+     (if (identifier? item)
+         #`(typed-make-symbol #,(language-string-expression (symbol->string (syntax-e item))))
+         #`(language-datum . #,item)))
+   (lambda (item elements) #`(language-list #,@elements))))
+
 (define-syntax (language-let stx)
   (language-sugar-expression stx))
 (define-syntax (language-list stx)

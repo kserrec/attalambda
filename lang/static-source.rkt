@@ -4,7 +4,25 @@
 ;; its existing binding, declaration, dependency, and sugar operations. There
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
-(provide make-source-view parameter-form? parameter-name read-type read-type-binder)
+(provide make-source-view parameter-form? parameter-name read-type read-type-binder walk-quotation)
+
+;; Process reader results directly. An identifier anywhere in the datum
+;; is a name, even if it would be a binding or type form in live code.
+(define (walk-quotation stx atom sequence)
+  (define form (syntax->list stx))
+  (unless (and form (= (length form) 2))
+    (raise-syntax-error #f "expected (quote datum)" stx))
+  (define (walk item)
+    (define pieces (syntax->list item))
+    (define value (syntax-e item))
+    (cond
+      [pieces (sequence item (map walk pieces))]
+      [(or (identifier? item) (string? value)
+           (and (rational? value) (exact? value))
+           (and (char? value) (<= (char->integer value) 127)))
+       (atom item)]
+      [else (raise-syntax-error #f "unsupported quoted datum" item)]))
+  (walk (cadr form)))
 
 (define (location stx)
   (define source (syntax-source stx))
@@ -102,11 +120,27 @@
                [body (lower-let (list-ref pieces 4) (cons (cons name id) environment) origin)])
           (node #f 'let origin id (list value body)))
         (translate stx environment)))
-  (define (literal-node stx datum)
-    (node (register stx 'literal) 'literal stx
+  (define (literal-node stx datum [id (register stx 'literal)])
+    (node id 'literal stx
           (cond [(and (rational? datum) (exact? datum)) 'Rat]
                 [(string? datum) 'String] [(char? datum) 'Char]
                 [else (error 'static-source "invalid literal survived expansion")]) '()))
+  (define (list-node id stx elements)
+    (define tail (builtin #f (cdr (assq 'nil syntax-bindings)) stx))
+    (define (prepend element rest)
+      (define call
+        (applications #f stx (builtin #f (cdr (assq 'cons syntax-bindings)) stx)
+                      (list element rest)))
+      ;; Inference locates a mismatched tail at the tail expression.
+      ;; A synthetic suffix starts at its first datum. Keep the existing
+      ;; location for ordinary list syntax.
+      (if id call (struct-copy source-node call [location (source-node-location element)])))
+    (node id 'group stx 'list (list (foldr prepend tail elements))))
+  (define (quoted-atom item)
+    (if (identifier? item)
+        (applications #f item (builtin #f (cdr (assq 'make-symbol syntax-bindings)) item)
+                      (list (node #f 'literal item 'String '())))
+        (literal-node item (syntax-e item) #f)))
   (define (translate stx environment)
     (define pieces (syntax->list stx))
     (define datum (syntax-e stx))
@@ -130,15 +164,15 @@
       [(and (pair? pieces) (special? (car pieces) 'let environment))
        (node (register stx 'let) 'group stx 'let
              (list (lower-let (sugar-expression stx) environment stx)))]
+      [(and (pair? pieces) (special? (car pieces) 'quote environment))
+       (node (register stx 'quote) 'group stx 'quote
+             (list (walk-quotation stx quoted-atom
+                                   (lambda (item elements) (list-node #f item elements)))))]
       [(and (pair? pieces) (special? (car pieces) 'list environment))
        (define id (register stx 'list))
        (sugar-expression stx)
        (define elements (map (lambda (element) (translate element environment)) (cdr pieces)))
-       (define tail (builtin #f (cdr (assq 'nil syntax-bindings)) stx))
-       (node id 'group stx 'list
-             (list (foldr (lambda (element tail)
-                            (applications #f stx (builtin #f (cdr (assq 'cons syntax-bindings)) stx)
-                                          (list element tail))) tail elements)))]
+       (list-node id stx elements)]
       [(and (pair? pieces) (special? (car pieces) 'cond environment))
        (define id (register stx 'cond))
        (sugar-expression stx)

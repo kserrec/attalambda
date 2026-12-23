@@ -204,8 +204,9 @@
     (static-source
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
-     (provide make-source-view parameter-form? parameter-name read-type read-type-binder)
+     (provide make-source-view parameter-form? parameter-name read-type read-type-binder walk-quotation)
      (:
+      <=
       =
       Char
       Rat
@@ -224,6 +225,7 @@
       arguments
       arity
       assq
+      atom
       begin
       begin0
       binders
@@ -235,9 +237,11 @@
       cadddr
       caddr
       cadr
+      call
       car
       cddr
       cdr
+      char->integer
       char?
       children
       clause
@@ -281,12 +285,14 @@
       in-list
       in-naturals
       index
+      item
       kind
       lambda
       length
       let
       let*
       list
+      list-node
       list-ref
       literal
       literal-node
@@ -294,6 +300,7 @@
       location
       lower-let
       make-source-view
+      make-symbol
       map
       marker
       memq
@@ -315,8 +322,10 @@
       path->string
       path?
       pieces
+      prepend
       provide
       quote
+      quoted-atom
       racket/list
       raise-syntax-error
       rational?
@@ -332,22 +341,26 @@
       remaining
       remove-duplicates
       require
+      rest
       result-bindings
       result-expressions
       result-forms
       reverse
       self
+      sequence
       set!
       source
       source-binding
       source-location
       source-node
       source-node-id
+      source-node-location
       source-view
       special?
       static-source
       string->symbol
       string?
+      struct-copy
       stx
       sub1
       sugar-expression
@@ -375,6 +388,8 @@
       unary-let
       unless
       value
+      walk
+      walk-quotation
       written-type
       zero?))
     (static-types

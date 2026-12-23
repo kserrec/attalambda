@@ -14,7 +14,7 @@
              (for*/list ([groups (in-list (list variables transformers))]
                          [group (in-list groups)] #:when (equal? (car group) 0)
                          [entry (in-list (cdr group))]
-                         #:unless (memq (car entry) '(#%top #%app #%datum #%module-begin def lambda rec let list cond type-lambda type-apply)))
+                         #:unless (memq (car entry) '(#%top #%app #%datum #%module-begin def lambda rec let list cond quote type-lambda type-apply)))
                (car entry))) symbol<?)))
   (check-equal? (sort (map library-contract-id catalog) symbol<?) names)
   (define view
