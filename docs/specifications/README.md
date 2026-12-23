@@ -1,8 +1,10 @@
 # Specifications
 
 The [Explicit System F amendments](#explicit-system-f-amendments-2026-12-22)
-define the next milestone on its development branch. The [released API](../API.md)
-still describes version 0.10.0. It supports `hm` and `simple`.
+shipped in [0.11.0](../releases/0.11.0.md). The [released API](../API.md)
+supports `simple`, `hm` (the default) and `system-f`.
+The [Lisp roadmap](../../PLAN.md#lisp-roadmap) describes proposed work.
+Its examples do not extend these specifications.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1

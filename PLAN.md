@@ -2,10 +2,357 @@
 
 ## Current work
 
+The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
+then user-defined macros and reusable modules. The first phase is a
+design review. The [project direction](#direction) applies to every phase.
+
 The [System F milestone](#system-f-milestone) shipped in
 [0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
 on the same program or follow the [lesson on passing a polymorphic function](https://attalambda.com/learn#polymorphic-parameter).
 The [handoff](HANDOFF.md) records the published binary and verification.
+
+## Lisp roadmap
+
+**Next when work resumes — [Phase L1](#phase-l1--specify-data-and-binding-rules).**
+Start with the meaning of quoted data. The [design cases](docs/design/lisp.md)
+show what already works in 0.11.0 and what the proposed features would do.
+No new syntax, type, import authority or release follows from this plan.
+
+A learner should be able to build a little language **in AttaLambda**.
+Start by inspecting a call as a list of data. Give the call a meaning
+with a macro. Put the macro and its helper in a library. Run a client, compare
+the three checkers and explain exactly which program ran. This is the
+[worked example](docs/design/lisp.md#one-program-across-three-milestones)
+for the first three milestones.
+
+| Order | Milestone | How we will know it works |
+| --- | --- | --- |
+| 1 | [Symbols and quotation](#lisp-milestone-1--symbols-and-quotation) | Build, inspect, change and print a nested expression without calling the function it names. |
+| 2 | [Hygienic macros](#lisp-milestone-2--hygienic-macros) | Define a new form in AttaLambda. Compare it with its expansion, including shadowing, laziness and checker diagnostics. |
+| 3 | [Modules and libraries](#lisp-milestone-3--modules-and-libraries) | Two clients reuse the same definitions and macro without copying code or gaining access to Racket. |
+| 4 | System Fω | Use one function over two different type constructors, such as List and Option. Supply the operation for each. |
+| 5 | Practical Lisp programs | Use the libraries in a real utility and a small interpreter. Let those programs identify missing library functions. |
+| 6 | Learning tools | Inspect expansion and compare checker explanations at the same source location without running a program. |
+| 7 | Occurrence typing and refinements | Compare a guarded List access with an unguarded one, then express a stronger requirement such as a nonzero divisor. |
+| 8 | Effects and resources | Separate what a computation might do from how often a binding can be used. Compare affine and linear rules. |
+| 9 | Termination and dependent types | Contrast structural recursion with an unrestricted loop, then relate a valid index to a particular List's length. |
+| 10 | Calculus of Constructions | Explain how dependent functions, polymorphism and type operators fit together in a restricted proof language. |
+
+These numbers describe the proposed order in this roadmap. Historical
+milestone numbers and released versions stay as recorded below.
+The first three milestones give the language its Lisp foundations. Resume
+type theory with System Fω, then return to practical programming and
+learning tools. The later entries are [proposals to develop](#after-the-lisp-foundations),
+with no assigned versions. The [project direction](#direction) still sets
+the priorities.
+
+### What counts as a usable Lisp
+
+After the first three milestones, someone working only from the installed
+distribution should be able to inspect and transform an expression, define
+a form that binds a name safely, share it between files and explore it in
+the interactive shell. The same program must run without a checker and
+remain understandable under each checker, including when a check fails.
+
+Use the programs in milestone 5 to assess general-purpose use. Record
+whether a library author can read and write Lisp data, pass functions,
+process an arbitrary number of arguments, compose recursive helpers and
+debug a macro expansion. For each obstacle, show the smallest failing
+example and try expressing it in the language first. Review any need for
+features such as `apply` or mutual recursion against currying, lazy demand
+and the existing cycle rules. This review grants no new primitives,
+runtime evaluator or access to the host language.
+
+### How to execute the plan
+
+- Take the first unfinished phase in order. Each phase is one verified
+  commit with the numbered steps completed in sequence. Record evidence
+  against the steps. Narrow an oversized phase in the plan before coding.
+- Use a separate milestone branch from verified main for each language
+  milestone, beginning with `milestone-lisp-data`. Start a dependent
+  milestone after its prerequisite lands on main. Merging needs Kyle's
+  explicit approval. A completed candidate grants no release or website
+  publication authority.
+- Start each milestone with its design phase. Resolve its decisions against
+  [all three specifications](docs/specifications/README.md). If a proposal
+  conflicts, surface the exact rule and the example that distinguishes
+  the choices. Agree on the change before amending the affected documents.
+  Preserve their earlier bytes, append dated amendments and update the
+  index and hashes. Only implement forms and permissions they specify.
+- Keep every program and type in Lisp S-expressions. Keep ordinary
+  computation in pure untyped lambda calculus, with the same lazy evaluation,
+  runtime checks and single host. Static checking stays optional. Neither
+  a check nor a macro may run user code. Preserve every old binding and
+  every checker's behavior on previously valid input.
+- Apply [verification for each phase](#verification-for-each-phase) throughout.
+  Until a complete feature can be checked and run through the public paths,
+  keep its unfinished pieces private. Tests of a helper alone cannot close
+  a milestone.
+
+### Lisp milestone 1 — Symbols and quotation
+
+#### Phase L1 — Specify data and binding rules
+
+- [ ] 1. Reproduce the [compatibility cases](docs/design/lisp.md#what-0110-already-accepts)
+  with the published binary and source launcher. Extend them to local,
+  forward and interactive bindings, punctuation and non-ASCII names.
+  Record the exact outputs, reports and statuses. Include the old type
+  variable named `Symbol` and the free type name with the same spelling.
+- [ ] 2. Settle the [data decisions](docs/design/lisp.md#data-decisions)
+  with a table for each proposed form. Give its grammar, scope, pure
+  construction, result, errors, demand, checker rules and source counts.
+  Include nested data, mixed Lists, name encoding, printed syntax and
+  splice errors. Sketch the walker in L6 using only the proposed public
+  operations. Give each valid form a hand-expanded counterpart.
+- [ ] 3. Resolve the public type and tag changes, names and static rules
+  in the specifications. Check hashes, links and old reports. This
+  design phase changes documents only. Leave any disputed row open and
+  identify which later steps depend on it.
+
+#### Phase L2 — Represent and inspect symbols
+
+- [ ] 1. Build the agreed encoding from [tags](core/tags.rkt),
+  [objects](core/objects.rkt) and existing pure data. Separate raw
+  operations from strict wrappers using [the shared checker](core/typecheck.rkt).
+  No host interning, lookup table or new effect.
+- [ ] 2. Implement the specified construction, name access, equality
+  and rendering. Cover nested printing and Error frames. Compare two
+  separately constructed names, a different name, a String with the
+  same spelling, escaping and all accepted byte boundaries.
+- [ ] 3. Test the representation, tag discrimination, wrong arguments,
+  partial application, early Error absorption and unforced inputs.
+  Prove existing renders, tags and public bindings still match.
+
+#### Phase L3 — Check symbols and inspect mixed data
+
+- [ ] 1. Add exactly the approved public bindings and
+  [library contracts](docs/static-checking-contracts.md) together.
+  Teach the two inference modes and System F the agreed type, its
+  data restrictions and how to print it without capturing type names.
+- [ ] 2. Provide the approved pure operations for distinguishing a
+  symbol, a List and another supported atom. Demonstrate a walk over
+  a mixed tree without parsing printed text or inspecting raw functions.
+  Check every branch under the agreed data contracts.
+- [ ] 3. Exercise aliases, higher-order uses, invalid conversions,
+  containers and name collisions through file execution and checking.
+  Compare the export inventory with the catalog. Verify the old type
+  binder and free-name cases independently.
+
+#### Phase L4 — Quote an expression
+
+- [ ] 1. Implement the approved `quote` rule in the shared frontend.
+  Distinguish quoted identifiers from references before collecting
+  dependencies. Preserve calls to user bindings with the same name.
+  Construct proper Lists and atoms using only pure operations.
+- [ ] 2. Carry the distinction through source validation, typed and
+  erased views and all three checkers. Exercise empty, homogeneous,
+  mixed and nested data. Quoted type forms impose no type obligations.
+- [ ] 3. Test identical file and shell behavior. Quoting an unknown name,
+  a self-reference, a call to `stdout` or an infinite loop must never
+  demand it. Compare each with a live call or reference and test malformed
+  input, including a quoted attempt to use a forbidden reader extension.
+
+#### Phase L5 — Build expressions from templates
+
+- [ ] 1. Implement `quasiquote`, `unquote` and `unquote-splicing`
+  using the specified nesting and position rules. Share the traversal
+  for binding, dependencies, checking and lowering.
+- [ ] 2. Compare empty and multiple splices, nested templates, a
+  non-List splice and an Error with the explicit List construction.
+  Show where an active insertion sees a local variable or a type form.
+  Check wrong arity, misplaced escapes and a cycle through an insertion.
+- [ ] 3. Trace an unused insertion, one used twice through a shared
+  binding and two independent insertions. Compare effect order and
+  demand with the hand-written program, including unselected branches.
+
+#### Phase L6 — Deliver the data candidate
+
+- [ ] 1. Write a public-language expression walker that finds and
+  replaces a symbol in nested data. Demonstrate that inspecting a call
+  leaves its apparent effects inert. Explain the three verdicts.
+- [ ] 2. Run [candidate verification](#candidate-verification) with the
+  walker, name collisions and a nested template. Publish no assets.
+
+### Lisp milestone 2 — Hygienic macros
+
+#### Phase M1 — Specify a small macro language
+
+- [ ] 1. Settle [the macro cases](docs/design/lisp.md#macro-decisions).
+  Specify the exact pattern and template subset, literal matching,
+  repetition, scopes, visibility, ordering and expansion limits.
+  Decide how generated expressions map back to a user's source.
+- [ ] 2. Specify expansion before dependency checking and type erasure,
+  including failure precedence, shell redefinition and how an inert
+  template differs from an invalid expansion. Amend the specifications
+  before implementing the transformer.
+
+#### Phase M2 — Match patterns and expand templates
+
+- [ ] 1. Implement the restricted declarative rules privately. Match
+  literals by binding, retain the scopes of substituted expressions,
+  give introduced binders fresh identities and preserve definition-site
+  references. Do not expose a Racket transformer or evaluator.
+- [ ] 2. Test mismatch, ambiguous and repeated variables, empty and
+  mismatched repetitions, shadowing, capture in both directions and
+  nested expansion. Bound cycles, depth and total output size even
+  when a rule grows at every step. Fail deterministically.
+
+#### Phase M3 — Resolve generated code
+
+- [ ] 1. Integrate expansion with the restricted frontend and declaration
+  graph. Preserve macro call and definition locations. Test the worked
+  expansion privately with a typed parameter and with a shadowing value.
+- [ ] 2. Reject a macro concealing a recursive `def`, attempting to
+  introduce an import, or forging trusted metadata. Verify that quotation
+  blocks expansion and an active insertion restores it.
+
+#### Phase M4 — Check and run user-defined macros
+
+- [ ] 1. Use the same expansion for execution, typed and erased source
+  views. Check generated obligations. Account for discarded and repeated
+  arguments without false coverage. Test an ill-typed unselected branch.
+- [ ] 2. Compare expanded and hand-written programs in all modes.
+  Include the two capture counterexamples. Assert the exact number and
+  order of effects when running and zero program effects when checking.
+
+#### Phase M5 — Use macros interactively and deliver
+
+- [ ] 1. Test definition, use, redefinition, failed entries, `:load`
+  and `:reset`. Existing closures retain their bindings. Update editor
+  completion and help for approved names.
+- [ ] 2. Run [candidate verification](#candidate-verification) with
+  the worked macro, a second independently written macro and the
+  capture, diagnostics and expansion-limit cases.
+
+### Lisp milestone 3 — Modules and libraries
+
+#### Phase P1 — Specify how a program gets its sources
+
+- [ ] 1. Settle [module identity, exports and source authority](docs/design/lisp.md#module-decisions).
+  Demonstrate how a caller selects a closed set of sources. Enumerate
+  what the runner may read, how checks count modules and what the shell
+  may retain. Preserve the one-file interface and restrictions.
+- [ ] 2. Specify the import graph, value and macro scopes, private
+  helpers, errors and locations. Trace a diamond dependency and a
+  rejected cycle. Resolve the existing single-snapshot restriction in
+  the relevant specifications before adding a multi-file path.
+
+#### Phase P2 — Validate and link a closed set of modules
+
+- [ ] 1. Extend trusted source preparation only as specified. Capture
+  each approved source once, validate the whole graph, then resolve
+  imports and exports by identity. Keep loading independent of analysis.
+- [ ] 2. Reject missing, duplicate, cyclic, conflicting, private and
+  out-of-set names. Test path aliases, replacement after capture and
+  inaccessible files. A late error must precede any program effect.
+
+#### Phase P3 — Share definitions across modules
+
+- [ ] 1. Link definitions by identity. Test hidden helpers, re-export
+  policy, macro hygiene across modules and colliding private names.
+- [ ] 2. Exercise the linked graph privately. Compare with a single-file
+  equivalent. Prove no eager initialization and one demand for a shared
+  value used by two clients. Isolate independent runs.
+
+#### Phase P4 — Check and run a complete program
+
+- [ ] 1. Check the same graph in each mode, including unused code.
+  Compare monomorphic and polymorphic imports, source-qualified errors,
+  cross-module conflicts and complete coverage. Prove checking consumes
+  no input and instantiates no user module.
+- [ ] 2. Expose the specified public commands. Repeat graph failures,
+  checking and execution from an unrelated working directory through a
+  fresh install. Confirm single-file command behavior and error statuses.
+
+#### Phase P5 — Reuse libraries and deliver
+
+- [ ] 1. Test interactive loading, failed updates and retained bindings
+  against the agreed session policy. Keep plain `:load` working.
+  Run two standalone clients of one library in fresh directories.
+- [ ] 2. Run [candidate verification](#candidate-verification) with
+  the library and both clients. Demonstrate the complete worked example
+  from quoted data to a checked multi-file program using the installed
+  command and only public AttaLambda.
+
+### Verification for each phase
+
+1. Add focused tests with each unit. Exercise valid and invalid input,
+   runtime Errors and Result failures, lazy demand, unselected branches,
+   sharing, shadowing and partial application wherever applicable.
+   Run file, interactive and installed-command tests for public changes.
+2. Compare run and check behavior against the [acceptance matrix](docs/design/lisp.md#acceptance-matrix).
+   Preserve the [five measured files](docs/static-checking-corpus.md)
+   and [System F comparisons](docs/design/system-f.md#acceptance-examples).
+   Explain every new verdict from a specific rule and source location.
+3. Update the exact [source inventory](tooling/check-boundaries.rkt)
+   and rejection tests alongside new units. Keep [purity checks](tooling/check-purity.rkt)
+   over expanded computation. Reject forbidden imports and host operations.
+   Use temporary directories and ephemeral loopback ports for effect tests.
+4. Run `./run-all-tests.sh` with the repository's corrected Racket CS 9.3
+   before each commit. Record focused and complete results, unresolved
+   issues and the next step. Commit and push only the verified phase.
+
+### Candidate verification
+
+1. Update the API, architecture, examples, checker contracts, interactive
+   guide and distribution instructions where affected. Distinguish the
+   candidate from the released version. Verify links and executable
+   examples against the candidate.
+2. Build from a clean checkout. Run the [Linux installation tests](tooling/test-linux-distribution.sh)
+   before and after relocation without a system Racket. Include old and
+   new programs, invalid source, diagnostics and the interactive shell.
+3. Compare the final source and installed command on the same fixtures.
+   Record the commit, evidence, known limitations and outstanding decisions.
+   Stop at a verified candidate. Keep release and site work separate.
+
+### Planning baseline — 2026-12-23
+
+Verified the [nine compatibility cases](docs/design/lisp.md#what-0110-already-accepts)
+and four hand expansions against the public 0.11.0 Linux executable.
+All 13 matched their recorded output or source rejection and checker
+statuses. Plain `--check` matched explicit `--check=hm` in every case.
+The three proposed programs illustrate future syntax. They are outside
+the runnable examples for this release.
+
+On the unmodified executable and test sources at `8ccb1bf`, the isolated
+Racket CS 9.3 suite passed all 110 files (27,204 reported tests), 49
+terminal tests, purity over 40 production files and the boundary check
+in 37m53s. Verified the three specification hashes and retained the
+earlier plan sections verbatim. Phase L1 remains the first open phase.
+
+### After the Lisp foundations
+
+Plan each later milestone in phases before implementation. Start with a
+pair of programs that isolates one rule, specify its relationship to the
+current modes and give a runnable example where the rule makes a difference.
+
+- **4. System Fω.** Introduce kinds, which describe the arguments a type
+  constructor accepts. Contrast using `List` with using `(List Rat)`.
+  Specify type-level application, equality, binding and erasure.
+  Evaluate bidirectional checking separately by comparing the same
+  lambda with and without an expected type. Keep explicit System F available.
+- **5. Practical Lisp.** Write a command-line utility and an interpreter
+  for a tiny expression language over quoted data. Reuse libraries,
+  measure resource costs and document what remains awkward. Add library
+  operations only when a program needs them. An interpreter here is an
+  ordinary AttaLambda program with explicitly supplied operations.
+- **6. Learning tools.** Show a macro call, its expansion and its
+  type-erased program together. Compare checker verdicts and source
+  explanations in the shell. Make the exercise reproducible without AI.
+- **7–8. Stronger checks.** Start with the guarded List sum and guarded
+  Result unwrap. Keep occurrence typing separate from general refinements.
+  For effects, distinguish constructing a request from performing it.
+  For affine and linear checking, distinguish using a binding at most
+  once from using it exactly once. Explain what laziness and sharing mean
+  for each guarantee before making security claims.
+- **9–10. Verification.** First isolate a terminating fragment. Compare a
+  structurally decreasing function with general `rec`. Specify how indices,
+  type equality and proof checking stay separate from arbitrary effects
+  and potentially diverging execution. Keep proof claims confined to the
+  verified fragment. Explore limited AI assistance only with independently
+  checkable results.
+
+---
 
 ## Release 0.11.0
 
