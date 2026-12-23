@@ -2,8 +2,9 @@
 
 ## Current work
 
-The private checker now covers [library contracts and proof accounting](#phase-5--library-contracts-and-proof-accounting).
-Next connect System F to the launcher.
+[System F](#system-f-milestone) is executable on `milestone-system-f`
+with `--check=system-f`. Next verify the Linux distribution and document
+the comparison with both inference systems.
 The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
 `simple`. See the [handoff](HANDOFF.md) for release verification.
 
@@ -190,17 +191,28 @@ session ended.
 
 ### Phase 6 — Launcher and comparison reports
 
-- [ ] 1. Add `system-f` to `runner/static/systems.rkt` and route it to
+- [x] 1. Add `system-f` to `runner/static/systems.rkt` and route it to
   the explicit checker. Retain the verified single-snapshot path,
   default system, argument rules and existing statuses.
-- [ ] 2. Report established signatures and located reasons under the
+- [x] 2. Report established signatures and located reasons under the
   [report contract](docs/specifications/03-canonical-public-naming-and-host-isolation.md#checking-and-reporting).
   Exercise all [acceptance cases](docs/design/system-f.md#acceptance-examples)
   through the real launcher. Check non-execution, cancellation and output
   failures with the existing command tests.
-- [ ] 3. Verify erased and annotated execution, Error traces, lazy
+- [x] 3. Verify erased and annotated execution, Error traces, lazy
   branches, shared effects and interactive redefinition. Compare all
   existing check flags on the five unchanged examples against 0.10.0.
+
+The real launcher passed the comparison, Error trace, lazy loop, shared
+output, shadowed condition, non-execution and report-failure tests.
+All 15 existing corpus reports matched 0.10.0. Additional regressions
+keep known callback and recursive parameter mismatches visible when a
+result is unproved.
+
+All 110 files in `./run-all-tests.sh` passed (27,200 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
+Verification resumed at interrupted tests with the same code and
+timeouts under reduced load.
 
 ### Phase 7 — Distribution and documentation
 

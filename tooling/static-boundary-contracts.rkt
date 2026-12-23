@@ -787,7 +787,7 @@
     (static-systems
      "runner/static/systems.rkt"
      ()
-     (provide (struct-out type-system) hm-system simple-system system-ref)
+     (provide (struct-out type-system) hm-system simple-system system-f system-ref)
      (cond
       define
       else
@@ -799,6 +799,7 @@
       simple-system
       struct
       struct-out
+      system-f
       system-ref
       type-system))
     (static-contracts
@@ -1386,6 +1387,7 @@
       scheme
       set!
       signature
+      simple-system
       solution?
       sort
       source
@@ -1410,6 +1412,7 @@
       struct-copy
       struct-out
       system
+      system-f
       system-f-analysis
       system-f-analysis?
       type
@@ -1599,7 +1602,8 @@
                "inference.rkt"
                "proof.rkt"
                "type-display.rkt"
-               "systems.rkt"))
+               "systems.rkt"
+               "system-f-types.rkt"))
      (provide render-report)
      (+
       <
@@ -1607,6 +1611,7 @@
       RECURSIVE_TYPE_REQUIRED
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
+      actual
       analysis-definitions
       analysis-expressions
       analysis-view
@@ -1634,6 +1639,7 @@
       check-summary-problems
       check-summary-verdict
       checked
+      cond
       count
       count-line
       coverage-percentage
@@ -1647,10 +1653,14 @@
       enclosing-lambda
       entry
       eq?
+      equal?
       erased-view?
       error
       established
+      expected
       explanation
+      explicit?
+      f-types->strings
       fail
       filter
       for/hasheqv
@@ -1713,6 +1723,8 @@
       result
       safe
       scheme->string
+      signature
+      signature-text
       sort
       source-binding-id
       source-binding-name
@@ -1733,12 +1745,15 @@
       string-join
       summary
       system
+      system-f
+      system-f-analysis?
       text
       top-level-dependencies
       total
       type-system-name
       types
       types->strings
+      unless
       values
       view
       zero?

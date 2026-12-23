@@ -15,7 +15,10 @@
                  (map judgment-proof (analysis-expressions result)))))
 
 (define (analyze-view original #:system [system hm-system])
-  (analyze (erase-source-view original) system #f))
+  (cond [(equal? system system-f) (analyze-f-view original)]
+        [(or (equal? system hm-system) (equal? system simple-system))
+         (analyze (erase-source-view original) system #f)]
+        [else (error 'static-analysis "unknown checking system")]))
 
 (define (analyze-f-view view)
   (when (erased-view? view) (error 'static-analysis "missing typed source"))

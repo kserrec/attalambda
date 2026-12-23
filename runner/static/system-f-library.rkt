@@ -33,6 +33,9 @@
 (define (compatible? expected actual)
   (cond [(or (not expected) (not actual)) #t]
         [(and (f-type? expected) (f-type? actual)) (alpha=? expected actual)]
+        [(and (pattern? expected) (pattern? actual))
+         (and (eq? (pattern-name expected) (pattern-name actual))
+              (andmap compatible? (pattern-parts expected) (pattern-parts actual)))]
         [(pattern? expected)
          (and (constructor? actual) (eq? (pattern-name expected) (constructor-name actual))
               (andmap compatible? (pattern-parts expected) (constructor-arguments actual)))]
@@ -55,13 +58,14 @@
     [else
      (let loop ([type expected] [inputs (judgment-inputs item)])
        (cond [(or (not type) (not (pair? inputs))) established-proof]
-             [(and (constructor? type) (eq? (constructor-name type) '->))
-              (define args (constructor-arguments type))
+             [(or (and (constructor? type) (eq? (constructor-name type) '->))
+                  (and (pattern? type) (eq? (pattern-name type) '->)))
+              (define args (if (pattern? type) (pattern-parts type) (constructor-arguments type)))
               (proof-join (if (compatible? (car inputs) (car args)) established-proof
                               (bad (car args) (car inputs)))
                           (loop (cadr args) (cdr inputs)))]
-             [(pattern? type) established-proof]
-             [else (issue 'TYPE_CONFLICT location "The argument is a function." type #f)]))]))
+             [else (issue 'TYPE_CONFLICT location "The argument is a function."
+                          (and (f-type? type) type) #f)]))]))
 
 (define (library-instance node explicit operands issue)
   (define name (source-node-data node))

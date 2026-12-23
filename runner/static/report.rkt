@@ -3,7 +3,8 @@
 ;; Pure string construction over a validated whole-file summary. Source text is
 ;; never evaluated or rendered by an object-language operation.
 (require racket/list racket/string "../../lang/static-data.rkt" "analysis.rkt"
-         "coverage.rkt" "inference.rkt" "proof.rkt" "type-display.rkt" "systems.rkt")
+         "coverage.rkt" "inference.rkt" "proof.rkt" "type-display.rkt" "systems.rkt"
+         "system-f-types.rkt")
 (provide render-report)
 (define (safe text)
   (apply string-append
@@ -17,6 +18,11 @@
           (or (source-location-line location) "?") (or (source-location-column location) "?")))
 (define (render-report summary source-name [system hm-system])
   (define result (check-summary-analysis summary))
+  (define explicit? (system-f-analysis? result))
+  (unless (eq? explicit? (equal? system system-f))
+    (error 'static-report "inconsistent checking system"))
+  (define (signature-text signature)
+    (if explicit? (car (f-types->strings (list signature))) (scheme->string signature)))
   (define view (analysis-view result))
   (define definitions (analysis-definitions result))
   (define by-id
@@ -29,8 +35,15 @@
     (define prefix (safe (problem-detail issue)))
     (case (problem-code issue)
       [(TYPE_CONFLICT)
-       (define types (types->strings (list (problem-expected issue) (problem-actual issue))))
-       (format "~a expects ~a; this expression has type ~a." prefix (car types) (cadr types))]
+       (define expected (problem-expected issue))
+       (define actual (problem-actual issue))
+       (define types ((if explicit? f-types->strings types->strings)
+                      (filter values (list expected actual))))
+       (cond [(and expected actual)
+              (format "~a expects ~a; this expression has type ~a." prefix (car types) (cadr types))]
+             [actual (format "~a This expression has type ~a." prefix (car types))]
+             [expected (format "~a Expected ~a." prefix (car types))]
+             [else prefix])]
       [(RECURSIVE_TYPE_REQUIRED)
        "The constraints require a type to contain itself. V1 does not support recursive types; ordinary AttaLambda is unchanged."]
       [(UNSUPPORTED_DATA_DOMAIN)
@@ -94,7 +107,7 @@
                              (map (lambda (item)
                                     (format "  ~a : ~a\n"
                                             (name-text (source-binding-name (definition-result-binding item)))
-                                            (scheme->string (definition-result-signature item)))) inferred))))
+                                            (signature-text (definition-result-signature item)))) inferred))))
    (if (null? problems) "" (string-append "\nDiagnostics:\n"
                                           (apply string-append (map diagnostic problems))))
    (if (null? incomplete) ""

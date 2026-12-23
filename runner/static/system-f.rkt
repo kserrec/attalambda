@@ -202,9 +202,12 @@
           self))
     (define expected (judgment-type assumption))
     (define body (walk root (hash-set environment owner assumption) (hasheq)))
-    (define state (proof-join (judgment-proof assumption) (judgment-proof body)
-                              (compare expected (judgment-type body) (source-binding-location source)
-                                       "recursive definition")))
+    (define location (source-binding-location source))
+    (define state
+      (proof-join (judgment-proof assumption) (judgment-proof body)
+                  (if (judgment-type body)
+                      (compare expected (judgment-type body) location "recursive definition")
+                      (check-input expected body location issue))))
     ;; Recheck without a failed assumption. This also withdraws evidence
     ;; through local aliases of self, which a lexical tree walk would miss.
     (when (and expected (not (complete? state)))

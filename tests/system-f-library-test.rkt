@@ -39,6 +39,8 @@
                 "(type-lambda (a) (lambda ((: x (Option a))) x))"
                 "(map (lambda ((: n Rat)) (lambda ((: x Bool)) x)) (list 1))"
                 "(head (list 1))" "((head (list 1)) 1)"
+                "(rec (: f (-> Rat Rat)) (: n Rat) = (head (list 1)))"
+                "(map head (list (list 1)))"
                 "(def unproved = (type-apply head Rat)) (unproved (list 1))"
                 "(map (lambda ((: x Rat)) (head (list x))) (list 1))")])
     (check text 'partial))
@@ -46,6 +48,8 @@
                 "(list 1 TRUE)" "(if TRUE 1 TRUE)" "(type-apply TRUE Rat)"
                 "((type-apply if Rat) FALSE TRUE TRUE)" "(map 1 (list TRUE))"
                 "(map is-zero (list TRUE))" "(map (head (list 1)) TRUE)"
+                "(map head (list 1))"
+                "(rec (: f (-> Rat Rat)) (: n Bool) = (head (list 1)))"
                 "(1 (head (list 1)))" "(if (head (list 1)) TRUE 1)"
                 "(def send = (write-file (head (list \"s\")))) (send TRUE)"
                 "(def first = (type-apply head Rat)) (first (list TRUE))"
