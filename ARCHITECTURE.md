@@ -38,6 +38,32 @@ observe completed values for people, shell tooling, and tests; pure production
 computation never depends on them. Source/editor/history I/O has its own exact
 tooling classification and does not extend the program's host protocol.
 
+## One runtime, multiple type systems
+
+The word *untyped* describes the calculus that runs the program. The
+library encodes runtime type tags as lambda terms. For example,
+[`raw-check-argument`](core/typecheck.rkt) inspects a tag and can propagate
+an Error. That computation belongs to the program. The
+[static checker](#optional-static-checking) instead reasons about source
+expressions without running them. A static pass cannot remove a runtime
+check, and a static failure cannot prevent a separate run.
+
+Keep these properties as [new type systems](PLAN.md#direction) are added.
+
+- **Backward compatibility.** Existing source must keep its meaning without
+  edits. Preserve binding resolution, including names that a proposed type
+  form might otherwise reserve. Adding a checker must preserve the default
+  and the results of existing checkers on existing programs.
+- **Erasure.** If a future system needs type information in the source,
+  removing those type-only constructs must leave the same untyped program.
+  For example, specializing a function at a type must introduce no runtime
+  argument. Preserve which expressions are forced, whether they terminate,
+  the values and Errors they produce, and the order and number of effects.
+- **Comparable results.** Identify the rule and source location behind a
+  disagreement. Distinguish a type conflict from an obligation the checker
+  cannot prove. Document which rules come from the type theory and which
+  depend on AttaLambda's built-ins, recursion, or other assumptions.
+
 ## Where to start
 
 Read only the row for the work you are doing:
@@ -221,6 +247,12 @@ server still serves one connection at a time, with no timeout or nonblocking
 guarantee.
 
 ## Frontend, runner, and observation
+
+The [permanent Lisp syntax rule](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22)
+applies to source files and interactive expressions alike. Future type
+systems must express types and annotations as Lisp S-expressions within
+the same language. A checker can give those forms their own meaning
+without introducing a separate parser for non-Lisp type notation.
 
 [`lang/reader.rkt`](lang/reader.rkt) delegates Lisp reading to
 `syntax/module-reader`. [`lang/expander.rkt`](lang/expander.rkt) owns the public

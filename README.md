@@ -1,13 +1,27 @@
 # AttaLambda
 
-AttaLambda is a small programming language built around a big question:
+AttaLambda is a programming language for learning type theory by writing
+and running programs. You can [compare type systems](#compare-two-programs)
+on the same source, then change how you write a function and see which
+rules explain a different result.
 
-> How much of a practical language can be made from pure lambda calculus?
+Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
+[All source syntax will always be Lisp-style](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22),
+including future ways to write types. Lisp uses S-expressions, where names
+and literals combine in nested lists. For example, `(add 1 (mult 2 3))`
+puts each function before its arguments.
 
-Programs use familiar Lisp-shaped syntax, but ordinary computation expands to
-only variables, one-argument lambdas, and function application. Racket supplies
-lazy evaluation and module machinery; effects cross one explicit `host`
-boundary.
+Every program runs on the same foundation of **pure untyped lambda calculus**.
+Ordinary computation expands to variables, one-argument lambdas, and function
+application. Racket supplies lazy evaluation and module machinery. Effects
+cross one explicit `host` boundary. Static checking is optional. Choosing a
+checker never changes how a program runs. As we add type systems, existing
+programs must keep working [without edits](ARCHITECTURE.md#one-runtime-multiple-type-systems).
+
+We also want AttaLambda to be useful for [everyday programming](#examples).
+Longer-term interests include program verification, security, and finding
+specific tasks where limited use of AI helps. Learning to reason about
+programs comes first.
 
 This is a complete AttaLambda program:
 
@@ -70,32 +84,73 @@ Authenticode signing are not distributed.
 
 ## Optional static checking
 
-Version 0.9.0 includes `--check FILE.attl`. From the extracted archive, check an
-existing program without running it:
+From the extracted archive, check a program without running it. The first
+command uses the default Hindley–Milner checker (`hm`). The second selects
+`simple`.
 
 ```sh
 ./bin/attalambda --check examples/hello.attl
+./bin/attalambda --check=simple examples/hello.attl
 ```
 
-The report says `FULL PASS` (status 0), `FAIL` (1), or `PARTIAL` (2), with exact
-definition and expression coverage and inferred signatures. Checking needs no
-annotations and performs no program input, output, file, network, or exit effect.
-Ordinary execution and runtime type checks remain available unchanged.
+The report names the system, shows inferred signatures, and counts checked
+definitions and expressions. `FULL PASS` (status 0) means the checker
+established every obligation under its built-in contracts. `FAIL` (1) means
+it found a type conflict. `PARTIAL` (2) means it found no conflict but could
+not establish everything. Checking needs no annotations and performs no
+program effects. You can run the program separately after any verdict.
+Even a full pass leaves runtime checks in place and gives no guarantee
+that the program terminates or that a file or network operation succeeds.
 
-Version 0.10.0 adds `list-case` and `--check=SYSTEM FILE.attl`, which selects
-the type system: `--check=hm` is the default above, and `--check=simple` checks
-the same file with monomorphic definitions over the same polymorphic built-ins,
-so a file can pass under one system and fail under the other. The report names
-the system on its `System:` line; see [docs/API.md](docs/API.md#type-systems).
-
-The first version infers finite function and container types, reusable rank-1
-polymorphic definitions, source lets, and ordinary `rec`. It conservatively
-leaves unwrapping, empty-list access, numeric refinements, and raw host protocols
-partial. A full pass relies on audited built-in contracts. See the [checking reference](docs/API.md#optional-static-checking),
+In 0.10.0, `--check` and `--check=hm` select the same system. Both
+[type systems](docs/API.md#type-systems) infer finite function and container
+types and handle `let` and ordinary `rec`. They share built-in contracts and
+can leave unwrapping, empty-list access, numeric refinements, and raw
+host protocols partial. See the
+[checking reference](docs/API.md#optional-static-checking),
 [audited contracts](docs/static-checking-contracts.md), and
 [measured results for all five examples](docs/static-checking-corpus.md).
 Exact build and public-download evidence is recorded in the
 [0.10.0 release notes](docs/releases/0.10.0.md) and [HANDOFF.md](HANDOFF.md).
+
+### Compare two programs
+
+Both programs print `1`. Predict what each checker will say before looking
+at the results. First, call `identity` directly at two different types.
+
+```racket
+#lang attalambda
+
+(def identity x = x)
+(print (if (identity TRUE) (identity 1) 0))
+```
+
+Now pass the same function to `use-both`, which calls it through a parameter.
+
+```racket
+#lang attalambda
+
+(def identity x = x)
+(def use-both f = (if (f TRUE) (f 1) 0))
+(print (use-both identity))
+```
+
+| How the function is used | `--check=simple` | `--check=hm` |
+| --- | --- | --- |
+| Directly by name | `FAIL` | `FULL PASS` |
+| Through parameter `f` | `FAIL` | `FAIL` |
+
+`simple` requires one type for the user definition `identity`. Using it on
+`TRUE` fixes its input to `Bool`, which conflicts with the number `1` of type
+`Rat`. Under `hm`, the definition gets the type `forall a. a -> a`. It
+takes a value of any type and returns a value of that same type. Each
+direct call can choose its own `a`. In the second program, both checkers
+require every call to `f` inside `use-both` to agree on one input type.
+
+What would it take to say that `f` itself works for every type? That's the
+starting question for the [System F design](docs/design/system-f.md).
+The proposal shows how explicit type arguments would work. Version 0.10.0
+supports only `simple` and `hm`.
 
 ## Run it from source
 
@@ -163,10 +218,6 @@ To run the complete test and structural-purity suite:
 - Automated structural checks reject host computation, hidden privileged
   imports, non-unary lambdas, and unknown source locations in production
   paths.
-
-The goal is not to hide Racket behind a new syntax. It is to make the boundary
-between lambda-calculus computation and host authority small, visible, and
-testable.
 
 `(exit 0)` reports successful completion and `(exit 1)` reports
 unsuccessful completion. Only Rat 0 or 1 is accepted: another type returns

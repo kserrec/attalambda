@@ -14,6 +14,14 @@ These rules apply to every change in AttaLambda.
 Stop and surface a conflict rather than silently choosing a new language
 design.
 
+## Permanent Lisp syntax
+
+- AttaLambda aims to become a full-fledged, general-purpose Lisp. All
+  AttaLambda source syntax must always be Lisp-style S-expressions.
+- Apply the [Permanent Lisp Syntax Amendment](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22)
+  when proposing, implementing, or reviewing any language extension.
+  Reject non-Lisp syntax even for optional type annotations or shorthand.
+
 ## Absolute object-language purity
 
 - Production object-language computation may contain only variables, unary
@@ -102,9 +110,9 @@ design.
 - Standalone examples must use only `#lang attalambda` and its public
   surface. Test real filesystem examples only in isolated temporary
   directories and real network examples only on ephemeral loopback ports.
-- Do not build unapproved post-milestone features: a parser beyond approved
-  Lisp syntax, optimizer, compiler, records, JSON, or unrelated standard-
-  library breadth.
+- Do not extend the parser beyond approved Lisp forms. Do not build
+  unapproved post-milestone features such as an optimizer, compiler,
+  records, JSON, or unrelated standard-library breadth.
 
 ## Tests and verification
 

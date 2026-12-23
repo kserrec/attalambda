@@ -2636,3 +2636,25 @@ The runtime is unchanged except for the addition of `list-case`. No function
 tag, host detection, annotation syntax, product type, or tagged union is
 added. Delivery is a verified release candidate on one milestone branch;
 merge, tag, and publication require separate authorization.
+
+---
+
+# Permanent Lisp Syntax Amendment (2026-12-22)
+
+AttaLambda's long-term goal is to become a full-fledged, general-purpose
+Lisp for learning type theory and writing practical programs. This clarifies
+the objective in section 2. **All AttaLambda source syntax must always be
+Lisp-style.** This permanent rule supersedes the temporary wording about
+parsers in section 39.
+
+Use S-expressions throughout. Names and literals are atoms. Lists group
+expressions and bindings. Put the function or special form first, as in
+`(add 1 2)` and `(if TRUE 1 0)`. The same rule applies to every extension,
+including syntactic sugar and any future type annotations, type expressions,
+type abstractions, and type applications. Never introduce an infix grammar
+or a separate non-Lisp notation for any part of a program, even as an
+optional alternative.
+
+Existing forms, literals, and bindings retain their meanings. Ordinary
+computation must still expand to pure untyped lambda calculus. Static
+checking remains optional. This amendment adds no syntax or runtime behavior.

@@ -3,31 +3,94 @@
 ## Current work
 
 The latest completed milestone is [0.10.0](docs/releases/0.10.0.md).
-The maintenance phase below is complete. No further step or release is
-scheduled. The
-[three specifications](docs/specifications/README.md) govern language
-behavior. The [handoff](HANDOFF.md) records the published build.
+The [System F design phase](#system-f-design-phase) is complete. The next
+step is review of the [proposed rules and required amendments](docs/design/system-f.md#before-implementation).
+The [three specifications](docs/specifications/README.md) still govern the
+released language. No System F implementation or release is scheduled.
+The [handoff](HANDOFF.md) records the published build.
 
 ## Direction
 
-Keep ordinary computation expressible as variables, unary lambdas and
-application. Keep program effects behind the [single host](docs/design/host-boundary.md)
-and static checking optional. The clearest example is `list-case`. Giving
-the empty list its own branch lets both checkers establish a recursive
-sum's type using existing List operations. The equivalent `head` and `tail`
-version still reports the possible empty-list Errors.
+Build a language, examples, and tools for learning type theories side by
+side. A learner should be able to run a program, check it under different
+systems, and explain why a small rewrite or an explicit type changes what
+each system can establish. Each new checker should teach a specific rule.
+Accepting more programs is only useful if the rules justify those results.
 
-One way to evaluate a proposal is to write a small program using the public
-API, then compare its result, the branches it forces and what each checker
-can establish. The [five examples](docs/static-checking-corpus.md) and
-[audited contracts](docs/static-checking-contracts.md) provide the baseline.
-Three examples are partial under both systems. Keep the reasons visible
-whenever the checker cannot establish a result.
+Grow AttaLambda into a **full-fledged, general-purpose Lisp**. The
+[permanent syntax rule](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22)
+applies to every phase. All source syntax must use Lisp-style S-expressions,
+including types, annotations, and shorthand. Reject proposals that introduce
+a second, non-Lisp syntax, even if it would be optional.
+
+Keep [one execution model](ARCHITECTURE.md#one-runtime-multiple-type-systems)
+throughout. Ordinary computation always expands to pure untyped lambda
+calculus with lazy evaluation. Program effects cross the
+[single host](docs/design/host-boundary.md). Static checking stays optional.
+Add source constructs for expressing types where needed, erase them for
+execution, and preserve existing programs and checker behavior.
+
+Practical programming is a secondary goal. Use real programs such as the
+[file and HTTP examples](README.md#examples) to test whether the language
+remains useful. Verification, security, and effective, limited uses of AI
+are longer-term interests. For example, an AI could suggest a counterexample
+for a learner to check. The learner should be able to reproduce the result
+and understand the rule independently.
+
+### How to evaluate a proposal
+
+Start with a small program and a variation that isolates the rule. Record
+the result, which branches are forced, each checker's verdict, and why.
+For example, `list-case` gives the empty list its own branch, so both
+checkers can establish a recursive sum's type. The equivalent `head` and
+`tail` version still reports possible empty-list Errors. Keep the
+[five examples](docs/static-checking-corpus.md) and
+[audited contracts](docs/static-checking-contracts.md) as a baseline.
+Three examples are partial under both systems. Explain what remains unproved.
 
 The [deferred List cases](#deferred-list-cases) remain outside this work.
 Raw functions in containers have unspecified runtime behavior. An Error
 passed as the first argument of `cons` propagates. Neither a function tag
 nor a change to Error propagation is planned.
+
+## System F design phase
+
+The [two identity programs](README.md#compare-two-programs) motivate System F.
+Both print `1`. The default checker can reuse a definition at different
+types, but it cannot give a parameter that same freedom. With System F,
+`use-both` could require its argument to accept a value of any type and
+return a value of that same type. It could then call that argument at
+both `Bool` and `Rat` and return a `Rat`.
+
+Completed the [design for review](docs/design/system-f.md) on 2026-12-22.
+It identifies the amendments needed before implementation. The current
+[language specification](docs/specifications/01-greenfield-core-language.md)
+excludes annotations and higher-rank types. The proposal leaves the release
+number open.
+
+- [x] 1. Specified [five Lisp forms](docs/design/system-f.md#five-forms)
+  for explicit System F, the typing rules, binding scopes, capture avoidance,
+  and instantiating `identity` at its own universal type. Confirmed that
+  0.10.0 accepts user bindings named `type-apply` and `type-lambda` and
+  treats `(lambda (x : a) x)` as a three-parameter function.
+- [x] 2. Defined [what each mode sees](docs/design/system-f.md#what-the-three-checkers-see),
+  including erasure and incomplete evidence. Kept the five core rules
+  separate from [library contracts and recursion](docs/design/system-f.md#attalambda-extensions).
+  Only the proposed checker would validate the optional type information.
+- [x] 3. Wrote [typed and erased examples](docs/design/system-f.md#one-program-three-explanations),
+  including the number-only rejection, and [compatibility tests for implementation](docs/design/system-f.md#compatibility-tests-for-implementation).
+  Checked 11 erasures as S-expressions. On 0.10.0 all 11 ran as documented
+  and matched the expected `simple` and `hm` verdicts. Each default report
+  matched `--check=hm`. GHC 9.4.7 independently accepted analogous higher-rank
+  and impredicative examples and rejected four negative cases. The System F
+  column remains a prediction. The released launcher rejects the proposed
+  flag with status 64.
+
+Verification covered the existing language and the documentation. In an
+isolated Racket CS 9.3 environment, `./run-all-tests.sh` passed all 106
+test files (27,098 reported tests), 49 Python terminal tests, the purity
+check over 40 production files, and the boundary check in 24m49s. The
+design adds no executable code.
 
 ## Completed maintenance phase — Source and distribution checks (2026-12-21)
 

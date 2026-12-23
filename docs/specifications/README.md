@@ -42,6 +42,8 @@ Read them in this precedence order:
 1. [01-greenfield-core-language.md](01-greenfield-core-language.md) defines the
    base language and first milestone, and its Milestone 4 Amendment defines
    the final public type set, Rat, Unit, Byte, Option, and Map contracts.
+   Its [Permanent Lisp Syntax Amendment](01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22)
+   applies to all present and future AttaLambda source syntax.
 2. [02-type-tags-and-absolute-lambda-purity.md](02-type-tags-and-absolute-lambda-purity.md)
    strengthens the type-tag decision and object-language purity rules, and
    its Milestone 4 Amendment fixes the amended tag table and extends the
@@ -63,7 +65,7 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `12fa3e7831327db22f919ac4ed0298fbdf1cd69bb9d3e4af8cf8bbbc1260b308` |
+| `01-greenfield-core-language.md` | `c645fd89650f7f04b49c0d319cf428eb017371e1c5fa3894fb1a0451f6666584` |
 | `02-type-tags-and-absolute-lambda-purity.md` | `5bbe050ad8ddb223eac1681d738950248e70c2905c47faef4c985fe87be31409` |
 | `03-canonical-public-naming-and-host-isolation.md` | `8a9c9ea1c228bcc810da75b5b4265a119fa3dcb4321c3cb7122431df434da595` |
 
@@ -197,3 +199,12 @@ reference. Release preparation commit `c4389a8` restored the original supporting
 at `docs/comparable-checkers-spec.md`. The canonical amendment text still
 reflects the earlier removal. The three hashes above cover the canonical
 documents only.
+
+## Permanent Lisp Syntax Amendment (2026-12-22)
+
+The [core language amendment](01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22)
+records the goal of a full-fledged Lisp and makes Lisp-style syntax a
+permanent requirement, including for optional type systems. It preserves
+every earlier byte and leaves both addenda unchanged. The previous SHA-256
+of `01-greenfield-core-language.md` was
+`12fa3e7831327db22f919ac4ed0298fbdf1cd69bb9d3e4af8cf8bbbc1260b308`.
