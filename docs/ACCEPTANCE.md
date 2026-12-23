@@ -7,6 +7,23 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Published 0.11.0 — explicit System F
+
+The [comparison](releases/0.11.0.md) passes a polymorphic function to
+`use-both`. The public Linux executable printed `1` and reported a full
+pass under System F. Both inference systems reported a conflict after
+erasure. All 11 [example pairs](design/system-f.md) agreed on execution
+before and after erasure. The five existing files kept all 15 default,
+Hindley–Milner and simple reports from 0.10.0.
+
+| Behavior | Executable evidence |
+| --- | --- |
+| Renaming a bound type variable preserves the type. Substitution avoids capturing free variables. | [Type operations](../tests/system-f-types-test.rkt) |
+| A function can accept and return a polymorphic argument. A type argument can itself contain a universal type. | [Core rules](../tests/system-f-core-test.rkt) |
+| Library calls and the two uses of the parameter in `use-both` are checked at their chosen types. | [Library checks](../tests/system-f-library-test.rkt) |
+| The System F report counts 19 expressions. The inference systems count 16 after erasure. | [Source and coverage](../tests/system-f-source-test.rkt) |
+| The installed command checks the source without performing effects. Running it separately ignores the annotations. | [Fresh installation](../tests/runner-test.rkt) and [Linux distribution](../tooling/test-linux-distribution.sh) |
+
 ## Published 0.10.0 — List elimination and selectable static checking
 
 The [publication record](../HANDOFF.md) identifies `a370b48` as the build

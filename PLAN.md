@@ -2,17 +2,17 @@
 
 ## Current work
 
-The [System F milestone](#system-f-milestone) is ready for the
-[0.11.0 release](docs/releases/0.11.0.md). The
-[comparison](README.md#try-system-f-from-source) uses the same program
-under all three checkers. The [handoff](HANDOFF.md) records published
-binaries.
+The [System F milestone](#system-f-milestone) shipped in
+[0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
+on the same program or follow the [lesson on passing a polymorphic function](https://attalambda.com/learn#polymorphic-parameter).
+The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Release 0.11.0
 
 Kyle requested the merge, publication and website update on 2026-12-23.
-Keep Linux x86-64 as the sole binary download. Earlier releases remain
-available. Use the existing site repository for its page-by-page plan.
+Linux x86-64 remains the sole binary download. Earlier releases remain
+available. The [website plan](https://github.com/kserrec/attalambda-site/blob/657fa0c3716cb8838ec2714aadc440fba1e4c310/PLAN.md)
+records the changes to all five pages and the live checks on both domains.
 
 ### Phase 1 — Prepare and verify the release
 
@@ -27,16 +27,20 @@ available. Use the existing site repository for its page-by-page plan.
   launcher files passed 333 checks. The complete suite passed all 110
   files (27,204 reported tests), 49 terminal tests, the purity check over
   40 production files and the boundary check in 25m26s on Racket CS 9.3.
-- [ ] 4. Verify the pull request, merge it to main and verify the merge.
+- [x] 4. Merged PR #13 as `9811c1b` with the same tree as the tested
+  branch. The source suite and Linux installation checks passed again on
+  main. [Verification details](HANDOFF.md) include the macOS runner limit.
 
 ### Phase 2 — Publish and verify the Linux archive
 
-- [ ] 1. Build from the clean merge commit with corrected Racket CS 9.3,
-  verify the manifest and checksum, and test both installation paths
+- [x] 1. Built from the clean merge commit with corrected Racket CS 9.3,
+  verified the manifest and checksum, and tested both installation paths
   without a system Racket installation.
-- [ ] 2. Push an annotated `v0.11.0` tag and publish the tested archive
-  and `SHA256SUMS`. Download both anonymously, repeat the consumer tests
-  and record the exact build source and asset identities.
+- [x] 2. Published the tested archive and `SHA256SUMS` under the annotated
+  tag [v0.11.0](https://github.com/kserrec/attalambda/releases/tag/v0.11.0).
+  Verified both anonymous downloads and repeated the installation tests.
+  The [release ledger](docs/design/standalone-distribution.md#public-release-ledger)
+  identifies the source, tag and assets.
 
 ## Direction
 

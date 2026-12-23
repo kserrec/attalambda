@@ -387,6 +387,30 @@ files, checksums, support claims, and public action.
 
 ## Public release ledger
 
+### AttaLambda 0.11.0 — 2026-12-23 UTC
+
+[Release 494892851](https://github.com/kserrec/attalambda/releases/tag/v0.11.0)
+was published at `2026-12-23T16:35:07Z`. The annotated tag `v0.11.0`,
+object `7a9b0a436a03873a1fc36910400accf170619c22`, points to the merge of
+[PR #13](https://github.com/kserrec/attalambda/pull/13) at
+`9811c1b347a666dab0c3645976b0b0513bd1da46`, tree
+`52f8a7e64431dc727fedb11f7cd7ebc920f9f406`. The clean Linux x86-64 build
+used Racket CS 9.3 with the recorded promise and editor corrections.
+The [release notes](../releases/0.11.0.md) explain explicit System F.
+
+| Asset | GitHub ID | Bytes | SHA-256 |
+| --- | ---: | ---: | --- |
+| `attalambda-0.11.0-linux-x86_64.tar.gz` | 929141130 | 20,000,487 | `5183b2ca07b249883c6ece69152c6c8311da2c876b50dd8964229620ceee46cb` |
+| `SHA256SUMS` | 929141126 | 104 | `c41726176df8ee064255e436daee556547f881ad606225202aaaf0024898dddf` |
+
+The internal manifest has SHA-256
+`497b41e2d95e5054ea27a3d74aebfc6822c1754b991a92b754b79df63a2e2fe8`.
+Both the draft assets and anonymous public downloads matched the original
+files byte for byte. The original and downloaded archives passed the
+isolated Ubuntu 24.04 installation and relocation tests, including all
+three type checkers and 25 terminal tests at each location. The nine
+earlier releases retained their tags, asset IDs and checksums.
+
 ### AttaLambda 0.10.0 — 2026-09-20 UTC
 
 The annotated tag `v0.10.0` points to the merged source

@@ -1,4 +1,35 @@
-# AttaLambda 0.10.0 — published; public download verified
+# AttaLambda 0.11.0 — explicit System F
+
+[Release 0.11.0](https://github.com/kserrec/attalambda/releases/tag/v0.11.0)
+was published on 2026-12-23. Linux x86-64 remains the only supported binary.
+The annotated tag `v0.11.0` points to the merge of
+[PR #13](https://github.com/kserrec/attalambda/pull/13) at
+`9811c1b347a666dab0c3645976b0b0513bd1da46`. The
+[release ledger](docs/design/standalone-distribution.md#public-release-ledger)
+records the exact assets and checksums. This later publication record
+changes documentation only.
+
+The tested branch and merge had identical file trees. The local suite ran
+without an existing AttaLambda installation and passed all 110 test files
+(27,204 reported tests), 49 terminal tests, the purity check over 40
+production modules and the repository boundary check.
+[GitHub on main](https://github.com/kserrec/attalambda/actions/runs/51381423551)
+passed the full source suite, Linux and Windows installation tests, and
+the Intel Mac build. GitHub could not assign an Apple Silicon runner, so
+both Mac installation jobs were skipped. Windows artifact cleanup passed
+on retry. GitHub reported zero remaining transfer artifacts.
+
+The public download passed the same isolated tests as the original archive
+before and after relocation. The [acceptance evidence](docs/ACCEPTANCE.md)
+links the three checkers to their tests. The
+[updated site](https://attalambda.com/learn#checking) uses that executable
+as the reference for all 22 runnable listings. The
+[site plan](https://github.com/kserrec/attalambda-site/blob/657fa0c3716cb8838ec2714aadc440fba1e4c310/PLAN.md)
+records the deployment and verification on both public domains.
+
+---
+
+# AttaLambda 0.10.0 — historical publication record
 
 [Release 0.10.0](https://github.com/kserrec/attalambda/releases/tag/v0.10.0) is
 published and latest, at `2026-09-20T17:57:32Z`, release ID `392521750`. Kyle
