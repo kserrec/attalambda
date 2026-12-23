@@ -149,8 +149,9 @@ require every call to `f` inside `use-both` to agree on one input type.
 
 What would it take to say that `f` itself works for every type? That's the
 starting question for the [System F design](docs/design/system-f.md).
-The proposal shows how explicit type arguments would work. Version 0.10.0
-supports only `simple` and `hm`.
+The [next milestone](PLAN.md#system-f-milestone) specifies how to write
+those type arguments explicitly. Version 0.10.0 supports only `simple`
+and `hm`.
 
 ## Run it from source
 

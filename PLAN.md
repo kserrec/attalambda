@@ -2,12 +2,11 @@
 
 ## Current work
 
-The latest completed milestone is [0.10.0](docs/releases/0.10.0.md).
-The [System F design phase](#system-f-design-phase) is complete. The next
-step is review of the [proposed rules and required amendments](docs/design/system-f.md#before-implementation).
-The [three specifications](docs/specifications/README.md) still govern the
-released language. No System F implementation or release is scheduled.
-The [handoff](HANDOFF.md) records the published build.
+The [System F milestone](#system-f-milestone) has completed review and
+specification. [Phase 2](#phase-2--system-f-types) begins implementation
+with type representation, equality and substitution. System F is not yet
+executable. The [published 0.10.0 build](docs/releases/0.10.0.md) supports
+`hm` and `simple`. See the [handoff](HANDOFF.md) for release verification.
 
 ## Direction
 
@@ -53,6 +52,126 @@ Raw functions in containers have unspecified runtime behavior. An Error
 passed as the first argument of `cons` propagates. Neither a function tag
 nor a change to Error propagation is planned.
 
+## System F milestone
+
+Work on `milestone-system-f` from `8959638`. Keep each phase a single
+verified commit. Maintain the [runtime invariants](ARCHITECTURE.md#one-runtime-multiple-type-systems)
+and [permanent syntax rule](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22).
+This milestone targets a verified branch. Merge, version selection, and
+publication remain separate decisions.
+
+### Phase 1 — Review and specifications
+
+- [x] 1. Checked the five rules against the [Cambridge presentation](https://www.cl.cam.ac.uk/teaching/2122/Types/lec-5-handout.pdf#page=5)
+  and the [impredicative example](https://groups.seas.harvard.edu/courses/cs152/2024sp/lectures/lec14-polymorphism.pdf#page=3).
+  Reviewed the expander, static source view, proof and coverage checks,
+  catalog, and launcher at `8959638`. The [review cases](docs/design/system-f.md#review-cases)
+  pin down shadowing, erasure, incomplete evidence, and diagnostic precedence.
+  On 0.10.0 a forward reference to a user-defined `type-apply` prints
+  `5` and passes both systems. The erased `use-both` has two definitions
+  and 16 expressions. The typed form must count 19 expressions in System F.
+- [x] 2. Appended the [three System F amendments](docs/specifications/README.md#explicit-system-f-amendments-2026-12-22)
+  and aligned the design and README. Verified all three old and new
+  hashes and each original file as a byte-for-byte prefix. The 0.10.0
+  API remains the reference for the published executable.
+- [x] 3. Recorded the implementation phases and acceptance checks.
+  Verified 11 typed examples against their erasures as S-expressions.
+  On 0.10.0 all 11 erasures and the forward-reference example ran as
+  documented and matched both checkers' expected verdicts. Each default
+  report matched `--check=hm`. All 15 reports on the five unchanged
+  [corpus examples](docs/static-checking-corpus.md) matched the published
+  results. Verified the [`cond` example](docs/design/system-f.md#erasure)
+  separately and checked local links and anchors.
+
+Phase 1 changed documentation only. In isolated Racket CS 9.3,
+`./run-all-tests.sh` passed all 106 test files (27,098 reported tests),
+49 Python terminal tests, the purity check over 40 production files,
+and the boundary check in 25m35s. These checks cover the existing language.
+
+For each implementation phase, add focused tests alongside the units,
+classify every new source and its exact dependencies, and run
+`./run-all-tests.sh` in the corrected, isolated Racket CS 9.3 environment
+before committing. Keep [the comparison programs](docs/design/system-f.md#one-program-three-explanations)
+as end-to-end acceptance cases.
+
+### Phase 2 — System F types
+
+- [ ] 1. Give the private checker a representation for rigid variables,
+  arrows, universals and the existing base and container types. Keep the
+  rank-1 scheme and unifier in `runner/static/` intact for both older modes.
+  Extend the exact boundary inventory and its rejection tests.
+- [ ] 2. Implement well-formedness, equality up to bound names, and
+  substitution by binder identity. Exercise nested shadowing, distinct
+  free variables, capture avoidance, and instantiation at a universal type.
+- [ ] 3. Render types as deterministic Lisp forms. Test consistent names
+  for expected and actual types, including a free and a bound variable
+  with the same source spelling. This phase has no new public syntax or flag.
+
+### Phase 3 — Typed source and erasure
+
+- [ ] 1. Extend the existing expander and its declaration, dependency and
+  sugar handling for the [five forms](docs/design/system-f.md#five-forms).
+  Validate shapes, resolve term bindings, and erase types mechanically.
+  Check files and interactive entries for forward references, shadowing,
+  cycles, malformed syntax and preserved evaluation.
+- [ ] 2. Extend `lang/static-source.rkt` and `lang/static-data.rkt` to
+  retain typed nodes, binder identities and spans on demand. Validate
+  before deriving the erased view. Reject missing or corrupt metadata.
+  Keep the reader, expander and evaluator independent of the type checker.
+- [ ] 3. Check the erased view in `hm` and `simple`. Add the erasure
+  notice only for recognized type syntax. Test the [coverage counts](docs/design/system-f.md#source-errors-and-verdicts)
+  and old report bytes. Keep the new launcher token unavailable.
+
+### Phase 4 — Explicit term checking
+
+- [ ] 1. Implement the [five typing rules](docs/design/system-f.md#the-five-typing-rules)
+  on the validated view in private tooling. Keep distinct type and term
+  scopes. Require explicit user instantiation and check all subterms.
+- [ ] 2. Check curried definitions, sequential lets and dependencies
+  without implicit generalization. Check annotated `rec` under its
+  monomorphic assumption and invalidate dependent evidence on failure.
+- [ ] 3. Test the pure fragment with polymorphic arguments, results and
+  self-application. Separate gaps from conflicts and invalid syntax.
+  Keep this path private until the full library and report checks pass.
+
+### Phase 5 — Library contracts and proof accounting
+
+- [ ] 1. Match resolved [catalog](docs/static-checking-contracts.md)
+  occurrences as specified for [library constants](docs/design/system-f.md#library-constants).
+  Test explicit and inferred instances, grouped and curried calls, sugar,
+  aliases and the end of each audited input list.
+- [ ] 2. Enforce data restrictions recursively. Preserve unsupported
+  contracts and independent conflicts through callbacks, aliases and
+  specialization. Never infer a verified result from a partial row.
+- [ ] 3. Extend proof and coverage validation for System F judgments.
+  Preserve the older validators' type guarantees. Require full source
+  accounting and test missing nodes, stale assumptions, mixed verdicts
+  and both positive and negative `use-both` cases.
+
+### Phase 6 — Launcher and comparison reports
+
+- [ ] 1. Add `system-f` to `runner/static/systems.rkt` and route it to
+  the explicit checker. Retain the verified single-snapshot path,
+  default system, argument rules and existing statuses.
+- [ ] 2. Report established signatures and located reasons under the
+  [report contract](docs/specifications/03-canonical-public-naming-and-host-isolation.md#checking-and-reporting).
+  Exercise all [acceptance cases](docs/design/system-f.md#acceptance-examples)
+  through the real launcher. Check non-execution, cancellation and output
+  failures with the existing command tests.
+- [ ] 3. Verify erased and annotated execution, Error traces, lazy
+  branches, shared effects and interactive redefinition. Compare all
+  existing check flags on the five unchanged examples against 0.10.0.
+
+### Phase 7 — Distribution and documentation
+
+- [ ] 1. Cover all three checkers in the isolated Linux consumer,
+  including execution of annotated source at both installation paths.
+  Verify a local build without publishing or replacing any asset.
+- [ ] 2. Document measured results, limitations, and how to compare
+  programs in the source and distribution guides. Keep released behavior
+  distinct from the branch. Record the verified candidate and stop before
+  merge, version selection, tagging or publication.
+
 ## System F design phase
 
 The [two identity programs](README.md#compare-two-programs) motivate System F.
@@ -62,11 +181,10 @@ types, but it cannot give a parameter that same freedom. With System F,
 return a value of that same type. It could then call that argument at
 both `Bool` and `Rat` and return a `Rat`.
 
-Completed the [design for review](docs/design/system-f.md) on 2026-12-22.
-It identifies the amendments needed before implementation. The current
-[language specification](docs/specifications/01-greenfield-core-language.md)
-excludes annotations and higher-rank types. The proposal leaves the release
-number open.
+Completed the [initial design](docs/design/system-f.md) on 2026-12-22
+at `8959638`. The specification at that revision excluded annotations and
+higher-rank types. The [milestone above](#system-f-milestone) records the
+subsequent review and amendments.
 
 - [x] 1. Specified [five Lisp forms](docs/design/system-f.md#five-forms)
   for explicit System F, the typing rules, binding scopes, capture avoidance,

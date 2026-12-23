@@ -704,3 +704,65 @@ AttaLambda identifiers, REPL commands, or public bindings. The report gains
 exactly one line, `System: hm` or `System: simple`, directly after `Scope:`.
 Existing invocation forms, public language exports, host isolation, and
 canonical naming rules remain unchanged outside this explicitly added surface.
+
+---
+
+# Explicit System F Amendment (2026-12-22)
+
+This amendment supersedes earlier source-form, checker-selection, and
+report restrictions only for the following additions. All forms use
+Lisp S-expressions in the existing language. No alternate syntax, value
+constructor, alias, REPL command or general-purpose annotation is added.
+
+## Source forms
+
+| Form | Exact position and scope |
+| --- | --- |
+| `(: x A)` | One parameter of `lambda`, `def`, or `rec`, or the name of a `rec` with its complete self type. The identifier keeps the ordinary binding rules. |
+| `(-> A B)` | Binary function type, nested explicitly for additional parameters. |
+| `(forall (a) B)` | Universal type. The single type binder scopes over `B`. |
+| `(type-lambda (a) e)` | Expression. The single type binder scopes over the term body, including its type positions. |
+| `(type-apply e A)` | Expression. Supply one type to one term. |
+
+Plain parameters remain valid, including in a mixed parameter list.
+The name of a `def` and all `let` binders remain plain identifiers.
+In `(lambda (x : a) x)` there are still three parameters. Annotating
+one parameter requires `(lambda ((: x a)) x)`.
+
+In type positions use exactly `Rat`, `Bool`, `String`, `Char`, `Byte`,
+`Unit`, `Error`, `(List A)`, `(Option A)`, `(Result A)`, `(Map K V)`,
+the two type forms above, or a type variable. Any identifier except
+these fixed type names, `->`, and `forall` may bind a type variable.
+An unknown compound type form, wrong arity, illegal binder or malformed
+annotation is invalid source in every mode. A well-shaped variable outside
+its scope is a type error only in System F.
+
+Type and annotation markers are contextual. The two expression forms
+respect ordinary lexical shadowing, including module forward references,
+previous interactive entries and local bindings. Resolve by binding
+identity. A user call to a shadowing binding keeps all its arguments.
+None of the new spellings reserves an existing value name.
+
+## Checking and reporting
+
+Add exactly `attalambda --check=system-f FILE.attl` under the existing
+one-file command rules. The token `system-f` selects the explicit checker.
+Keep `--check` equivalent to `--check=hm` and retain `--check=simple`.
+All other unknown system tokens remain command misuse (64).
+
+Use `System: system-f` immediately after `Scope:` for the new checker.
+Display established System F types in the source notation with stable,
+capture-free binder names. In the two older modes, include `Input: erased`
+immediately after the system line only when the frontend recognized actual
+type syntax. These modes give no verdict on the written types. Preserve
+the exact former reports on previously valid source.
+
+Count each original definition and expression once. System F counts each
+explicit type abstraction and application as one expression. Type operands
+and binder annotations belong to their owner and add no separate expression.
+The older modes count surviving expressions only. Preserve original spans,
+safe escaping, one-based lines, zero-based columns, dependency explanations,
+and the existing rules for synthetic nodes. Locate failures at the offending
+source and identify the failed rule or missing evidence. Do not invent a
+type to display a diagnostic. No syntax grants user code access to checker
+metadata or any host binding.

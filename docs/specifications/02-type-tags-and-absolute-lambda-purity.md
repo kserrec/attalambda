@@ -775,3 +775,50 @@ import path, evaluator, runtime function detection, or purity-gate exemption is
 authorized. Structural gates must still reject unknown sources and forbidden
 dependencies. This amendment overrides earlier tooling exclusions only for
 these responsibilities; all object-language purity requirements remain binding.
+
+---
+
+# Explicit System F Amendment (2026-12-22)
+
+This amendment extends the Optional Static Checking Amendment only for
+mechanical erasure and inert analysis of the new forms. The object language
+and host capabilities retain their existing definitions.
+
+## Erasure defines execution
+
+Resolve syntactic roles and term bindings in the existing frontend. Validate
+form shapes in every mode. In a binder erase `(: x A)` to `x`. Erase
+`(type-lambda (a) e)` and `(type-apply e A)` to the erasure of `e`.
+Recurse over ordinary forms, preserving binding identities, lexical scope,
+source order, dependencies, and the existing hygienic lowering. Do not
+reparse stripped text. Type names never create value references or hide
+term cycles. A wrapped expression cannot become a declaration or a clause
+marker through erasure.
+
+Run files and interactive expressions solely by this erasure. A type
+abstraction introduces no delay. A type application introduces no
+runtime argument, evaluation, specialization, or copy of its operand.
+Preserve sharing, demand, divergence, values, Error traces, and effect
+order and multiplicity. The same erasure applies even after a failed
+static check. Ordinary computation still expands exclusively to variables,
+unary lambdas and applications. No new tag, representation, runtime check,
+cast, primitive or host operation is authorized. Keep all existing runtime
+checks.
+
+## Optional analysis
+
+On an explicit check request only, the trusted frontend may expose the
+type syntax, binding identities and original spans alongside the term
+view. Preserve a well-shaped free type name for a System F diagnostic.
+Validate the transport before any projection. Missing, inconsistent,
+duplicate, cyclic or forged metadata is an internal failure. Never accept
+an omitted obligation as successful coverage.
+
+Use the same validated snapshot and restricted reader for each mode.
+`hm` and `simple` consume the erased view. System F checks the typed
+view. Keep substitution, equality, contract matching,
+and all judgments in classified checker tooling. No type algorithm runs
+during ordinary expansion. No check instantiates or evaluates user code,
+performs program effects, or consults a live interactive session.
+Maintain the exact source inventory and per-module boundary checks for
+any new helper. This amendment grants no blanket permissions.
