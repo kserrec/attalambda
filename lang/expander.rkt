@@ -87,7 +87,10 @@
                   STRING-TAIL
                   STRING-PREFIX?
                   STRING-CONTAINS?)
+         (only-in "../core/symbols.rkt"
+                  typed-make-symbol typed-symbol-name typed-symbol-eq typed-is-symbol typed-is-list)
          (only-in "../core/to-string.rkt"
+                  typed-symbol-to-string
                   error-to-string bool-to-string list-to-string result-to-string char-to-string string-to-string rat-to-string unit-to-string byte-to-string option-to-string map-to-string value-to-string)
          (only-in "../core/typed-logic.rkt"
                   TRUE
@@ -217,6 +220,12 @@
                      [CHAR-LTE char-lte]
                      [CHAR-GT char-gt]
                      [CHAR-GTE char-gte]
+                     [typed-make-symbol make-symbol]
+                     [typed-symbol-name symbol-name]
+                     [typed-symbol-eq symbol-eq]
+                     [typed-symbol-to-string symbol-to-string]
+                     [typed-is-symbol is-symbol]
+                     [typed-is-list is-list]
                      [MAKE-STRING make-string]
                      [STRING-EMPTY? string-empty?]
                      [STRING-LENGTH string-length]
@@ -329,6 +338,12 @@
   (cons #'CHAR-LTE "char-lte")
   (cons #'CHAR-GT "char-gt")
   (cons #'CHAR-GTE "char-gte")
+  (cons #'typed-make-symbol "make-symbol")
+  (cons #'typed-symbol-name "symbol-name")
+  (cons #'typed-symbol-eq "symbol-eq")
+  (cons #'typed-symbol-to-string "symbol-to-string")
+  (cons #'typed-is-symbol "is-symbol")
+  (cons #'typed-is-list "is-list")
   (cons #'MAKE-STRING "make-string")
   (cons #'STRING-EMPTY? "string-empty?")
   (cons #'STRING-LENGTH "string-length")

@@ -10,6 +10,7 @@
 (define rat (base-type 'Rat))
 (define bool (base-type 'Bool))
 (define string (base-type 'String))
+(define symbol (base-type 'Symbol))
 (define char (base-type 'Char))
 (define byte (base-type 'Byte))
 (define unit (base-type 'Unit))
@@ -83,6 +84,18 @@
            '(("core/byte.rkt" typed-string-to-bytes)) '("tests/byte-test.rkt"))
     (entry "bytes-to-string" (list (list-type byte)) string
            '(("core/byte.rkt" typed-bytes-to-string)) '("tests/byte-test.rkt"))
+    (entry "make-symbol" (list string) symbol '(("core/symbols.rkt" typed-make-symbol))
+           '("tests/symbols-test.rkt"))
+    (entry "symbol-name" (list symbol) string '(("core/symbols.rkt" typed-symbol-name))
+           '("tests/symbols-test.rkt"))
+    (entry "symbol-eq" (list symbol symbol) bool '(("core/symbols.rkt" typed-symbol-eq))
+           '("tests/symbols-test.rkt"))
+    (entry "symbol-to-string" (list symbol) string '(("core/to-string.rkt" typed-symbol-to-string))
+           '("tests/to-string-test.rkt"))
+    (entry "is-symbol" (list a) bool '(("core/symbols.rkt" typed-is-symbol))
+           '("tests/symbols-test.rkt") '(0) '(0))
+    (entry "is-list" (list a) bool '(("core/symbols.rkt" typed-is-list))
+           '("tests/symbols-test.rkt") '(0) '(0))
     (entry "make-string" (list (list-type char)) string
            '(("core/strings.rkt" typed-make-string)) '("tests/strings-test.rkt"))
     (entry "string-empty?" (list string) bool

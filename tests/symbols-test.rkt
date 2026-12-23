@@ -1,7 +1,7 @@
 #lang racket/base
 
 (require rackunit racket/promise
-         "../core/errors.rkt" "../core/objects.rkt" "../core/symbols.rkt"
+         "../core/errors.rkt" "../core/lists.rkt" "../core/objects.rkt" "../core/symbols.rkt"
          "../core/tags.rkt" "../core/to-string.rkt"
          "../readers/bool.rkt" "../readers/error.rkt" "../readers/string.rkt"
          (only-in "../runtime/codec.rkt" bytes->object-string object-string->bytes)
@@ -60,3 +60,15 @@
                                       (apply2 raw-make-object string-type unused))) 12)
 (check-equal? (object-tag (lazy-apply typed-symbol-name
                                       (apply2 raw-make-object symbol-type unused))) 6)
+
+(for ([value (in-list (list x NIL text (whole-rat-object 1)
+                             (apply2 raw-make-object list-type unused)
+                             (apply2 raw-make-object symbol-type unused)))])
+  (for ([probe (in-list (list typed-is-symbol typed-is-list))]
+        [tag (in-list (list symbol-type list-type))])
+    (define result (lazy-apply probe value))
+    (check-true (typed-value? bool-type result))
+    (check-equal? (bool->boolean result) (typed-value? tag value))))
+(for ([probe (in-list (list typed-is-symbol typed-is-list))])
+  (check-eq? (lazy-force (lazy-apply probe empty-list-error))
+             (lazy-force empty-list-error)))

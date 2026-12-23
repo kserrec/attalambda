@@ -13,7 +13,7 @@
 
 (define arities
   '((Rat . 0) (Bool . 0) (String . 0) (Char . 0) (Byte . 0) (Unit . 0)
-    (Error . 0) (Arrow . 2) (List . 1) (Option . 1) (Result . 1) (Map . 2)))
+    (Symbol . 0) (Error . 0) (Arrow . 2) (List . 1) (Option . 1) (Result . 1) (Map . 2)))
 (define (monotype? value) (or (type-variable? value) (type-form? value)))
 (struct type-form (name arguments) #:transparent
   #:guard

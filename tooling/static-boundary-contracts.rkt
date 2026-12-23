@@ -33,6 +33,7 @@
       Rat
       Result
       String
+      Symbol
       Unit
       analysis-request
       analysis-request-key
@@ -209,6 +210,7 @@
       Char
       Rat
       String
+      Symbol
       _
       abstraction
       add1
@@ -303,6 +305,7 @@
       node
       not
       null?
+      or
       origin
       pair?
       parameter-form?
@@ -399,6 +402,7 @@
       Rat
       Result
       String
+      Symbol
       Unit
       and
       andmap
@@ -640,6 +644,7 @@
       Rat
       Result
       String
+      Symbol
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
       Unit
@@ -723,6 +728,7 @@
      (+
       <
       Arrow
+      Symbol
       and
       append
       append-map
@@ -820,6 +826,7 @@
       NONE
       Rat
       String
+      Symbol
       TRUE
       UNIT
       UNREPRESENTED_ERROR_ALTERNATIVE
@@ -938,6 +945,7 @@
       struct-out
       sub
       succ
+      symbol
       symbol?
       tests
       type-variable
@@ -972,7 +980,9 @@
       typed-flatten
       typed-head
       typed-if
+      typed-is-list
       typed-is-nil
+      typed-is-symbol
       typed-len-rat
       typed-list-case
       typed-list-to-string
@@ -983,6 +993,7 @@
       typed-make-ok
       typed-make-some
       typed-make-string
+      typed-make-symbol
       typed-map
       typed-map-contains?
       typed-map-empty?
@@ -1036,6 +1047,9 @@
       typed-string-tail
       typed-string-to-bytes
       typed-string-to-string
+      typed-symbol-eq
+      typed-symbol-name
+      typed-symbol-to-string
       typed-tail
       typed-take-rat
       typed-take-while
@@ -1853,6 +1867,7 @@
       Rat
       Result
       String
+      Symbol
       Unit
       a
       add1
@@ -1971,6 +1986,7 @@
       NIL
       Option
       Result
+      Symbol
       TYPE_CONFLICT
       UNSUPPORTED_CONTRACT
       UNSUPPORTED_DATA_DOMAIN
@@ -2024,6 +2040,7 @@
       else
       environment
       eq?
+      equal?
       error
       established
       established-proof
@@ -2173,6 +2190,7 @@
       Rat
       Result
       String
+      Symbol
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
       Unit

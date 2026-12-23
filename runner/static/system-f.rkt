@@ -26,6 +26,7 @@
     (define name (written-type-name type))
     (define args (written-type-arguments type))
     (cond
+      [(equal? name '(Symbol)) (finish (constructor 'Symbol '()))]
       [(type-variable-name? name)
        (hash-ref context name
                  (lambda ()

@@ -1,10 +1,10 @@
 # Optional static checking: audited built-in contracts
 
-This inventory describes the static checker released in 0.9.0 and extended in 0.10.0. The single implementation is [`runner/static/contracts.rkt`](../runner/static/contracts.rkt). All 130 actual public value bindings are classified: 107 complete and 23 partial; none remains pending. Syntax and private scaffolding are excluded. The export test reads the real facade and checks its resolved bindings against this inventory. Every analysis validates the catalog before inference.
+The Lisp data branch has 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
 
 Complete contracts are trusted, audited input preconditions and normal result shapes; the checker does not re-infer library implementations or prove termination, resource availability, or external success. Existing runtime checks and algorithms are unchanged. `Result(a)` contains Ok of `a` or Err of Error; Error is not an unconstrained second parameter.
 
-`a:data` restricts a quantified variable to canonical non-Error Rat, Bool, String, Char, Byte, Unit, and recursively supported List, Option, Result, or Map shapes. Raw functions and Error payloads are outside this domain. A Result's fixed Err payload remains Error. Map also carries an audited key comparator returning Bool; its uncertainty taints the Map even while empty.
+`a:data` restricts a quantified variable to canonical non-Error Rat, Bool, String, Char, Byte, Unit, `(Symbol)`, and recursively supported List, Option, Result, or Map shapes. Raw functions and Error payloads are outside this domain. A Result's fixed Err payload remains Error. Map also carries an audited key comparator returning Bool; its uncertainty taints the Map even while empty.
 
 **Partial rows never provide verified output types.** Their displayed shape retains audited input obligations plus an explanatory result hint. The input arity bounds that hint: after the known inputs are consumed, it cannot become another callable obligation or an inferred signature. The reason identifies the missing proof. Bare partial bindings, aliases, closures, and higher-order uses retain the gap.
 
@@ -68,11 +68,13 @@ Implementation locators below name actual definitions, checked by `tests/static-
 | `host` | **partial; output unproved** | `forall a:data b. List(a) -> b` | 1 | [`host`](../runtime/host.rkt); [`dispatch-request`](../runtime/host.rkt); [`make-host-bridge`](../effects/protocol.rkt) | [host-test.rkt](../tests/host-test.rkt); [static-effects-test.rkt](../tests/static-effects-test.rkt) | Raw host uses an operation-dispatched request protocol; V1 establishes no result contract. |
 | `if` | complete | `forall a. Bool -> a -> a -> a` | 3 | [`typed-if`](../core/typed-logic.rkt) | [typed-logic-test.rkt](../tests/typed-logic-test.rkt); [language-test.rkt](../tests/language-test.rkt) | — |
 | `is-err` | complete | `forall a:data. Result(a) -> Bool` | 1 | [`typed-result-is-err`](../core/result.rkt) | [result-test.rkt](../tests/result-test.rkt) | — |
+| `is-list` | complete | `forall a:data. a -> Bool` | 1 | [`typed-is-list`](../core/symbols.rkt) | [symbols-test.rkt](../tests/symbols-test.rkt) | — |
 | `is-nil` | complete | `forall a:data. List(a) -> Bool` | 1 | [`typed-is-nil`](../core/lists.rkt) | [lists-test.rkt](../tests/lists-test.rkt) | — |
 | `is-none` | complete | `forall a:data. Option(a) -> Bool` | 1 | [`typed-option-is-none`](../core/option.rkt) | [option-test.rkt](../tests/option-test.rkt) | — |
 | `is-nonnegative-whole` | complete | `Rat -> Bool` | 1 | [`typed-rat-is-nonnegative-whole`](../core/typed-rat.rkt); [`raw-make-rat`](../core/rat.rkt) | [typed-rat-test.rkt](../tests/typed-rat-test.rkt); [rat-test.rkt](../tests/rat-test.rkt) | — |
 | `is-ok` | complete | `forall a:data. Result(a) -> Bool` | 1 | [`typed-result-is-ok`](../core/result.rkt) | [result-test.rkt](../tests/result-test.rkt) | — |
 | `is-some` | complete | `forall a:data. Option(a) -> Bool` | 1 | [`typed-option-is-some`](../core/option.rkt) | [option-test.rkt](../tests/option-test.rkt) | — |
+| `is-symbol` | complete | `forall a:data. a -> Bool` | 1 | [`typed-is-symbol`](../core/symbols.rkt) | [symbols-test.rkt](../tests/symbols-test.rkt) | — |
 | `is-whole` | complete | `Rat -> Bool` | 1 | [`typed-rat-is-whole`](../core/typed-rat.rkt); [`raw-make-rat`](../core/rat.rkt) | [typed-rat-test.rkt](../tests/typed-rat-test.rkt); [rat-test.rkt](../tests/rat-test.rkt) | — |
 | `is-zero` | complete | `Rat -> Bool` | 1 | [`typed-rat-is-zero`](../core/typed-rat.rkt); [`raw-make-rat`](../core/rat.rkt) | [typed-rat-test.rkt](../tests/typed-rat-test.rkt); [rat-test.rkt](../tests/rat-test.rkt) | — |
 | `len` | complete | `forall a:data. List(a) -> Rat` | 1 | [`typed-len-rat`](../core/list-nat.rkt) | [list-nat-test.rkt](../tests/list-nat-test.rkt) | — |
@@ -89,6 +91,7 @@ Implementation locators below name actual definitions, checked by `tests/static-
 | `make-map` | complete | `forall a:data b:data. (a -> a -> Bool) -> Map(a, b)` | 1 | [`typed-make-map`](../core/map.rkt); [`raw-comparison-boolean`](../core/map.rkt) | [map-test.rkt](../tests/map-test.rkt) | — |
 | `make-ok` | complete | `forall a:data. a -> Result(a)` | 1 | [`typed-make-ok`](../core/result.rkt) | [result-test.rkt](../tests/result-test.rkt) | — |
 | `make-string` | complete | `List(Char) -> String` | 1 | [`typed-make-string`](../core/strings.rkt) | [strings-test.rkt](../tests/strings-test.rkt) | — |
+| `make-symbol` | complete | `String -> (Symbol)` | 1 | [`typed-make-symbol`](../core/symbols.rkt) | [symbols-test.rkt](../tests/symbols-test.rkt) | — |
 | `map` | complete | `forall a:data b:data. (a -> b) -> List(a) -> List(b)` | 2 | [`typed-map`](../core/list-transform.rkt) | [list-transform-test.rkt](../tests/list-transform-test.rkt) | — |
 | `map-contains?` | complete | `forall a:data b:data. Map(a, b) -> a -> Bool` | 2 | [`typed-map-contains?`](../core/map.rkt) | [map-test.rkt](../tests/map-test.rkt) | — |
 | `map-empty?` | complete | `forall a:data b:data. Map(a, b) -> Bool` | 1 | [`typed-map-empty?`](../core/map.rkt) | [map-test.rkt](../tests/map-test.rkt) | — |
@@ -130,6 +133,9 @@ Implementation locators below name actual definitions, checked by `tests/static-
 | `string-to-string` | complete | `String -> String` | 1 | [`typed-string-to-string`](../core/to-string.rkt) | [to-string-test.rkt](../tests/to-string-test.rkt) | — |
 | `sub` | complete | `Rat -> Rat -> Rat` | 2 | [`typed-rat-sub`](../core/typed-rat.rkt); [`raw-make-rat`](../core/rat.rkt) | [typed-rat-test.rkt](../tests/typed-rat-test.rkt); [rat-test.rkt](../tests/rat-test.rkt) | — |
 | `succ` | complete | `Rat -> Rat` | 1 | [`typed-rat-succ`](../core/typed-rat.rkt); [`raw-make-rat`](../core/rat.rkt) | [typed-rat-test.rkt](../tests/typed-rat-test.rkt); [rat-test.rkt](../tests/rat-test.rkt) | — |
+| `symbol-eq` | complete | `(Symbol) -> (Symbol) -> Bool` | 2 | [`typed-symbol-eq`](../core/symbols.rkt) | [symbols-test.rkt](../tests/symbols-test.rkt) | — |
+| `symbol-name` | complete | `(Symbol) -> String` | 1 | [`typed-symbol-name`](../core/symbols.rkt) | [symbols-test.rkt](../tests/symbols-test.rkt) | — |
+| `symbol-to-string` | complete | `(Symbol) -> String` | 1 | [`typed-symbol-to-string`](../core/to-string.rkt) | [to-string-test.rkt](../tests/to-string-test.rkt) | — |
 | `tail` | **partial; output unproved** | `forall a:data. List(a) -> List(a)` | 1 | [`typed-tail`](../core/lists.rkt) | [lists-test.rkt](../tests/lists-test.rkt) | An empty List returns Error; V1 has no nonempty refinement. |
 | `take` | **partial; output unproved** | `forall a:data. Rat -> List(a) -> List(a)` | 2 | [`typed-take-rat`](../core/list-nat.rkt) | [list-nat-test.rkt](../tests/list-nat-test.rkt) | A negative or fractional count returns InvalidCount Error. |
 | `take-while` | complete | `forall a:data. (a -> Bool) -> List(a) -> List(a)` | 2 | [`typed-take-while`](../core/list-search.rkt) | [list-search-test.rkt](../tests/list-search-test.rkt) | — |

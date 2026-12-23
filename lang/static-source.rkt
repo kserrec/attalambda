@@ -25,10 +25,14 @@
   (define name (if (pair? pieces) (syntax-e (car pieces)) (syntax-e stx)))
   (define arity (type-arity name))
   (unless (and (symbol? name)
-               (if (zero? arity) (identifier? stx)
+               (if (zero? arity)
+                   (or (identifier? stx)
+                       (and (eq? name 'Symbol) pieces (= (length pieces) 1)))
                    (and pieces (= (length pieces) (add1 arity)))))
     (raise-syntax-error #f "malformed type or wrong number of type arguments" stx))
-  (written-type name (location stx)
+  ;; Preserve (Symbol) as a distinct syntactic name. Bare Symbol can
+  ;; be a type variable even in a scope that uses the constructor.
+  (written-type (if (and pieces (eq? name 'Symbol)) '(Symbol) name) (location stx)
                 (cond [(eq? name 'forall)
                        (list (read-type-binder (cadr pieces)) (read-type (caddr pieces)))]
                       [pieces (map read-type (cdr pieces))]

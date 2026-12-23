@@ -397,7 +397,10 @@
      (only-in "../core/strings.rkt"
               raw-make-string
               ,@string-imported-bindings)
+     (only-in "../core/symbols.rkt"
+              typed-make-symbol typed-symbol-name typed-symbol-eq typed-is-symbol typed-is-list)
      (only-in "../core/to-string.rkt"
+              typed-symbol-to-string
               error-to-string bool-to-string list-to-string result-to-string char-to-string string-to-string rat-to-string unit-to-string byte-to-string option-to-string map-to-string value-to-string)
      (only-in "../core/typed-logic.rkt"
               TRUE FALSE NOT AND OR XOR
@@ -520,6 +523,12 @@
      (CHAR-LTE char-lte)
      (CHAR-GT char-gt)
      (CHAR-GTE char-gte)
+     (typed-make-symbol make-symbol)
+     (typed-symbol-name symbol-name)
+     (typed-symbol-eq symbol-eq)
+     (typed-symbol-to-string symbol-to-string)
+     (typed-is-symbol is-symbol)
+     (typed-is-list is-list)
      (MAKE-STRING make-string)
      (STRING-EMPTY? string-empty?)
      (STRING-LENGTH string-length)
@@ -604,6 +613,8 @@
    (append
     language-direct-public-bindings
     '(HEAD TAIL IS-NIL LIST-CASE LEN TAKE DROP
+      typed-make-symbol typed-symbol-name typed-symbol-eq typed-is-symbol typed-is-list
+      typed-symbol-to-string make-symbol symbol-name symbol-eq symbol-to-string is-symbol is-list
       NOT AND OR XOR SUCC ADD
       SUB MULT DIV EQ LT LTE
       GT GTE IS-ZERO MAKE-CHAR CHAR-EQ CHAR-LT

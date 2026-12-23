@@ -9,7 +9,7 @@
 
 (define (data-type? type)
   (and (constructor? type)
-       (memq (constructor-name type) '(Rat Bool Char String Byte Unit List Option Result Map))
+       (memq (constructor-name type) '(Rat Bool Char String Symbol Byte Unit List Option Result Map))
        (andmap data-type? (constructor-arguments type))))
 
 ;; A partial row contributes only its remaining inputs. A pattern can

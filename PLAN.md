@@ -14,8 +14,8 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L3](#phase-l3--check-symbols-and-inspect-mixed-data).**
-Expose the six Symbol and data operations together with all three checkers.
+**Next when work resumes — [Phase L4](#phase-l4--quote-an-expression).**
+Implement binding-aware quotation over the public Symbol operations.
 The released language remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
@@ -170,18 +170,31 @@ check on corrected Racket CS 9.3 in 25m38s.
 
 #### Phase L3 — Check symbols and inspect mixed data
 
-- [ ] 1. Add exactly the approved public bindings and
+- [x] 1. Add exactly the approved public bindings and
   [library contracts](docs/static-checking-contracts.md) together.
   Teach the two inference modes and System F the agreed type, its
   data restrictions and how to print it without capturing type names.
-- [ ] 2. Provide the approved pure operations for distinguishing a
+- [x] 2. Provide the approved pure operations for distinguishing a
   symbol, a List and another supported atom. Demonstrate a walk over
   a mixed tree built with explicit constructors, before quotation exists.
   Check every branch under the agreed data contracts.
-- [ ] 3. Exercise aliases, higher-order uses, invalid conversions,
+- [x] 3. Exercise aliases, higher-order uses, invalid conversions,
   containers and name collisions through file execution and checking.
   Compare the export inventory with the catalog. Verify the old type
   binder and free-name cases independently.
+
+**L3 verification.** Added the six complete contracts and the distinct
+`(Symbol)` type. The catalog now matches all 136 public values. The
+[walker](tests/symbol-language-test.rkt) transforms explicit data and
+preserves the original, with a mixed List conflict under each checker.
+All 114 focused checks passed, including file and shell tests using an
+isolated collection path. Compared 113 commands with 0.11.0, including
+the free and bound uses of `Symbol` and all 20 example reports. Outputs,
+diagnostics and exit statuses matched.
+
+`./run-all-tests.sh` passed all 112 files (27,501 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 25m30s.
 
 #### Phase L4 — Quote an expression
 

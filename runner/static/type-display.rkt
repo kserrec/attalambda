@@ -21,7 +21,8 @@
                     " -> " (display-type codomain names))]
     [else
      (define arguments (type-form-arguments type))
-     (string-append (symbol->string (type-form-name type))
+     (string-append (if (eq? (type-form-name type) 'Symbol)
+                        "(Symbol)" (symbol->string (type-form-name type)))
                     (if (null? arguments) ""
                         (string-append "(" (string-join (map (lambda (arg) (display-type arg names)) arguments) ", ") ")")))]))
 (define (type->string type) (display-type type (names-for (type-variables type))))

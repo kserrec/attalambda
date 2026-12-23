@@ -16,7 +16,7 @@
   #:guard (lambda (name arguments who)
             (define arity
               (case name
-                [(Rat Bool String Char Byte Unit Error) 0]
+                [(Rat Bool String Symbol Char Byte Unit Error) 0]
                 [(List Option Result) 1]
                 [(-> Map) 2]
                 [else #f]))
@@ -92,7 +92,8 @@
                (render (universal-body type)
                        (hash-set scope (universal-variable type) binder) (add1 index)))]
       [else
-       (define head (symbol->string (constructor-name type)))
+       (define head (if (eq? (constructor-name type) 'Symbol)
+                        "(Symbol)" (symbol->string (constructor-name type))))
        (define args (constructor-arguments type))
        (if (null? args) head
            (format "(~a ~a)" head

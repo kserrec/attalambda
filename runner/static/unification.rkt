@@ -25,7 +25,7 @@
   (cond [(type-variable? current)
          (solution (solution-bindings initial)
                    (remove-duplicates (cons (type-variable-id current) (solution-restricted initial))))]
-        [(memq (type-form-name current) '(Rat Bool String Char Byte Unit)) initial]
+        [(memq (type-form-name current) '(Rat Bool String Symbol Char Byte Unit)) initial]
         [(memq (type-form-name current) '(List Option Result Map))
          (check-many restrict-data (type-form-arguments current) initial)]
         [else (failure 'UNSUPPORTED_DATA_DOMAIN #f current)]))
