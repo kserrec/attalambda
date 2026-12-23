@@ -158,6 +158,7 @@
     (static-coverage "runner/static/coverage.rkt")
     (static-report "runner/static/report.rkt")
     (static-command "runner/static/command.rkt")
+    (static-system-f-types "runner/static/system-f-types.rkt")
     (source-file "runner/source-file.rkt")
     (diagnostics "runner/diagnostics.rkt")
     (repl "runner/repl.rkt")

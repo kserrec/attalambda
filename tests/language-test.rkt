@@ -443,30 +443,33 @@ PROGRAM
     ;; Every ASCII literal must agree with make-char and a one-byte String.
     ;; Sending each through the existing String codec also validates its tag,
     ;; binary payload, and canonical List terminator.
-    (define characters-program
-      (build-path temporary-root "characters.rkt"))
-    (write-source
-     characters-program
-     (string-append
-      "#lang attalambda\n"
-      "(def check-char character code text =\n"
-      "  (stdout (if (and (char-eq character (make-char code))\n"
-      "                   (char-eq character (string-head text)))\n"
-      "              (make-string (cons character NIL)) \"FAIL\")))\n"
-      (apply string-append
-             (for/list ([code (in-range 128)])
-               (define character (integer->char code))
-               (format
-                "(check-char ~s ~a ~s)\n"
-                character code (string character))))
-      "(def a = 1)\n(def x = 2)\n(def n = 3)\n(def m = 4)\n"
-      "(stdout (if (eq (add (add a x) (add n m)) 10) \"names\" \"FAIL\"))\n"))
-    (check-command-success
-     (run-command isolated-environment
-                  racket-executable
-                  (list (path->string characters-program))
-                  20)
-     (bytes-append (list->bytes (build-list 128 values)) #"names"))
+    ;; Keep each bounded subprocess small enough to expand even on a busy
+    ;; machine. The four disjoint intervals cover every ASCII byte.
+    (for ([start (in-range 0 128 32)])
+      (define characters-program
+        (build-path temporary-root (format "characters-~a.rkt" start)))
+      (write-source
+       characters-program
+       (string-append
+        "#lang attalambda\n"
+        "(def check-char character code text =\n"
+        "  (stdout (if (and (char-eq character (make-char code))\n"
+        "                   (char-eq character (string-head text)))\n"
+        "              (make-string (cons character NIL)) \"FAIL\")))\n"
+        (apply string-append
+               (for/list ([code (in-range start (+ start 32))])
+                 (define character (integer->char code))
+                 (format
+                  "(check-char ~s ~a ~s)\n"
+                  character code (string character))))
+        "(def a = 1)\n(def x = 2)\n(def n = 3)\n(def m = 4)\n"
+        "(stdout (if (eq (add (add a x) (add n m)) 10) \"names\" \"FAIL\"))\n"))
+      (check-command-success
+       (run-command isolated-environment
+                    racket-executable
+                    (list (path->string characters-program))
+                    20)
+       (bytes-append (list->bytes (build-list 32 (lambda (i) (+ start i)))) #"names")))
 
     (define lazy-branch-program
       (build-path temporary-root "lazy-branch.rkt"))

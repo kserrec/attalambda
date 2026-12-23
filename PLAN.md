@@ -2,11 +2,10 @@
 
 ## Current work
 
-The [System F milestone](#system-f-milestone) has completed review and
-specification. [Phase 2](#phase-2--system-f-types) begins implementation
-with type representation, equality and substitution. System F is not yet
-executable. The [published 0.10.0 build](docs/releases/0.10.0.md) supports
-`hm` and `simple`. See the [handoff](HANDOFF.md) for release verification.
+The private [System F types](#phase-2--system-f-types) are implemented.
+Next implement typed source forms and erasure.
+The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
+`simple`. See the [handoff](HANDOFF.md) for release verification.
 
 ## Direction
 
@@ -96,16 +95,30 @@ as end-to-end acceptance cases.
 
 ### Phase 2 — System F types
 
-- [ ] 1. Give the private checker a representation for rigid variables,
+- [x] 1. Give the private checker a representation for rigid variables,
   arrows, universals and the existing base and container types. Keep the
   rank-1 scheme and unifier in `runner/static/` intact for both older modes.
   Extend the exact boundary inventory and its rejection tests.
-- [ ] 2. Implement well-formedness, equality up to bound names, and
+- [x] 2. Implement well-formedness, equality up to bound names, and
   substitution by binder identity. Exercise nested shadowing, distinct
   free variables, capture avoidance, and instantiation at a universal type.
-- [ ] 3. Render types as deterministic Lisp forms. Test consistent names
+- [x] 3. Render types as deterministic Lisp forms. Test consistent names
   for expected and actual types, including a free and a bound variable
   with the same source spelling. This phase has no new public syntax or flag.
+
+The private type representation passed 22 focused tests, including
+impredicative instantiation and rejection of extra module capabilities.
+The terminal harness now waits for the entire readiness line. A captured
+PTY trace showed the input echo interleaving with its newline in one of
+ten probes. All 30 repeat probes passed after synchronizing on the line.
+The character test now checks all 128 ASCII literals in four batches of
+32 under the same per-process limit. The original single batch exceeded
+that limit even with the pre-System F expander on a busy machine.
+
+All 107 files in `./run-all-tests.sh` passed (27,132 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
+Verification resumed at interrupted tests with the same code and
+timeouts under reduced load.
 
 ### Phase 3 — Typed source and erasure
 

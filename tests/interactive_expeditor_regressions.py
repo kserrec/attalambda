@@ -221,7 +221,9 @@ def editor(source, width):
         terminal = Terminal(command, {"HOME": home, "PLTUSERHOME": home,
                                       "TMPDIR": "/tmp", "TERM": "xterm-256color"}, stdout_pipe=True)
         try:
-            terminal.expect(b"READY", timeout=5)
+            # Wait for the whole line before the PTY can echo "start".
+            # Otherwise the trailing newline can enter the screen model.
+            terminal.expect(b"READY\r\n", timeout=5)
             fcntl.ioctl(terminal.slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, width, 0, 0))
             terminal.send(b"start\n")
             deadline = time.monotonic() + 5
