@@ -42,7 +42,7 @@
                [else (write-bytes buffer real-output start end) (- end start)])) void)
       real-output))
 (parameterize
-    ([current-command-line-arguments (vector "--check" source)]
+    ([current-command-line-arguments (vector (if (pair? (cddr arguments)) (caddr arguments) "--check") source)]
      [current-output-port adapter-output]
      [current-input-port (if (equal? mode "observe-input-data") observed-input (current-input-port))]
      [current-security-guard (if (equal? mode "observe-input-data") observed-guard (current-security-guard))]

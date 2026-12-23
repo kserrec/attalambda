@@ -1,5 +1,9 @@
 # Specifications
 
+The [Explicit System F amendments](#explicit-system-f-amendments-2026-12-22)
+define the next milestone on its development branch. The [released API](../API.md)
+still describes version 0.10.0. It supports `hm` and `simple`.
+
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
 (2026-09-01) appended an explicitly dated Milestone 4 Amendment to each file
@@ -65,9 +69,9 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `c645fd89650f7f04b49c0d319cf428eb017371e1c5fa3894fb1a0451f6666584` |
-| `02-type-tags-and-absolute-lambda-purity.md` | `5bbe050ad8ddb223eac1681d738950248e70c2905c47faef4c985fe87be31409` |
-| `03-canonical-public-naming-and-host-isolation.md` | `8a9c9ea1c228bcc810da75b5b4265a119fa3dcb4321c3cb7122431df434da595` |
+| `01-greenfield-core-language.md` | `2bec20bafacea3c8c2b0fd13af49be14ced50942f8ed113e5af26a20252b401a` |
+| `02-type-tags-and-absolute-lambda-purity.md` | `c15a2639a6f78491a28c0824a9c6a32bae47a0b18893386477e850b972da5089` |
+| `03-canonical-public-naming-and-host-isolation.md` | `aaad45dc39a93afb29c0038964d160ffb0bc1d09664151c1d6e762745bd8c172` |
 
 If a specification copy changes intentionally, update its hash here in the
 same commit and explain why.
@@ -208,3 +212,19 @@ permanent requirement, including for optional type systems. It preserves
 every earlier byte and leaves both addenda unchanged. The previous SHA-256
 of `01-greenfield-core-language.md` was
 `12fa3e7831327db22f919ac4ed0298fbdf1cd69bb9d3e4af8cf8bbbc1260b308`.
+
+## Explicit System F amendments (2026-12-22)
+
+The [reviewed design](../design/system-f.md) adds a third optional
+checker to the language specification. Each dated amendment takes
+precedence only in its stated scope. The [plan](../../PLAN.md#system-f-milestone)
+tracks implementation separately.
+
+| Amendment | Scope | SHA-256 before amendment at `8959638` |
+| --- | --- | --- |
+| [Core language](01-greenfield-core-language.md#explicit-system-f-amendment-2026-12-22) | Typing, library instantiation, recursion and verdicts | `c645fd89650f7f04b49c0d319cf428eb017371e1c5fa3894fb1a0451f6666584` |
+| [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#explicit-system-f-amendment-2026-12-22) | Erasure, sharing and the analysis boundary | `5bbe050ad8ddb223eac1681d738950248e70c2905c47faef4c985fe87be31409` |
+| [Canonical naming](03-canonical-public-naming-and-host-isolation.md#explicit-system-f-amendment-2026-12-22) | Lisp forms, binding rules, the launcher and reports | `8a9c9ea1c228bcc810da75b5b4265a119fa3dcb4321c3cb7122431df434da595` |
+
+All three amendments preserve the earlier specification bytes. They
+authorize no additional runtime behavior, host operation or release.

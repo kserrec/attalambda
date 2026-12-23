@@ -566,6 +566,25 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     assert b"identity : Rat -> Rat" in simple.stdout, simple.stdout
     assert invoke(["--check=unknown", identity], 64).stdout == b""
 
+    # Compare all three systems on exactly the same source after relocation.
+    f = "--check=system-f"
+    poly = '(def identity = (type-lambda (a) (lambda ((: x a)) x)))\n'
+    both = ('(def use-both (: f (forall (a) (-> a a))) = '
+            '(if ((type-apply f Bool) TRUE) ((type-apply f Rat) 1) 0))\n')
+    higher = source(poly + both + '(print (use-both identity))')
+    explicit = check_file(higher, 0, b"use-both : (-> (forall (a) (-> a a)) Rat)", flag=f)
+    assert explicit.stdout.splitlines()[2] == b"System: system-f", explicit.stdout
+    assert b"Expressions: 19/19 fully checked" in explicit.stdout, explicit.stdout
+    for flag in ("--check=hm", "--check=simple"):
+        older = check_file(higher, 1, b"Input: erased", flag=flag)
+        assert b"Expressions: 11/16 fully checked" in older.stdout, older.stdout
+    assert invoke([higher], 0).stdout == b"1"
+    check(both + '(def inc (: n Rat) = (add n 1)) (use-both inc)', 1, b"TYPE_CONFLICT", flag=f)
+    check_file(identity, 2, b"MISSING_ANNOTATION", flag=f)
+    check(poly + '((type-apply identity (forall (b) (-> b b))) identity)', 0, flag=f)
+    check('(type-lambda (a) (stdout "unexecuted"))', 0, flag=f)
+    assert invoke([f, source('(lambda ((: x (-> Rat))) x)')], 65).stdout == b""
+
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
                        '(print (sum (list 1 2 3)))')

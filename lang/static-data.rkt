@@ -6,7 +6,9 @@
 (provide analysis-request-key analysis-result-key analysis-request
          (struct-out source-location) (struct-out source-node)
          (struct-out source-binding) (struct-out source-view)
-         validate-source-view)
+         (struct-out written-type) (struct-out parameter-node)
+         (struct-out recursive-binding) (struct-out erased-view)
+         type-variable-name? type-arity validate-source-view erase-source-view)
 
 (define analysis-request-key 'attalambda-static-request)
 (define analysis-result-key 'attalambda-static-result)
@@ -15,6 +17,21 @@
 (struct source-node (id kind location data children) #:prefab)
 (struct source-binding (id name location value recursive? dependencies) #:prefab)
 (struct source-view (bindings expressions registry forms) #:prefab)
+(struct written-type (name location arguments) #:prefab)
+(struct parameter-node source-node (parameter-location annotation) #:prefab)
+(struct recursive-binding source-binding (annotation) #:prefab)
+(struct erased-view source-view () #:prefab)
+
+;; A bare, non-reserved identifier is syntactically a type variable. Scope
+;; and all data-domain checks belong to the explicit checker.
+(define (type-arity name)
+  (case name
+    [(-> Map forall) 2]
+    [(List Result Option) 1]
+    [else 0]))
+(define (type-variable-name? name)
+  (and (symbol? name) (zero? (type-arity name))
+       (not (memq name '(Rat Bool Char Byte String Unit Error)))))
 
 (define (validate-source-view view expected-forms)
   (define (check condition reason)
@@ -43,12 +60,23 @@
   (for ([entry (in-list registry)])
     (check (and (list? entry) (= (length entry) 3)
                 (exact-nonnegative-integer? (car entry))
-                (memq (cadr entry) '(literal reference application lambda let list cond))
+                (memq (cadr entry) '(literal reference application lambda let list cond type-lambda type-apply))
                 (location? (caddr entry))) "malformed source registry entry")
     (check (not (hash-has-key? registered (car entry))) "duplicate source ID")
     (hash-set! registered (car entry) entry))
   (define seen (make-hasheqv))
   (define visited (make-hasheq))
+  (define (check-type type [variable? #f])
+    (check (and (written-type? type) (not (erased-view? view))
+                (not (hash-has-key? visited type))) "missing, shared or cyclic type")
+    (hash-set! visited type #t)
+    (define name (written-type-name type))
+    (define args (written-type-arguments type))
+    (check (and (location? (written-type-location type)) (symbol? name)
+                (or (not variable?) (type-variable-name? name))
+                (list? args) (= (length args) (type-arity name))) "malformed type")
+    (for ([arg (in-list args)])
+      (check-type arg (and (eq? name 'forall) (eq? arg (car args))))))
   (define (binder id)
     (check (and (exact-nonnegative-integer? id) (not (hash-has-key? binder-ids id)))
            "duplicate lexical binder")
@@ -61,6 +89,10 @@
     (define kind (source-node-kind node))
     (define data (source-node-data node))
     (define children (source-node-children node))
+    (when (parameter-node? node)
+      (check (and (eq? kind 'lambda) (location? (parameter-node-parameter-location node)))
+             "invalid parameter metadata")
+      (when (parameter-node-annotation node) (check-type (parameter-node-annotation node))))
     (check (and (location? (source-node-location node)) (list? children)) "malformed node fields")
     (when id
       (check (and (exact-nonnegative-integer? id) (hash-has-key? registered id)
@@ -79,6 +111,10 @@
       [(reference)
        (check (and (null? children) (exact-nonnegative-integer? data)
                    (memv data bound)) "unresolved binding token")]
+      [(type-lambda type-apply)
+       (check (and id (= (length children) 1)) "invalid typed expression")
+       (check-type data (eq? kind 'type-lambda))
+       (walk (car children) bound)]
       [(lambda)
        (check (= (length children) 1) "invalid lambda arity")
        (binder data)
@@ -102,6 +138,9 @@
                 (list? (source-binding-dependencies binding))
                 (andmap (lambda (id) (memv id global-ids)) (source-binding-dependencies binding)))
            "invalid declaration")
+    (when (recursive-binding? binding)
+      (check (source-binding-recursive? binding) "annotation on nonrecursive name")
+      (check-type (recursive-binding-annotation binding)))
     (walk (source-binding-value binding) global-ids))
   (for ([node (in-list expressions)]) (walk node global-ids))
   (check (= (hash-count seen) (hash-count registered)) "unaccounted source expression")
@@ -113,3 +152,35 @@
               (andmap (lambda (entry) (member entry expected equal?)) forms))
          "missing or duplicate top-level form")
   view)
+
+;; Project validated source nodes, never re-read their printed text. Keep the
+;; IDs of surviving expressions, including roots now exposed at top level.
+(define (erase-source-view view)
+  (define forms (source-view-forms view))
+  (validate-source-view view (length forms))
+  (define changed? #f)
+  (define (erase node)
+    (define children (map erase (source-node-children node)))
+    (when (and (parameter-node? node) (parameter-node-annotation node)) (set! changed? #t))
+    (cond [(memq (source-node-kind node) '(type-lambda type-apply))
+           (set! changed? #t)
+           (car children)]
+          [else (struct-copy source-node node [children children])]))
+  (define bindings
+    (for/list ([binding (in-list (source-view-bindings view))])
+      (when (recursive-binding? binding) (set! changed? #t))
+      (struct-copy source-binding binding [value (erase (source-binding-value binding))])))
+  (define roots (make-hasheqv))
+  (define expressions
+    (for/list ([node (in-list (source-view-expressions view))])
+      (define result (erase node))
+      (hash-set! roots (source-node-id node) (source-node-id result))
+      result))
+  (if changed?
+      (erased-view bindings expressions
+                   (filter (lambda (entry) (not (memq (cadr entry) '(type-lambda type-apply))))
+                           (source-view-registry view))
+                   (for/list ([form (in-list forms)])
+                     (if (eq? (car form) 'expression)
+                         (list 'expression (hash-ref roots (cadr form))) form)))
+      view))

@@ -6,6 +6,7 @@ is defined by the [specifications](../specifications/README.md); the
 [host-boundary design](host-boundary.md) defines the effects available to a
 running program.
 
+The [0.11.0 release](../releases/0.11.0.md) adds explicit System F.
 The [0.10.0 release](../releases/0.10.0.md) adds `list-case` and selectable
 static checking. It also changes file-run diagnostics, file replacement
 and TCP address reuse. The [API reference](../API.md) describes the complete
@@ -51,6 +52,7 @@ attalambda FILE.attl
 attalambda --check FILE.attl
 attalambda --check=hm FILE.attl
 attalambda --check=simple FILE.attl
+attalambda --check=system-f FILE.attl
 attalambda --help
 attalambda --version
 ```
@@ -65,11 +67,13 @@ without it, no-file startup requires terminal stdin and stderr. See the
 Optional checking first shipped in 0.9.0. In 0.10.0, `--check` and
 `--check=hm` select the same type system. `--check=simple` gives each user
 binding one type across all its uses. Both systems retain polymorphic
-built-ins. Any other system name is command misuse (64).
+built-ins. Version 0.11.0 adds `--check=system-f` for checking explicit
+type annotations. The inference systems check the erasure.
+Any other system name is command misuse (64).
 
 Each check form accepts exactly one source path and no accompanying flags. It uses
 the same source validation and restricted reader, then expansion-only type
-inference over the captured snapshot. It does not instantiate/evaluate the user
+checking over the captured snapshot. It does not instantiate/evaluate the user
 module, perform program effects, consume answers, or access shell history.
 Completed reports use stdout; source/operational diagnostics use stderr. See
 the [checking contract](../API.md#optional-static-checking) for exact
@@ -278,6 +282,7 @@ different syntax, so build tooling checks this closed projection:
 | `0.8.0` | `0.8` |
 | `0.9.0` | `0.9` |
 | `0.10.0` | `0.10` |
+| `0.11.0` | `0.11` |
 
 A new version state requires an explicit plan change.
 The release ledger records observed publication and public-download verification.
@@ -366,7 +371,9 @@ before and after relocation. Source-only Racket probe classes are excluded.
 At both paths the consumer compares plain `--check` with `--check=hm` on
 the same file, checks the conflicting uses of `identity` under
 `--check=simple`, and rejects an unknown system. It checks a recursive
-`list-case` sum under both systems and runs the program to verify the output.
+`list-case` sum under both inference systems and verifies the output.
+It also checks and runs the annotated `use-both` example, including its
+different expression counts before and after erasure.
 The terminal invocations use `LC_ALL=C.UTF-8` to match their UTF-8 input with
 the native editor's console encoding. Archive sorting and byte comparisons retain
 the surrounding `C` locale. The consumer records this terminal locale explicitly.

@@ -2658,3 +2658,85 @@ optional alternative.
 Existing forms, literals, and bindings retain their meanings. Ordinary
 computation must still expand to pure untyped lambda calculus. Static
 checking remains optional. This amendment adds no syntax or runtime behavior.
+
+---
+
+# Explicit System F Amendment (2026-12-22)
+
+This amendment specifies the next language change. It supersedes the
+earlier exclusions of annotations, new source forms and higher-rank
+polymorphism only for the [five Lisp forms](../design/system-f.md#five-forms)
+and optional checker defined here and in the two companion amendments.
+Version 0.10.0 retains its released behavior.
+
+## Typing
+
+Use Church-style System F with separate lexical contexts for term bindings
+and type variables. Each binder has a fresh identity. Resolve references
+to the nearest enclosing binder in the corresponding context. Compare
+types structurally up to renaming bound variables, preserving free
+identities. Quantifiers can occur on either side of an arrow, inside
+another quantifier, and in a type argument.
+
+1. A term variable has the exact type of its binding.
+2. In `(lambda ((: x A)) e)`, check that `A` is well formed. If `e` has
+   type `B` with `x` bound at `A`, the abstraction has type `(-> A B)`.
+3. A function of type `(-> A B)` applied to an argument of type `A` gives
+   a result of type `B`. Retain ordinary left-associated application.
+4. In `(type-lambda (a) e)`, introduce a rigid type variable fresh for
+   the incoming context, including the free variables of all term types.
+   If `e` has type `B` in this scope, the result has type `(forall (a) B)`.
+5. In `(type-apply e A)`, require `e` to have type `(forall (a) B)` and
+   `A` to be well formed in the caller's scope. Substitute `A` for the
+   occurrences bound by that quantifier in `B`, avoiding capture. This
+   includes instantiation at a universal type (impredicativity).
+
+Derive the types of results, acyclic definitions and sequential `let`
+initializers. Retain their exact types, including explicit universals.
+Do not generalize user bindings implicitly or infer omitted parameter
+types in this mode. An explicitly polymorphic function requires type
+application before value application. The existing `hm` and `simple` rules
+continue to apply to the erasure.
+
+## AttaLambda extensions and limits
+
+Use the [audited contracts](../static-checking-contracts.md) and the
+[local library instantiation rules](../design/system-f.md#library-constants).
+At a resolved library occurrence, take explicit type arguments in catalog
+order. Match remaining catalog variables against the independently derived
+argument types of that call, through its curried applications up to the
+audited arity. This convenience is confined to library schemes. It never
+implicitly instantiates a returned universal or a user binding.
+Only catalog variables can be solved. A repeated variable
+must agree at each use. A single consistent instance supplies the types of
+the reference and intermediate applications. Never obtain evidence from a
+later use of an alias. Unresolved variables leave a gap.
+
+Preserve every data restriction, including when forming written container
+types. An arbitrary rigid variable, arrow, universal or `Error` cannot
+establish the data domain. Keep partial contracts partial through aliases
+and specialization. Enforce known input obligations up to the audited
+arity without using an unproved result as a type.
+
+Check `rec` before fixed-point expansion. Only a closed self type containing
+no universal can serve as a provisional assumption. Check the curried body
+against it. Discharge the assumption only on a complete match. Otherwise
+invalidate dependent judgments and withhold the signature. A missing or
+unsupported self annotation leaves a gap. No polymorphic recursion,
+recursive types or general System F reconstruction are added.
+
+## Outcomes
+
+For System F, an unbound type variable, a mismatch of established types,
+an ordinary application to a known nonfunction, or a type application to
+a known nonuniversal is a conflict. Missing parameter types, unsupported
+domains and incomplete evidence leave gaps. Check all children, including
+unused bodies and unselected branches. A gap cannot conceal an independent
+conflict. Keep the existing verdict precedence, coverage guarantees and exit
+statuses. A pass is relative to the audited contracts and establishes
+neither termination nor the success of effects.
+
+The [acceptance examples](../design/system-f.md#acceptance-examples)
+illustrate the required distinctions. All other language rules, including
+permanent Lisp syntax, lazy untyped execution, runtime checks, and the
+existing effect boundary, remain in force.

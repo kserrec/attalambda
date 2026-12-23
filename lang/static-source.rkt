@@ -4,7 +4,50 @@
 ;; its existing binding, declaration, dependency, and sugar operations. There
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
-(provide make-source-view)
+(provide make-source-view parameter-form? parameter-name read-type read-type-binder)
+
+(define (location stx)
+  (define source (syntax-source stx))
+  (source-location (cond [(path? source) (path->string source)]
+                         [(symbol? source) (symbol->string source)]
+                         [(string? source) source] [else #f])
+                   (syntax-line stx) (syntax-column stx)
+                   (syntax-position stx) (syntax-span stx)))
+
+(define (read-type-binder stx)
+  (define pieces (syntax->list stx))
+  (unless (and pieces (= (length pieces) 1) (type-variable-name? (syntax-e (car pieces))))
+    (raise-syntax-error #f "expected a single type variable in parentheses" stx))
+  (read-type (car pieces)))
+
+(define (read-type stx)
+  (define pieces (syntax->list stx))
+  (define name (if (pair? pieces) (syntax-e (car pieces)) (syntax-e stx)))
+  (define arity (type-arity name))
+  (unless (and (symbol? name)
+               (if (zero? arity) (identifier? stx)
+                   (and pieces (= (length pieces) (add1 arity)))))
+    (raise-syntax-error #f "malformed type or wrong number of type arguments" stx))
+  (written-type name (location stx)
+                (cond [(eq? name 'forall)
+                       (list (read-type-binder (cadr pieces)) (read-type (caddr pieces)))]
+                      [pieces (map read-type (cdr pieces))]
+                      [else '()])))
+
+(define (parameter-form? stx)
+  (syntax-case stx ()
+    [(marker name type) (and (eq? (syntax-e #'marker) ':) (identifier? #'name))]
+    [_ (identifier? stx)]))
+
+(define (parameter-name stx)
+  (syntax-case stx ()
+    [name (identifier? #'name) #'name]
+    [(marker name type)
+     (and (eq? (syntax-e #'marker) ':) (identifier? #'name))
+     (begin (read-type #'type) #'name)]
+    [_ (raise-syntax-error #f "expected a name or (: name type)" stx)]))
+(define (annotation stx)
+  (and (not (identifier? stx)) (read-type (caddr (syntax->list stx)))))
 
 (define (make-source-view forms definitions definition-parts bound-name
                           dependencies sugar-expression syntax-bindings builtins)
@@ -13,13 +56,6 @@
   (define registry '())
   (define (fresh-binding)
     (begin0 next-binding (set! next-binding (add1 next-binding))))
-  (define (location stx)
-    (define source (syntax-source stx))
-    (source-location (cond [(path? source) (path->string source)]
-                           [(symbol? source) (symbol->string source)]
-                           [(string? source) source] [else #f])
-                     (syntax-line stx) (syntax-column stx)
-                     (syntax-position stx) (syntax-span stx)))
   (define (register stx kind)
     (define id next-expression)
     (set! next-expression (add1 next-expression))
@@ -46,10 +82,12 @@
       (node (and (= index (sub1 (length arguments))) id)
             'application stx #f (list value argument))))
   (define (abstraction id stx arguments body environment)
-    (define binders (map (lambda (argument) (cons argument (fresh-binding))) arguments))
+    (define binders (map (lambda (argument) (cons (parameter-name argument) (fresh-binding))) arguments))
     (define value (translate body (append (reverse binders) environment)))
-    (for/fold ([value value]) ([entry (in-list (reverse binders))])
-      (node (and (eq? entry (car binders)) id) 'lambda stx (cdr entry) (list value))))
+    (for/fold ([value value]) ([entry (in-list (reverse binders))]
+                               [argument (in-list (reverse arguments))])
+      (parameter-node (and (eq? entry (car binders)) id) 'lambda (location stx)
+                      (cdr entry) (list value) (location argument) (annotation argument))))
   ;; Sequential let lowering is supplied by the language, retaining each binding
   ;; boundary instead of translating it further into lambda application.
   (define (lower-let stx environment origin)
@@ -76,6 +114,12 @@
       [(and (pair? datum) (special? (car datum) 'datum environment))
        (literal-node stx (cdr (syntax->datum stx)))]
       [(not pieces) (literal-node stx datum)]
+      [(and (pair? pieces) (special? (car pieces) 'type-lambda environment))
+       (node (register stx 'type-lambda) 'type-lambda stx (read-type-binder (cadr pieces))
+             (list (translate (caddr pieces) environment)))]
+      [(and (pair? pieces) (special? (car pieces) 'type-apply environment))
+       (node (register stx 'type-apply) 'type-apply stx (read-type (caddr pieces))
+             (list (translate (cadr pieces) environment)))]
       [(and (pair? pieces) (special? (car pieces) 'lambda environment))
        (abstraction (register stx 'lambda) stx (syntax->list (cadr pieces))
                     (caddr pieces) environment)]
@@ -120,13 +164,18 @@
        (define arguments (cadr definition))
        (define recursive? (free-identifier=? (car (syntax->list form)) (cdr (assq 'rec syntax-bindings))))
        (define id (cdr (binding name globals)))
-       (define body (abstraction #f form arguments (caddr definition) globals))
+       (define raw (syntax->list form))
+       (define self (and recursive? (annotation (cadr raw))))
+       (define body (abstraction #f form (take (cddr raw) (length arguments)) (caddr definition) globals))
        (define edges
          (remove-duplicates
           (map (lambda (name) (cdr (binding name globals)))
                (dependencies (caddr definition) names (if recursive? (cons name arguments) arguments)))))
        (set! result-bindings
-             (cons (source-binding id (syntax-e name) (location name) body recursive? edges) result-bindings))
+             (cons (if self
+                       (recursive-binding id (syntax-e name) (location name) body #t edges self)
+                       (source-binding id (syntax-e name) (location name) body recursive? edges))
+                   result-bindings))
        (set! result-forms (cons (list 'binding id) result-forms))]
       [else
        (define value (translate form globals))

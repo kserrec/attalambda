@@ -159,6 +159,8 @@
                      [language-application #%app]
                      [language-datum #%datum]
                      [language-lambda lambda]
+                     [language-type-lambda type-lambda]
+                     [language-type-apply type-apply]
                      [language-rec rec]
                      [language-let let]
                      [language-list list]
@@ -437,11 +439,12 @@
 
 (define-for-syntax (language-definition-parts form)
   (syntax-case form ()
-    [(_ name argument ... equals body)
-     (and (identifier? #'name)
-          (eq? (syntax-e #'equals) '=)
-          (andmap identifier? (syntax->list #'(argument ...))))
-     (list #'name (syntax->list #'(argument ...)) #'body)]
+    [(head name argument ... equals body)
+     (and (or (identifier? #'name)
+              (and (free-identifier=? #'head #'language-rec) (parameter-form? #'name)))
+          (andmap parameter-form? (syntax->list #'(argument ...)))
+          (eq? (syntax-e #'equals) '=))
+     (list (parameter-name #'name) (map parameter-name (syntax->list #'(argument ...))) #'body)]
     [_ (raise-syntax-error #f "expected (def or rec name argument ... = body)" form)]))
 
 (define-for-syntax (language-dependencies expression names bound)
@@ -453,13 +456,20 @@
            '()))]
     [else
      (syntax-case expression ()
+       [(head first second)
+        (and (identifier? #'head)
+             (not (language-bound-name #'head (append bound names)))
+             (or (free-identifier=? #'head #'language-type-lambda)
+                 (free-identifier=? #'head #'language-type-apply)))
+        (language-dependencies (if (free-identifier=? #'head #'language-type-lambda)
+                                   #'second #'first) names bound)]
        [(head (argument ...) body)
         (and (identifier? #'head)
              (free-identifier=? #'head #'language-lambda)
-             (andmap identifier? (syntax->list #'(argument ...)))
+             (andmap parameter-form? (syntax->list #'(argument ...)))
              (not (language-bound-name #'head (append bound names))))
         (language-dependencies #'body names
-                               (append (syntax->list #'(argument ...)) bound))]
+                               (append (map parameter-name (syntax->list #'(argument ...))) bound))]
        [(head . remaining)
         (and (identifier? #'head)
              (ormap (lambda (candidate) (free-identifier=? #'head candidate))
@@ -573,15 +583,15 @@
             [(prepared-form ...)
              (map (lambda (form result)
                     (cond [(memq form definitions)
-                           (if interaction
-                               ;; Lazy Racket leaves bare aliases eager during
-                               ;; module initialization. Pure suspension permits
-                               ;; checked forward references without forcing them.
-                               (syntax-case form ()
-                                 [(head name argument ... equals body)
-                                  #'(head name argument ... equals
-                                          ((lambda (held) held) body))])
-                               form)]
+                           ;; Erase only binder annotations. Expression macros
+                           ;; expand in their original lexical environments.
+                           (with-syntax ([(name (argument ...) body)
+                                          (language-definition-parts form)]
+                                         [head (car (syntax->list form))])
+                             (if interaction
+                                 ;; Preserve the REPL's suspension of bare aliases.
+                                 #'(head name argument ... = ((lambda (held) held) body))
+                                 #'(head name argument ... = body)))]
                           [interaction #`(def #,result = ((lambda (held) held) #,form))]
                           [else #`(language-discard #,form)]))
                   forms results)])
@@ -598,6 +608,8 @@
                 forms definitions language-definition-parts language-bound-name
                 language-dependencies language-sugar-expression
                 (list (cons 'lambda #'language-lambda) (cons 'let #'language-let)
+                      (cons 'type-lambda #'language-type-lambda)
+                      (cons 'type-apply #'language-type-apply)
                       (cons 'application #'language-application) (cons 'datum #'language-datum)
                       (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
                       (cons 'cond #'language-cond) (cons 'rec #'language-rec)
@@ -643,8 +655,8 @@
 (define-for-syntax (language-sugar-expression stx)
   (syntax-case stx (language-lambda language-let language-list language-cond)
     [(language-lambda (first remaining ...) body)
-     (andmap identifier? (syntax->list #'(first remaining ...)))
-     (language-curried-lambdas (syntax->list #'(first remaining ...)) #'body)]
+     (andmap parameter-form? (syntax->list #'(first remaining ...)))
+     (language-curried-lambdas (map parameter-name (syntax->list #'(first remaining ...))) #'body)]
     [(language-let name equals value body)
      (and (identifier? #'name) (eq? (syntax-e #'equals) '=))
      #'(language-unary-let name = value body)]
@@ -675,6 +687,14 @@
 
 (define-syntax (language-lambda stx)
   (language-sugar-expression stx))
+(define-syntax (language-type-lambda stx)
+  (syntax-case stx ()
+    [(_ binder body) (read-type-binder #'binder) #'body]
+    [_ (raise-syntax-error #f "expected (type-lambda (a) body)" stx)]))
+(define-syntax (language-type-apply stx)
+  (syntax-case stx ()
+    [(_ body type) (read-type #'type) #'body]
+    [_ (raise-syntax-error #f "expected (type-apply expression type)" stx)]))
 (define-syntax (language-let stx)
   (language-sugar-expression stx))
 (define-syntax (language-list stx)

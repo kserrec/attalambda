@@ -13,18 +13,38 @@
               (struct-out source-node)
               (struct-out source-binding)
               (struct-out source-view)
-              validate-source-view)
-     (=
+              (struct-out written-type)
+              (struct-out parameter-node)
+              (struct-out recursive-binding)
+              (struct-out erased-view)
+              type-variable-name?
+              type-arity
+              validate-source-view
+              erase-source-view)
+     (->
+      =
+      Bool
+      Byte
       Char
+      Error
+      List
+      Map
+      Option
       Rat
+      Result
       String
+      Unit
       analysis-request
       analysis-request-key
       analysis-result-key
       and
       andmap
+      annotation
       append
       application
+      arg
+      args
+      arguments
       attalambda-static-request
       attalambda-static-result
       attalambda-static-v1
@@ -39,7 +59,9 @@
       cadr
       car
       case
+      changed?
       check
+      check-type
       child
       children
       column
@@ -53,13 +75,21 @@
       entry
       eq?
       equal?
+      erase
+      erase-source-view
+      erased-view
+      erased-view?
       error
       exact-nonnegative-integer?
       expected
       expected-forms
       expression
       expressions
+      filter
       for
+      for/list
+      forall
+      form
       forms
       global-ids
       group
@@ -68,6 +98,7 @@
       hash-ref
       hash-set!
       id
+      if
       in-list
       kind
       lambda
@@ -91,18 +122,29 @@
       not
       null?
       or
+      parameter-location
+      parameter-node
+      parameter-node-annotation
+      parameter-node-parameter-location
+      parameter-node?
       position
       provide
       quote
       racket/list
       reason
+      recursive-binding
+      recursive-binding-annotation
+      recursive-binding?
       recursive?
       reference
       registered
       registry
       remove-duplicates
       require
+      result
+      roots
       seen
+      set!
       source
       source-binding
       source-binding-dependencies
@@ -136,33 +178,51 @@
       static-source
       string?
       struct
+      struct-copy
       struct-out
       symbol?
+      type
+      type-apply
+      type-arity
+      type-lambda
+      type-variable-name?
       unless
       validate-source-view
       value
+      variable?
       view
       visited
       walk
-      when))
+      when
+      written-type
+      written-type-arguments
+      written-type-location
+      written-type-name
+      written-type?
+      zero?))
     (static-source
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
-     (provide make-source-view)
-     (=
+     (provide make-source-view parameter-form? parameter-name read-type read-type-binder)
+     (:
+      =
       Char
       Rat
       String
+      _
       abstraction
       add1
       and
+      annotation
       append
       application
       application-pieces
       applications
       argument
       arguments
+      arity
       assq
+      begin
       begin0
       binders
       binding
@@ -174,6 +234,7 @@
       caddr
       cadr
       car
+      cddr
       cdr
       char?
       children
@@ -202,6 +263,7 @@
       foldr
       for
       for/fold
+      forall
       form
       forms
       found
@@ -231,6 +293,7 @@
       lower-let
       make-source-view
       map
+      marker
       memq
       name
       names
@@ -242,6 +305,9 @@
       null?
       origin
       pair?
+      parameter-form?
+      parameter-name
+      parameter-node
       parts
       path->string
       path?
@@ -249,8 +315,13 @@
       provide
       quote
       racket/list
+      raise-syntax-error
       rational?
+      raw
+      read-type
+      read-type-binder
       rec
+      recursive-binding
       recursive?
       reference
       register
@@ -262,6 +333,7 @@
       result-expressions
       result-forms
       reverse
+      self
       set!
       source
       source-binding
@@ -278,9 +350,11 @@
       sugar-expression
       symbol->string
       symbol?
-      syntax->list
+      syntax
       syntax->datum
+      syntax->list
       syntax-bindings
+      syntax-case
       syntax-column
       syntax-e
       syntax-line
@@ -288,10 +362,18 @@
       syntax-source
       syntax-span
       tail
+      take
       translate
+      type
+      type-apply
+      type-arity
+      type-lambda
+      type-variable-name?
       unary-let
       unless
-      value))
+      value
+      written-type
+      zero?))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))
@@ -374,7 +456,9 @@
               established-proof
               proof-status
               proof-join)
-     (RECURSIVE_TYPE_REQUIRED
+     (MISSING_ANNOTATION
+      MISSING_TYPE_ARGUMENT
+      RECURSIVE_TYPE_REQUIRED
       TYPE_CONFLICT
       UNREPRESENTED_ERROR_ALTERNATIVE
       UNSUPPORTED_CONTRACT
@@ -703,7 +787,7 @@
     (static-systems
      "runner/static/systems.rkt"
      ()
-     (provide (struct-out type-system) hm-system simple-system system-ref)
+     (provide (struct-out type-system) hm-system simple-system system-f system-ref)
      (cond
       define
       else
@@ -715,6 +799,7 @@
       simple-system
       struct
       struct-out
+      system-f
       system-ref
       type-system))
     (static-contracts
@@ -1164,23 +1249,30 @@
                "substitution.rkt"
                "unification.rkt"
                "contracts.rkt"
-               "systems.rkt"))
+               "systems.rkt"
+               "system-f.rkt"))
      (provide (struct-out definition-result)
               (struct-out analysis)
               analyze-view
-              analysis-proof)
+              analysis-proof
+              analyze-f-view
+              system-f-analysis?)
      (<
       =
       actual
+      advance!
       analysis
       analysis-definitions
       analysis-expressions
       analysis-proof
+      analyze
+      analyze-f-view
       analyze-view
       and
       append
       append-map
       apply
+      apply-scheme
       apply-type
       assumption
       bind-judgment
@@ -1193,10 +1285,12 @@
       call-inputs-type
       car
       catalog
+      check-f
       children
       classified
       collect
       complete?
+      cond
       cons
       consistency
       context
@@ -1204,9 +1298,12 @@
       define-values
       definition-result
       definition-result-proof
+      definition-result-signature
       definitions
       dependency
       depends?
+      else
+      empty-solution
       entry
       environment
       eq?
@@ -1214,30 +1311,39 @@
       equation-problem-actual
       equation-problem-code
       equation-problem-expected
+      erase-source-view
+      erased-view?
       error
       established
       established-proof
+      evidence
+      explicit?
       expressions
       filter
       final-nodes
       final-proof
       final-state
+      finalize-definition
+      finalize-judgment
       for
       for/hasheqv
       for/list
       fresh
+      generalize?
       global-references
       hash-has-key?
       hash-keys
       hash-ref
       hash-set
       hasheqv
+      hm-system
       id
       if
       in-hash
       in-list
       infer-binding
       infer-expression
+      initial-state
       input-obligations
       inputs
       invalidate-self
@@ -1250,6 +1356,7 @@
       lambda
       length
       let
+      let-values
       list
       make-fresh
       map
@@ -1261,6 +1368,7 @@
       not
       obligations
       or
+      original
       ormap
       problem
       proof
@@ -1275,9 +1383,11 @@
       require
       result
       results
+      running
       scheme
       set!
       signature
+      simple-system
       solution?
       sort
       source
@@ -1301,7 +1411,12 @@
       struct
       struct-copy
       struct-out
+      system
+      system-f
+      system-f-analysis
+      system-f-analysis?
       type
+      type-system-generalize?
       unify
       unless
       unsatisfied-problems
@@ -1312,19 +1427,7 @@
       view
       visit
       visiting
-      when
-      generalize?
-      hm-system
-      system
-      type-system-generalize?
-      running
-      empty-solution
-      initial-state
-      advance!
-      finalize-judgment
-      finalize-definition
-      definition-result-signature
-      apply-scheme))
+      when))
     (static-coverage
      "runner/static/coverage.rkt"
      ((require racket/list
@@ -1333,10 +1436,9 @@
                "inference.rkt"
                "proof.rkt"
                "types.rkt"
-               "contracts.rkt"))
-     (provide (struct-out check-summary)
-              summarize-analysis
-              coverage-percentage)
+               "contracts.rkt"
+               "system-f-types.rkt"))
+     (provide (struct-out check-summary) summarize-analysis coverage-percentage)
      (*
       +
       <
@@ -1387,9 +1489,11 @@
       established?
       exact-nonnegative-integer?
       explain
+      explicit?
       expressions
       expressions-checked
       expressions-total
+      f-type?
       fail
       for
       for/hasheqv
@@ -1450,6 +1554,7 @@
       require
       result
       scheme?
+      signature?
       sort
       source-binding-id
       source-binding-value
@@ -1469,9 +1574,11 @@
       struct
       struct-out
       summarize-analysis
+      system-f-analysis?
       tails
       tenths
       total
+      type?
       unless
       validate-catalog
       validate-judgment
@@ -1482,6 +1589,7 @@
       view
       visiting
       walk
+      well-scoped?
       when
       zero?))
     (static-report
@@ -1494,7 +1602,8 @@
                "inference.rkt"
                "proof.rkt"
                "type-display.rkt"
-               "systems.rkt"))
+               "systems.rkt"
+               "system-f-types.rkt"))
      (provide render-report)
      (+
       <
@@ -1502,6 +1611,7 @@
       RECURSIVE_TYPE_REQUIRED
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
+      actual
       analysis-definitions
       analysis-expressions
       analysis-view
@@ -1529,6 +1639,7 @@
       check-summary-problems
       check-summary-verdict
       checked
+      cond
       count
       count-line
       coverage-percentage
@@ -1542,9 +1653,14 @@
       enclosing-lambda
       entry
       eq?
+      equal?
+      erased-view?
       error
       established
+      expected
       explanation
+      explicit?
+      f-types->strings
       fail
       filter
       for/hasheqv
@@ -1552,6 +1668,7 @@
       format
       full
       hash-ref
+      hm-system
       id
       if
       in-list
@@ -1606,6 +1723,8 @@
       result
       safe
       scheme->string
+      signature
+      signature-text
       sort
       source-binding-id
       source-binding-name
@@ -1625,19 +1744,21 @@
       string-append
       string-join
       summary
+      system
+      system-f
+      system-f-analysis?
       text
       top-level-dependencies
       total
+      type-system-name
       types
       types->strings
+      unless
       values
       view
       zero?
       zl
-      zp
-      hm-system
-      system
-      type-system-name))
+      zp))
     (static-command
      "runner/static/command.rkt"
      ((require "../source-file.rkt"
@@ -1705,4 +1826,480 @@
       void
       with-handlers
       hm-system
-      system))))
+      system))
+    (static-system-f-types
+     "runner/static/system-f-types.rkt"
+     ((require racket/list racket/string))
+     (provide (struct-out rigid)
+              (struct-out universal)
+              (struct-out constructor)
+              f-type?
+              well-scoped?
+              f-arrow
+              alpha=?
+              specialize
+              f-types->strings)
+     (+
+      ->
+      <
+      =
+      Bool
+      Byte
+      Char
+      Error
+      List
+      Map
+      Option
+      Rat
+      Result
+      String
+      Unit
+      a
+      add1
+      alpha=?
+      and
+      andmap
+      append-map
+      args
+      argument
+      arguments
+      arity
+      b
+      binder
+      body
+      bound
+      case
+      child
+      cond
+      cons
+      constructor
+      constructor-arguments
+      constructor-name
+      constructor?
+      context
+      current
+      define
+      domain
+      else
+      eq?
+      equal?
+      f-arrow
+      f-type?
+      f-types->strings
+      for/hasheq
+      format
+      free
+      fresh
+      hash-ref
+      hash-set
+      hasheq
+      head
+      if
+      in-list
+      in-naturals
+      index
+      index-of
+      integer->char
+      lambda
+      left
+      length
+      list
+      list?
+      map
+      memq
+      modulo
+      name
+      names
+      null?
+      number->string
+      or
+      part
+      provide
+      quote
+      quotient
+      racket/list
+      racket/string
+      raise-arguments-error
+      range
+      remove-duplicates
+      render
+      replacements
+      require
+      right
+      rigid
+      rigid?
+      same?
+      scope
+      specialize
+      string
+      string-append
+      string-join
+      struct
+      struct-out
+      symbol->string
+      type
+      types
+      universal
+      universal-body
+      universal-variable
+      universal?
+      unless
+      values
+      var
+      variable
+      variables
+      walk
+      well-scoped?
+      who
+      xs
+      ys))
+    (static-system-f
+     "runner/static/system-f.rkt"
+     ((require racket/list
+               "../../lang/static-data.rkt"
+               "inference.rkt"
+               "proof.rkt"
+               "system-f-types.rkt"
+               "system-f-library.rkt"
+               "types.rkt"
+               "contracts.rkt"))
+     (provide check-f)
+     (->
+      List
+      MISSING_ANNOTATION
+      Map
+      NIL
+      Option
+      Result
+      TYPE_CONFLICT
+      UNSUPPORTED_CONTRACT
+      UNSUPPORTED_DATA_DOMAIN
+      abstract-inputs
+      actual
+      alpha=?
+      and
+      andmap
+      annotation
+      application
+      apply
+      apply-steps
+      arg
+      args
+      argument
+      assumption
+      at
+      body
+      builtin
+      cadr
+      call
+      car
+      case
+      cdr
+      check-f
+      check-input
+      check-recursive
+      child
+      children
+      code
+      collect
+      compare
+      complete?
+      cond
+      cons
+      constructor
+      constructor-arguments
+      constructor-name
+      constructor?
+      context
+      contract-ref
+      count
+      current
+      data
+      data-type?
+      define
+      detail
+      drop
+      element
+      elements
+      else
+      environment
+      eq?
+      error
+      established
+      established-proof
+      expected
+      explicit
+      f-arrow
+      f-type?
+      finish
+      for
+      for/fold
+      for/list
+      forall
+      format
+      function
+      generated?
+      group
+      hash-has-key?
+      hash-ref
+      hash-set
+      hasheq
+      hasheqv
+      head
+      id
+      if
+      in-list
+      initial
+      input
+      inputs
+      instantiate
+      issue
+      item
+      items
+      judgment
+      judgment-inputs
+      judgment-proof
+      judgment-type
+      kind
+      lambda
+      leading
+      length
+      let
+      library-contract-signature
+      library-instance
+      list
+      list-group
+      list?
+      literal
+      location
+      map
+      memq
+      min
+      monomorphic?
+      n
+      name
+      node
+      nodes
+      not
+      operand
+      operands
+      operator
+      ormap
+      owner
+      pair?
+      parameter-node-annotation
+      parameter-node-parameter-location
+      part
+      parts
+      problem
+      proof
+      proof-join
+      proof-status
+      provide
+      quote
+      racket/list
+      record
+      recursive-binding-annotation
+      recursive-binding?
+      reference
+      remaining
+      require
+      result
+      results
+      rigid
+      root
+      row
+      scheme-variables
+      self
+      set!
+      source
+      source-binding-id
+      source-binding-location
+      source-binding-recursive?
+      source-node-children
+      source-node-data
+      source-node-id
+      source-node-kind
+      source-node-location
+      specialize
+      specialize-inputs
+      state
+      step
+      steps
+      system-f
+      tail
+      take
+      takef
+      terms
+      type
+      type-apply
+      type-lambda
+      type-step?
+      type-variable-name?
+      types
+      universal
+      universal?
+      values
+      var
+      walk
+      when
+      written
+      written-type-arguments
+      written-type-location
+      written-type-name))
+    (static-system-f-library
+     "runner/static/system-f-library.rkt"
+     ((require racket/list
+               "../../lang/static-data.rkt"
+               "types.rkt"
+               "contracts.rkt"
+               "system-f-types.rkt"
+               "proof.rkt"
+               "inference.rkt"))
+     (provide data-type?
+              library-instance
+              check-input
+              (struct-out abstract-inputs)
+              specialize-inputs)
+     (->
+      Arrow
+      Bool
+      Byte
+      Char
+      List
+      MISSING_TYPE_ARGUMENT
+      Map
+      Option
+      Rat
+      Result
+      String
+      TYPE_CONFLICT
+      UNSUPPORTED_DATA_DOMAIN
+      Unit
+      abstract-inputs
+      abstract-inputs-inputs
+      abstract-inputs-variable
+      abstract-inputs?
+      actual
+      alpha=?
+      and
+      andmap
+      args
+      argument
+      arity
+      assign!
+      at
+      bad
+      cadr
+      car
+      cdr
+      check-input
+      compatible?
+      complete
+      cond
+      cons
+      constructor
+      constructor-arguments
+      constructor-name
+      constructor?
+      contract-ref
+      convert
+      count
+      data-type?
+      define
+      domain
+      domains
+      else
+      entry
+      eq?
+      established
+      established-proof
+      expected
+      explicit
+      f-type?
+      for
+      format
+      hash-has-key?
+      hash-ref
+      hash-set!
+      head
+      id
+      if
+      in-list
+      in-naturals
+      index
+      inputs
+      instances
+      issue
+      item
+      judgment
+      judgment-inputs
+      judgment-proof
+      judgment-type
+      lambda
+      let
+      library-contract-arity
+      library-contract-gap-code
+      library-contract-reason
+      library-contract-signature
+      library-contract-status
+      library-instance
+      list?
+      location
+      loop
+      make-hasheqv
+      map
+      match!
+      memq
+      memv
+      name
+      node
+      not
+      operands
+      or
+      origin
+      pair?
+      part
+      parts
+      pattern
+      pattern-name
+      pattern-parts
+      pattern?
+      proof-join
+      proof-status
+      provide
+      quote
+      racket/list
+      replace
+      require
+      row
+      scheme-restricted
+      scheme-type
+      scheme-variables
+      set!
+      signature
+      source-node-children
+      source-node-data
+      source-node-location
+      specialize
+      specialize-inputs
+      state
+      struct
+      struct-out
+      sub1
+      template
+      type
+      type-form-arguments
+      type-form-name
+      type-form?
+      type-variable-id
+      type-variable?
+      universal
+      unless
+      value
+      variable
+      variables
+      when
+      written-type-location
+      x
+      zero?))))

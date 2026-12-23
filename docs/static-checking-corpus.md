@@ -1,5 +1,26 @@
 # Optional static checking: measured example corpus
 
+## System F in 0.11.0
+
+The source launcher processed each of the five unchanged files with
+`--check=system-f`. No program ran during checking. The existing three
+flag spellings produced the same 15 reports and statuses as 0.10.0.
+
+| Example | System F | Definitions | Expressions | Unproved regions | Conflicts |
+| --- | --- | --- | --- | ---: | ---: |
+| file-round-trip.attl | PARTIAL (2) | 2/2 | 24/32 | 1 | 0 |
+| foundations.attl | PARTIAL (2) | 0/1 | 76/138 | 15 | 0 |
+| hello.attl | FULL PASS (0) | 0/0 | 3/3 | 0 | 0 |
+| http-server.attl | PARTIAL (2) | 1/5 | 65/199 | 40 | 0 |
+| stdout.attl | FULL PASS (0) | 0/0 | 3/3 | 0 | 0 |
+
+The examples predate typed parameters. Missing annotations can leave
+System F with fewer established expressions than the inference systems.
+The [polymorphic parameter example](../README.md#try-system-f-from-source)
+shows the reverse result when the program provides explicit type arguments.
+
+## Original inference measurements
+
 Measured from local source `61a87c2ee56c3dd5e74ebf3173f6336f1ce8ff5e`
 with corrected Racket CS 9.3 in the isolated implementation container.
 These pre-release measurements describe the checker now released in 0.9.0.

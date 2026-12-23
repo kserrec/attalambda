@@ -62,6 +62,12 @@
      (check-false (regexp-match? #rx#"CHECK-MUST-NOT-RUN" report))
      (check-equal? (command-result-stderr result) #""))
 
+   (test-case "System F uses the same protected command and output path"
+     (write-source source "#lang attalambda\n(type-apply 1 Rat)")
+     (for ([mode '("missing-id" "write-failure" "flush-failure" "interrupt-flush")])
+       (define result (run (list mode (path->string source) "--check=system-f") driver))
+       (verify result (if (equal? mode "interrupt-flush") 130 70))))
+
    (test-case "the launcher selects the type system and rejects every other --check spelling"
      (write-source source "#lang attalambda\n(def identity x = x)\n(identity 1)\n(identity \"text\")\n")
      (define simple (run (list "--check=simple" (path->string source))))
@@ -85,6 +91,8 @@
      (check-regexp-match #rx#"\nSystem: simple\n" (command-result-stdout sum))
      (check-regexp-match #rx#"\n  sum : List\\(Rat\\) -> Rat\n" (command-result-stdout sum))
      (for ([arguments (list '("--check=") '("--check=HM") '("--check=fancy") '("--check=simple")
+                            '("--check=system-f") '("--check=system-f" "one.attl" "two.attl")
+                            (list "--check=system-F" (path->string source))
                             '("--check=hm") '("--check=simple" "a.attl" "b.attl")
                             (list "--check=simple" (path->string source) "--no-history")
                             '("--check=hm" "-file.attl") '("--check=simple" "--help") '("--check=" "one.attl")

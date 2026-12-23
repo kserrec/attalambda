@@ -81,6 +81,18 @@
      (check-equal? (session-completion-names current) expected-public)
      (check-equal? (file-position input) 0))))
 
+(test-case "interactive type forms erase and respect previous value bindings"
+  (with-state
+   (lambda (current input output)
+     (submit current "(def id = (type-lambda (a) (lambda ((: x a)) x)))")
+     (check-equal? (submit current "((type-apply id Rat) 7)") '("7"))
+     (submit current "(def type-apply f x = (f x)) (def type-lambda x = x)")
+     (check-equal? (submit current "(type-apply id 5) (type-lambda TRUE)") '("5" "TRUE"))
+     (submit current "(def type-apply x = x)")
+     (check-equal? (submit current "(type-apply 8)") '("8"))
+     (reset-session! current)
+     (check-equal? (submit current "(type-apply (type-lambda (a) TRUE) Rat)") '("TRUE")))))
+
 (test-case "later entries import actual definitions and partial applications"
   (with-state
    (lambda (current input output)

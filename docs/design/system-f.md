@@ -1,9 +1,10 @@
 # Explicit System F for AttaLambda
 
-**Design for review.** AttaLambda 0.10.0 ships `hm` and `simple`. The new
-forms and `--check=system-f` below are proposals. The
-[language specifications](../specifications/README.md) still govern what
-the language accepts.
+Use [AttaLambda 0.11.0](../../README.md#try-system-f-from-source) to
+compare all three systems. Version 0.10.0 supports `hm` and `simple`
+and can run the examples after erasure.
+The [System F amendments](../specifications/README.md#explicit-system-f-amendments-2026-12-22)
+specify the rules behind the examples.
 
 ## The first example
 
@@ -28,7 +29,7 @@ Here is the [README experiment](../../README.md#compare-two-programs)
 with a polymorphic parameter. The new information is exactly what
 `use-both` needs to know about `f`.
 
-**Proposed source**
+**System F source**
 
 ```lisp
 #lang attalambda
@@ -56,21 +57,21 @@ with a polymorphic parameter. The new information is exactly what
 | Run | Prints `1` | The first call returns true, so only the branch returning `1` is selected. |
 | `simple` | FAIL | Both calls through `f` must agree on one input type. |
 | `hm` | FAIL | The definition of `identity` is polymorphic, but the parameter `f` still has one monomorphic type. |
-| Proposed `system-f` | FULL PASS | The type of `f` allows both specializations. The condition is a `Bool` and both branches are `Rat`. |
+| `system-f` | FULL PASS | The type of `f` allows both specializations. The condition is a `Bool` and both branches are `Rat`. |
 
-The proposed checker derives `(-> (forall (a) (-> a a)) Rat)` for
+The checker must derive `(-> (forall (a) (-> a a)) Rat)` for
 `use-both`. The universal is the **input type** of the function. The caller
 supplies one function and the body chooses how to specialize it. This
 is higher-rank polymorphism.
 
 Now keep `use-both` and replace the definition and call around it.
 
-| Proposed source | Erasure |
+| System F source | Erasure |
 | --- | --- |
 | `(def inc (: n Rat) = (add n 1))` | `(def inc n = (add n 1))` |
 | `(print (use-both inc))` | `(print (use-both inc))` |
 
-All three should fail. The older systems still find the conflict inside
+All three must fail. The older systems still find the conflict inside
 `use-both`. System F accepts its body and rejects `inc` at the call site.
 It needs `(forall (a) (-> a a))` and receives `(-> Rat Rat)`. Running the
 erasure produces an Error from `add` on `TRUE`, propagated through `if`.
@@ -104,9 +105,11 @@ two nested unary lambdas. Its type is `(-> Rat (-> Bool Rat))`.
 - A parameter of `lambda`, `def`, or `rec` may be an identifier or one
   annotated binder. In `(lambda ((: x Rat)) x)` the outer list holds
   parameters and the inner list describes one. In `(lambda (x : Rat) x)`
-  all three identifiers remain ordinary parameters.
+  all three identifiers remain ordinary parameters. Mixing annotated and
+  plain parameters is legal. Each plain parameter leaves a gap in System F.
 - Recognize `:` only in that binding shape and the annotated recursive
-  name described below. Recognize type constructors only in type positions.
+  name described below. The name of a `def` and each `let` binder remain
+  plain identifiers. Recognize type constructors only in type positions.
   A term named `Rat`, `forall`, `->`, or `:` keeps its meaning.
 - Resolve `type-lambda` and `type-apply` as shadowable expression forms
   using the existing lexical binding rules. A user's local, module, or
@@ -120,6 +123,12 @@ two nested unary lambdas. Its type is `(-> Rat (-> Bool Rat))`.
   identity, leaving all prior references intact. A type binder accepts
   any identifier except `forall`, `->`, and the fixed base and container
   names [below](#library-constants). Term binders keep their existing rules.
+
+The type grammar is closed. A type is a variable, a base name, or an
+arrow, universal, or container form with exactly its required operands.
+A bare `List`, `(-> Rat)`, or `(F Rat)` is malformed. A bare `F` is a variable whose
+scope the System F checker must verify. A type binder list contains
+exactly one identifier. No type position admits a value expression.
 
 ## The five typing rules
 
@@ -141,6 +150,11 @@ inside other universals.
 Fresh means the new variable is absent from the free type variables of
 the incoming term context. Rigid means the body must work for an arbitrary
 type. It cannot decide that `a` means `Rat` because it uses `add`.
+
+For example, in `(type-lambda (a) (lambda ((: x a)) (type-lambda (a) x)))`
+the inner binder does not rebind the type of `x`. The result is
+`(forall (a) (-> a (forall (b) a)))`. Ending it with `(forall (b) b)`
+would let a caller turn an arbitrary value into a value of any other type.
 
 Compare types structurally up to consistent renaming of bound variables
 (alpha-equivalence). For example, `(forall (a) (-> a a))` and
@@ -175,10 +189,11 @@ has exactly that type up to renaming. The erasure is `(identity identity)`.
 | Run a file or enter an expression | Erased term | No static judgment. Evaluate as usual. |
 | `--check=simple` | Erased term | One consistent type per user binding |
 | `--check` or `--check=hm` | Erased term | Rank-1 inference with generalization at definitions and source lets |
-| Proposed `--check=system-f` | Source with explicit types | The written types and uses satisfy the rules above and the contracts below |
+| `--check=system-f` | Source with explicit types | Check the written types and uses against the rules above and the contracts below |
 
-Propose `attalambda --check=system-f FILE.attl` with the same one-file
-rules and no evaluation. The older checkers **do not validate annotations**.
+The new command `attalambda --check=system-f FILE.attl` follows the same
+one-file rules and never evaluates user code. The older checkers **do
+not validate annotations**.
 Only when the file contains type syntax, add `Input: erased` after their
 `System:` line. Preserve reports byte for byte on existing source. Show
 `System: system-f` on the new path and display inferred types as Lisp
@@ -192,6 +207,19 @@ term structure. Preserve source binding identities, declaration order,
 literal kinds, and the original locations of surviving terms. An annotation
 cannot introduce a reference to a value, hide a dependency cycle, or
 turn an expression into a declaration.
+
+Erase **resolved syntax**. For example, consider this condition.
+
+```lisp
+(let else = (type-lambda (a) FALSE)
+  (cond ((type-apply else Rat) 1)
+        (else 0)))
+```
+
+The first clause tests a variable. Only the second uses the `else` marker.
+After erasure and lowering `cond`, this is `(let else = FALSE (if else 1 0))`
+with the built-in `if`. It returns `0`. Stripping the type syntax and
+reading the text again would instead produce two `else` clauses.
 
 Erasure defines execution even when checking would fail. No type argument,
 extra thunk, wrapper lambda, cast, or extra evaluation survives. In
@@ -230,9 +258,10 @@ curried body. Require the derived type to equal the assumption. Publish
 the binding only if the proof succeeds. On failure, invalidate every use
 that depended on the provisional assumption. Check before fixed-point
 lowering. Initially support a self type with no `forall` anywhere inside
-it. Missing self types and recursive types outside that fragment leave a
-gap. A known mismatch is a conflict. The example checks and diverges if
-called. Its erasure is `(rec loop n = (loop n))`.
+it. A missing self type or one containing a universal leaves a gap. Neither
+licenses an assumption. Still visit the entire body. An independently
+known mismatch is a conflict. The example checks and diverges if called.
+Its erasure is `(rec loop n = (loop n))`.
 
 ### Library constants
 
@@ -247,11 +276,14 @@ Keep ordinary calls such as `(if TRUE 1 0)` and `(print 1)` short. A
 library scheme describes a family of permitted instances. Determine an
 instance locally at the **resolved library occurrence**.
 
-1. Take any leading explicit type arguments in catalog order. For example,
-   `(type-apply NIL Rat)` has type `(List Rat)`.
+1. Take any leading explicit type arguments in catalog order, one at a
+   time. For example, `(type-apply NIL Rat)` has type `(List Rat)`. A
+   supplied argument fixes its variable. A conflicting use fails.
 2. For remaining scheme variables, match the supplied value argument types
-   against the catalog's input types in that call. Treat `(f x y)` and
-   `((f x) y)` identically. Stop at the catalog arity or a binding boundary.
+   against the catalog's input types in that call. Determine each argument's
+   type independently. Treat `(f x y)` and `((f x) y)` identically. Stop
+   at the catalog arity, a binding boundary, or a type application to the
+   result. Apply any remaining arguments using the ordinary rules.
    Only the catalog variables may be solved. Repeated occurrences must
    agree up to alpha-equivalence. For `if`, the condition must be `Bool`
    and the two branches must agree. Use the same rule for the hygienic
@@ -262,8 +294,16 @@ instance locally at the **resolved library occurrence**.
    a gap and name the missing type argument. For example, bare `NIL` needs
    an element type. Write `(cons 1 (type-apply NIL Rat))` or `(list 1)`.
    Specialize a polymorphic primitive before passing or aliasing it.
-   The chosen instance has an ordinary type. Never transfer
-   implicit instantiation to user bindings or to a returned universal.
+   Never transfer implicit instantiation to user bindings or to a
+   returned universal.
+
+Classify the library reference and the intermediate applications using
+the instance found for that occurrence. For example, `((if TRUE) 1 0)`
+has a single consistent instance at `Rat`. Its inner `(if TRUE)` is fully
+checked there. In `(def choose = (if TRUE))` no evidence fixes the result
+type. This is PARTIAL even if a later use of `choose` supplies numbers.
+Writing `(def choose = ((type-apply if Rat) TRUE))` makes it explicit.
+No argument from another occurrence can complete a proof.
 
 This is local inference for library schemes only. For an explicitly
 polymorphic `identity`, the call `(identity 7)` is a type conflict. The
@@ -276,6 +316,12 @@ map comparator obligation. A function, a universal, `Error`, or an arbitrary
 rigid type variable cannot supply evidence of this domain. Preserve
 unsupported data uses as gaps. In particular, `(type-lambda (a) ...)`
 cannot justify printing an arbitrary value of type `a`.
+
+Apply the same restriction when forming a container in an annotation
+or a type argument. `(List (-> Rat Rat))` is syntactically valid but
+outside the data domain. A later specialization cannot discharge a gap
+inside a universal body. Quantified types remain unrestricted in the
+pure calculus, including as arguments to `identity`.
 
 Partial catalog rows retain their gaps through aliases, type applications,
 and higher-order uses. Check known input obligations up to their audited
@@ -297,6 +343,8 @@ An unknown has no established type. Distinguish it from a bound universal
 variable. Preserve conflict precedence, reason paths, source locations,
 and the existing operational statuses. Point to the offending argument
 or binder and give the rule and expected and actual types when available.
+For an unbound type variable, identify the unbound occurrence directly.
+Never invent a comparison type just to format the diagnostic.
 
 Count each source definition and expression once. In System F, count each
 explicit type abstraction and application as one expression with a body or
@@ -305,14 +353,19 @@ or definition. They are never extra executable expressions. In erased modes
 count only the surviving source terms. Generated curried applications and
 sugar never inflate the counts. Include dead branches and unused definitions.
 
+For the [complete comparison](#one-program-three-explanations) the
+denominators are two definitions in all three modes, 16 expressions after
+erasure and 19 in System F. The difference is one type abstraction and
+two type applications. The parameter annotations add no expressions.
+
 ## Acceptance examples
 
 Use a fresh file for each row. Rows mentioning `identity` use the
 corresponding definition from [the comparison](#one-program-three-explanations).
 The run, `simple`, and `hm` columns describe 0.10.0 on the erasure. The
-final column gives the required judgment on the proposed source.
+final column gives the required judgment on the System F source.
 
-| Proposed source | Erasure | Run | `simple` | `hm` | `system-f` |
+| System F source | Erasure | Run | `simple` | `hm` | `system-f` |
 | --- | --- | --- | --- | --- | --- |
 | `(print ((type-apply identity Rat) 7))` | `(print (identity 7))` | `7` | FULL PASS | FULL PASS | FULL PASS |
 | `(print (identity 7))` | `(print (identity 7))` | `7` | FULL PASS | FULL PASS | FAIL, missing instantiation |
@@ -327,7 +380,7 @@ even though this particular list has an element.
 
 For impredicativity, follow the `identity` definition with these two forms.
 
-| Proposed source | Erasure |
+| System F source | Erasure |
 | --- | --- |
 | `(def copy = ((type-apply identity (forall (b) (-> b b))) identity))` | `(def copy = (identity identity))` |
 | `(print ((type-apply copy Rat) 7))` | `(print (copy 7))` |
@@ -337,6 +390,37 @@ both occurrences would require a recursive type. The `hm` result is FULL
 PASS because it can instantiate the two occurrences independently. System F
 must also give FULL PASS, for the [explicit derivation](#two-tests-that-distinguish-the-rules)
 above. Acceptance of the erasure by `hm` alone would miss that distinction.
+
+### Review cases
+
+Use each fragment independently. These cases separate syntax, conflicting
+types, and missing evidence. A type error can coexist with a successful run.
+
+| Fragment | System F | Reason |
+| --- | --- | --- |
+| `(lambda ((: x (-> Rat))) x)` | Invalid source (65) | The arrow lacks a result type. Every mode rejects the form. |
+| `(lambda ((: x a)) x)` | FAIL | The type variable is free. Other modes see the identity function. |
+| `(type-lambda (a) (lambda ((: x a)) (add x 1)))` | FAIL | The parameter is rigid. The body requires a number. |
+| `(type-lambda (a) (lambda ((: x a)) (print x)))` | PARTIAL | No proof that every type belongs to the catalog's data domain. |
+| `(type-apply NIL Rat)` | FULL PASS | The supplied type establishes the element domain. |
+| `(type-apply NIL (-> Rat Rat))` | PARTIAL | A function lacks the required data representation. Check only. |
+| `(rec (: f (-> Rat Rat)) (: n Rat) = TRUE)` | FAIL | The body returns a Boolean. Discard the assumed signature. |
+| `(rec f (: n Rat) = (f n))` | PARTIAL | The recursive name lacks a type. |
+| `(add TRUE (head (list 1)))` | FAIL with a gap | The first argument conflicts independently of the unproved second argument. |
+
+Keep a separate compatibility case where `type-apply` is a value binding.
+Its use precedes its definition. A left-to-right search for new keywords
+would misread the value argument `5` as a type.
+
+```lisp
+#lang attalambda
+(def result = (type-apply (lambda (n) n) 5))
+(def type-apply f x = (f x))
+(print result)
+```
+
+This file prints `5`. Both released checkers fully check it. Their reports
+must omit `Input: erased`. In System F the plain parameters leave gaps.
 
 ### Compatibility tests for implementation
 
@@ -365,24 +449,18 @@ above. Acceptance of the erasure by `hm` alone would miss that distinction.
    against original spans. Reject an implementation that treats a
    `:data` obligation as arbitrary polymorphism.
 
-## Before implementation
+<a id="before-implementation"></a>
 
-Review the design and record the following narrow amendments in the
-[canonical specifications](../specifications/README.md), retaining earlier
-text and updating the provenance hashes.
+## Implementation boundaries
 
-| Document | Amendment needed |
-| --- | --- |
-| [Core language](../specifications/01-greenfield-core-language.md) | Permit these optional typed forms, explicit higher-rank and impredicative checking, erasure, comparative verdicts, and the limited `rec` rule. Preserve the permanent Lisp requirement. |
-| [Absolute purity](../specifications/02-type-tags-and-absolute-lambda-purity.md) | Specify mechanical erasure and validated, inert type metadata for checking. Keep type algorithms out of expansion and runtime. |
-| [Canonical naming](../specifications/03-canonical-public-naming-and-host-isolation.md) | Specify public spellings, binding positions, shadowing, the new launcher token, and reports. Preserve existing names and commands. |
+One restricted reader and one binding-aware expander serve all modes.
+The [source view](../../lang/static-source.rkt) preserves type syntax
+until [validation and projection](../../lang/static-data.rkt). A nested
+universal is a [System F type](../../runner/static/system-f-types.rkt).
+The older [rank-1 scheme](../../runner/static/types.rkt) remains an
+environment entry. The [explicit checker](../../runner/static/system-f.rkt)
+and [library matcher](../../runner/static/system-f-library.rkt) share the
+trusted catalog, source accounting and report boundaries.
 
-Keep one restricted reader and one binding-aware expansion path. Extend
-the [source view](../../lang/static-source.rkt) and its validation before
-erasure. A nested universal is a type. The current [rank-1 scheme](../../runner/static/types.rkt)
-is an environment entry, so changing the [generalization switch](../../runner/static/systems.rkt)
-cannot implement these rules. Keep System F checking in tooling and reuse
-the trusted catalog, source accounting, and report boundaries. Require
-the existing purity and boundary gates and classify any new helper explicitly.
-
-This design changes no executable, API, release, or runtime authority.
+The [implementation phases](../../PLAN.md#system-f-milestone) track the
+work separately from the [released API](../API.md#type-systems).

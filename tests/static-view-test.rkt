@@ -91,6 +91,16 @@
   (define decorated (if requested? (syntax-property body analysis-request-key analysis-request) body))
   (parameterize ([current-namespace (make-base-namespace)])
     (expand (datum->syntax #f `(module same (file ,(path->string facade)) ,decorated)))))
+(test-case "types erase to the same expanded computation"
+  (for ([typed '("(type-apply (type-lambda (a) 1) Bool)"
+                 "(def id = (type-lambda (a) (lambda ((: x a)) x))) ((type-apply id Rat) 7)"
+                 "(def k (: x Rat) y = x) (k 1 TRUE)"
+                 "(rec (: loop (-> Rat Rat)) (: n Rat) = (loop n))")]
+        [plain '("1" "(def id = (lambda (x) x)) (id 7)"
+                 "(def k x y = x) (k 1 TRUE)" "(rec loop n = (loop n))")])
+    (check-equal? (alpha-datum (expand-for-view typed #t))
+                  (alpha-datum (expand-for-view plain #f)) typed)))
+
 (test-case "opt-in source metadata does not change expanded computation"
   (for ([text '("1 \"s\" #\\A" "(def f x = (add x 1)) (f 2)"
                 "(let ((id (lambda (x) x)) (n (id 1))) n)"

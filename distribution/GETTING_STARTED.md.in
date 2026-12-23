@@ -1,8 +1,9 @@
 # AttaLambda @VERSION@ — @TARGET_NAME@
 
-This is the self-contained AttaLambda release archive for the target named
-above. `BUILD-MANIFEST.txt` identifies its exact source commit.
-It contains the `attalambda` command, its private Racket CS 9.3 runtime,
+This guide covers the self-contained AttaLambda release archive and
+local builds for the target named above.
+`BUILD-MANIFEST.txt` records its source commit and working tree status.
+Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
 register a package.
 
@@ -95,14 +96,30 @@ Check the program without running it:
 @EXECUTABLE@ --check my-program.attl
 ```
 
-The checker reports exact coverage and inferred types, using the same existing
-source syntax without annotations. It reads one source snapshot and never
-executes the program, consumes its answers, performs its file/network/output or
-exit effects, or accesses shell history. `--check=SYSTEM my-program.attl`
-selects the type system: `hm` (the default above, generalized definitions) or
-`simple` (monomorphic definitions over the same built-in contracts); the report
-names it on its `System:` line. No other flag accompanies `--check`. Ordinary
-execution and runtime type checks remain unchanged.
+The checker reads one snapshot and reports coverage and signatures. It never
+executes the program, consumes its answers, performs program effects, or
+accesses shell history. Select a system with `--check=SYSTEM`. The default
+`hm` generalizes definitions. `simple` gives each definition one type.
+Both infer types after erasing annotations. The report says `Input: erased`
+when it encounters type syntax. Only `system-f` checks the annotations.
+
+Save this program as `identity.attl`.
+
+```lisp
+#lang attalambda
+(def identity = (type-lambda (a) (lambda ((: x a)) x)))
+(print ((type-apply identity Rat) 7))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=system-f identity.attl
+@EXECUTABLE@ identity.attl
+```
+
+The first command checks the universal type `(forall (a) (-> a a))`.
+The second prints `7`. Change the call to `(print (identity 7))` and
+System F reports a missing type application. The other systems still
+accept it and execution still prints `7`.
 
 | Check status | Meaning |
 | ---: | --- |
@@ -122,7 +139,7 @@ rounded 100.0% can still be PARTIAL. Incomplete definitions have a reason or
 dependency path, never a verified success-only hint. Locations use one-based
 lines and zero-based columns. A static FAIL does not mean execution must crash.
 
-Identity infers `forall a. a -> a`, while `double` defined with `add` infers
+Under `hm`, identity infers `forall a. a -> a`, while `double` defined with `add` infers
 `Rat -> Rat`. Definitions and source lets support rank-1 polymorphism; lambda
 parameters and recursive self calls stay monomorphic. Lists and branch results
 have homogeneous static types. Variables marked `:data` exclude functions and
@@ -235,7 +252,12 @@ you are willing to expose.
 
 ## Release notes
 
-Version 0.10.0 adds the `list-case` List eliminator, which represents the empty
+Version 0.11.0 adds explicit System F checking with `--check=system-f`.
+You can pass a polymorphic function to another function and choose a type
+at each use. Type annotations erase before execution. The default is still
+`hm`, and existing programs keep their runtime checks.
+
+Version 0.10.0 added the `list-case` List eliminator, which represents the empty
 case statically so a recursive List function can fully check, and a selectable
 static type system: `--check=hm` (the unchanged default) and `--check=simple`
 (monomorphic definitions). The report gains one `System:` line. It also fixes

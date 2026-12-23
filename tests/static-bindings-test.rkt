@@ -23,7 +23,7 @@
              (for*/list ([groups (in-list (list variables transformers))]
                          [group (in-list groups)] #:when (equal? (car group) 0)
                          [entry (in-list (cdr group))]
-                         #:unless (memq (car entry) '(#%top #%app #%datum #%module-begin def lambda rec let list cond)))
+                         #:unless (memq (car entry) '(#%top #%app #%datum #%module-begin def lambda rec let list cond type-lambda type-apply)))
                (car entry))) symbol<?)))
   (define text (string-join (map symbol->string names) " "))
   (check-equal? (builtins (view text)) names))
