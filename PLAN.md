@@ -2,8 +2,9 @@
 
 ## Current work
 
-The private [System F types](#phase-2--system-f-types) are implemented.
-Next implement typed source forms and erasure.
+The [System F forms](docs/design/system-f.md#five-forms) now erase for
+execution and the two inference systems. Next implement explicit term
+checking on the typed source.
 The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
 `simple`. See the [handoff](HANDOFF.md) for release verification.
 
@@ -122,18 +123,28 @@ timeouts under reduced load.
 
 ### Phase 3 — Typed source and erasure
 
-- [ ] 1. Extend the existing expander and its declaration, dependency and
+- [x] 1. Extend the existing expander and its declaration, dependency and
   sugar handling for the [five forms](docs/design/system-f.md#five-forms).
   Validate shapes, resolve term bindings, and erase types mechanically.
   Check files and interactive entries for forward references, shadowing,
   cycles, malformed syntax and preserved evaluation.
-- [ ] 2. Extend `lang/static-source.rkt` and `lang/static-data.rkt` to
+- [x] 2. Extend `lang/static-source.rkt` and `lang/static-data.rkt` to
   retain typed nodes, binder identities and spans on demand. Validate
   before deriving the erased view. Reject missing or corrupt metadata.
   Keep the reader, expander and evaluator independent of the type checker.
-- [ ] 3. Check the erased view in `hm` and `simple`. Add the erasure
+- [x] 3. Check the erased view in `hm` and `simple`. Add the erasure
   notice only for recognized type syntax. Test the [coverage counts](docs/design/system-f.md#source-errors-and-verdicts)
   and old report bytes. Keep the new launcher token unavailable.
+
+Verified matching expanded terms for four typed and erased pairs, purity
+of interactive definitions, lexical shadowing, mixed parameter lists,
+metadata rejection and the 19 versus 16 expression counts. Preserved
+the existing source diagnostics for malformed `rec` declarations.
+
+All 108 files in `./run-all-tests.sh` passed (27,191 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
+Verification resumed at interrupted tests with the same code and
+timeouts under reduced load.
 
 ### Phase 4 — Explicit term checking
 

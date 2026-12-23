@@ -462,6 +462,8 @@
      (language-application #%app)
      (language-datum #%datum)
      (language-lambda lambda)
+     (language-type-lambda type-lambda)
+     (language-type-apply type-apply)
      (language-rec rec)
      (language-let let)
      (language-list list)
@@ -575,6 +577,8 @@
     language-rec
     language-application
     language-lambda
+    language-type-lambda
+    language-type-apply
     language-let
     language-list
     language-cond
@@ -630,6 +634,8 @@
       map-contains? map-set map-remove
       #%app #%datum #%module-begin #%top ... = _ and argument body byte
       language-rec rec raw-fix language-fix
+      type-lambda type-apply language-type-lambda language-type-apply
+      parameter-form? parameter-name read-type read-type-binder binder type
       language-analysis-builtins analysis analysis-request-key analysis-result-key
       analysis-request prepared local-expand module-begin make-source-view
       unary-let nil static-source error unless application

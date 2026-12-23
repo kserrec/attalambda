@@ -43,6 +43,8 @@
           (cdr (syntax->list (fourth (syntax->list expanded))))))
        (for ([text '("-7/3 \"hello\" #\\A"
                      "(def x = 1) (add x 2)"
+                     "(def id = (type-lambda (a) (lambda ((: x a)) x))) ((type-apply id Rat) 1)"
+                     "(rec (: loop (-> Rat Rat)) (: n Rat) = (loop n))"
                      "(def y = x) (def x = 7) y"
                      "x (def x = 7)"
                      "(rec sum n = (if (eq n 0) 0 (add n (sum (sub n 1))))) (sum 3)"

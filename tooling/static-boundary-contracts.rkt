@@ -13,18 +13,38 @@
               (struct-out source-node)
               (struct-out source-binding)
               (struct-out source-view)
-              validate-source-view)
-     (=
+              (struct-out written-type)
+              (struct-out parameter-node)
+              (struct-out recursive-binding)
+              (struct-out erased-view)
+              type-variable-name?
+              type-arity
+              validate-source-view
+              erase-source-view)
+     (->
+      =
+      Bool
+      Byte
       Char
+      Error
+      List
+      Map
+      Option
       Rat
+      Result
       String
+      Unit
       analysis-request
       analysis-request-key
       analysis-result-key
       and
       andmap
+      annotation
       append
       application
+      arg
+      args
+      arguments
       attalambda-static-request
       attalambda-static-result
       attalambda-static-v1
@@ -39,7 +59,9 @@
       cadr
       car
       case
+      changed?
       check
+      check-type
       child
       children
       column
@@ -53,13 +75,21 @@
       entry
       eq?
       equal?
+      erase
+      erase-source-view
+      erased-view
+      erased-view?
       error
       exact-nonnegative-integer?
       expected
       expected-forms
       expression
       expressions
+      filter
       for
+      for/list
+      forall
+      form
       forms
       global-ids
       group
@@ -68,6 +98,7 @@
       hash-ref
       hash-set!
       id
+      if
       in-list
       kind
       lambda
@@ -91,18 +122,29 @@
       not
       null?
       or
+      parameter-location
+      parameter-node
+      parameter-node-annotation
+      parameter-node-parameter-location
+      parameter-node?
       position
       provide
       quote
       racket/list
       reason
+      recursive-binding
+      recursive-binding-annotation
+      recursive-binding?
       recursive?
       reference
       registered
       registry
       remove-duplicates
       require
+      result
+      roots
       seen
+      set!
       source
       source-binding
       source-binding-dependencies
@@ -136,33 +178,51 @@
       static-source
       string?
       struct
+      struct-copy
       struct-out
       symbol?
+      type
+      type-apply
+      type-arity
+      type-lambda
+      type-variable-name?
       unless
       validate-source-view
       value
+      variable?
       view
       visited
       walk
-      when))
+      when
+      written-type
+      written-type-arguments
+      written-type-location
+      written-type-name
+      written-type?
+      zero?))
     (static-source
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
-     (provide make-source-view)
-     (=
+     (provide make-source-view parameter-form? parameter-name read-type read-type-binder)
+     (:
+      =
       Char
       Rat
       String
+      _
       abstraction
       add1
       and
+      annotation
       append
       application
       application-pieces
       applications
       argument
       arguments
+      arity
       assq
+      begin
       begin0
       binders
       binding
@@ -174,6 +234,7 @@
       caddr
       cadr
       car
+      cddr
       cdr
       char?
       children
@@ -202,6 +263,7 @@
       foldr
       for
       for/fold
+      forall
       form
       forms
       found
@@ -231,6 +293,7 @@
       lower-let
       make-source-view
       map
+      marker
       memq
       name
       names
@@ -242,6 +305,9 @@
       null?
       origin
       pair?
+      parameter-form?
+      parameter-name
+      parameter-node
       parts
       path->string
       path?
@@ -249,8 +315,13 @@
       provide
       quote
       racket/list
+      raise-syntax-error
       rational?
+      raw
+      read-type
+      read-type-binder
       rec
+      recursive-binding
       recursive?
       reference
       register
@@ -262,6 +333,7 @@
       result-expressions
       result-forms
       reverse
+      self
       set!
       source
       source-binding
@@ -278,9 +350,11 @@
       sugar-expression
       symbol->string
       symbol?
-      syntax->list
+      syntax
       syntax->datum
+      syntax->list
       syntax-bindings
+      syntax-case
       syntax-column
       syntax-e
       syntax-line
@@ -288,10 +362,18 @@
       syntax-source
       syntax-span
       tail
+      take
       translate
+      type
+      type-apply
+      type-arity
+      type-lambda
+      type-variable-name?
       unary-let
       unless
-      value))
+      value
+      written-type
+      zero?))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))
@@ -1172,6 +1254,7 @@
      (<
       =
       actual
+      advance!
       analysis
       analysis-definitions
       analysis-expressions
@@ -1181,6 +1264,7 @@
       append
       append-map
       apply
+      apply-scheme
       apply-type
       assumption
       bind-judgment
@@ -1204,9 +1288,11 @@
       define-values
       definition-result
       definition-result-proof
+      definition-result-signature
       definitions
       dependency
       depends?
+      empty-solution
       entry
       environment
       eq?
@@ -1214,6 +1300,7 @@
       equation-problem-actual
       equation-problem-code
       equation-problem-expected
+      erase-source-view
       error
       established
       established-proof
@@ -1222,22 +1309,27 @@
       final-nodes
       final-proof
       final-state
+      finalize-definition
+      finalize-judgment
       for
       for/hasheqv
       for/list
       fresh
+      generalize?
       global-references
       hash-has-key?
       hash-keys
       hash-ref
       hash-set
       hasheqv
+      hm-system
       id
       if
       in-hash
       in-list
       infer-binding
       infer-expression
+      initial-state
       input-obligations
       inputs
       invalidate-self
@@ -1261,6 +1353,7 @@
       not
       obligations
       or
+      original
       ormap
       problem
       proof
@@ -1275,6 +1368,7 @@
       require
       result
       results
+      running
       scheme
       set!
       signature
@@ -1301,7 +1395,9 @@
       struct
       struct-copy
       struct-out
+      system
       type
+      type-system-generalize?
       unify
       unless
       unsatisfied-problems
@@ -1312,19 +1408,7 @@
       view
       visit
       visiting
-      when
-      generalize?
-      hm-system
-      system
-      type-system-generalize?
-      running
-      empty-solution
-      initial-state
-      advance!
-      finalize-judgment
-      finalize-definition
-      definition-result-signature
-      apply-scheme))
+      when))
     (static-coverage
      "runner/static/coverage.rkt"
      ((require racket/list
@@ -1542,6 +1626,7 @@
       enclosing-lambda
       entry
       eq?
+      erased-view?
       error
       established
       explanation
@@ -1552,6 +1637,7 @@
       format
       full
       hash-ref
+      hm-system
       id
       if
       in-list
@@ -1625,19 +1711,18 @@
       string-append
       string-join
       summary
+      system
       text
       top-level-dependencies
       total
+      type-system-name
       types
       types->strings
       values
       view
       zero?
       zl
-      zp
-      hm-system
-      system
-      type-system-name))
+      zp))
     (static-command
      "runner/static/command.rkt"
      ((require "../source-file.rkt"

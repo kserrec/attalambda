@@ -11,7 +11,8 @@
          (append (map definition-result-proof (analysis-definitions result))
                  (map judgment-proof (analysis-expressions result)))))
 
-(define (analyze-view view #:system [system hm-system])
+(define (analyze-view original #:system [system hm-system])
+  (define view (erase-source-view original))
   (define generalize? (type-system-generalize? system))
   ;; Monomorphic bindings stay open, so a non-generalizing system threads one
   ;; solution through every binding and top-level expression in order. Under

@@ -80,6 +80,7 @@
                           [else (error 'static-report "invalid verdict")]) "\n"
    "Scope: " (safe source-name) "; all source definitions and expressions\n"
    "System: " (type-system-name system) "\n"
+   (if (erased-view? view) "Input: erased\n" "")
    (count-line "Definitions" (check-summary-definitions-checked summary) (check-summary-definitions-total summary))
    (count-line "Expressions" (check-summary-expressions-checked summary) (check-summary-expressions-total summary))
    (format "Unproved regions: ~a\nType conflicts: ~a\n"
