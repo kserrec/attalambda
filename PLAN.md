@@ -2,8 +2,8 @@
 
 ## Current work
 
-The private [System F checker](#phase-4--explicit-term-checking) checks
-the core rules. Next integrate the library contracts and coverage checks.
+The private checker now covers [library contracts and proof accounting](#phase-5--library-contracts-and-proof-accounting).
+Next connect System F to the launcher.
 The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
 `simple`. See the [handoff](HANDOFF.md) for release verification.
 
@@ -166,17 +166,27 @@ along with 49 terminal tests and both purity and boundary checks.
 
 ### Phase 5 — Library contracts and proof accounting
 
-- [ ] 1. Match resolved [catalog](docs/static-checking-contracts.md)
+- [x] 1. Match resolved [catalog](docs/static-checking-contracts.md)
   occurrences as specified for [library constants](docs/design/system-f.md#library-constants).
   Test explicit and inferred instances, grouped and curried calls, sugar,
   aliases and the end of each audited input list.
-- [ ] 2. Enforce data restrictions recursively. Preserve unsupported
+- [x] 2. Enforce data restrictions recursively. Preserve unsupported
   contracts and independent conflicts through callbacks, aliases and
   specialization. Never infer a verified result from a partial row.
-- [ ] 3. Extend proof and coverage validation for System F judgments.
+- [x] 3. Extend proof and coverage validation for System F judgments.
   Preserve the older validators' type guarantees. Require full source
   accounting and test missing nodes, stale assumptions, mixed verdicts
   and both positive and negative `use-both` cases.
+
+Verified the catalog matcher and proof accounting with successful and
+rejected polymorphic arguments, partial callbacks, data restrictions,
+unproved aliases and mixed diagnostics. The complete comparison checks
+both definitions and all 19 expressions.
+
+All 110 files in `./run-all-tests.sh` passed (27,198 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
+Verification resumed from the last recorded test after the logging
+session ended.
 
 ### Phase 6 — Launcher and comparison reports
 

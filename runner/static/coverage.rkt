@@ -3,7 +3,7 @@
 ;; Final source-accounting validation. Counts describe discharged source
 ;; obligations, never library implementation coverage or execution probability.
 (require racket/list "../../lang/static-data.rkt" "analysis.rkt" "inference.rkt"
-         "proof.rkt" "types.rkt" "contracts.rkt")
+         "proof.rkt" "types.rkt" "contracts.rkt" "system-f-types.rkt")
 (provide (struct-out check-summary) summarize-analysis coverage-percentage)
 (struct check-summary (analysis verdict definitions-checked definitions-total
                                 expressions-checked expressions-total problems paths) #:transparent)
@@ -20,6 +20,9 @@
   (define (check condition reason)
     (unless condition (error 'static-coverage "invalid final analysis: ~a" reason)))
   (check (analysis? result) "missing analysis")
+  (define explicit? (system-f-analysis? result))
+  (define type? (if explicit? f-type? monotype?))
+  (define signature? (if explicit? well-scoped? scheme?))
   (validate-catalog catalog)
   (define view (analysis-view result))
   (check (source-view? view) "missing source view")
@@ -44,8 +47,8 @@
     (for ([issue (in-list (proof-problems state))])
       (check (and (source-location? (problem-location issue))
                    (or (not (problem-owner issue)) (hash-has-key? by-id (problem-owner issue)))
-                   (or (not (problem-expected issue)) (monotype? (problem-expected issue)))
-                   (or (not (problem-actual issue)) (monotype? (problem-actual issue))))
+                   (or (not (problem-expected issue)) (type? (problem-expected issue)))
+                   (or (not (problem-actual issue)) (type? (problem-actual issue))))
              "malformed diagnostic"))
     (for ([id (in-list (proof-dependencies state))])
       (check (and (hash-has-key? by-id id)
@@ -55,12 +58,12 @@
     (check (judgment? item) "missing source judgment")
     (validate-proof (judgment-proof item))
     (check (if (established? (judgment-proof item))
-               (monotype? (judgment-type item)) (not (judgment-type item)))
+               (type? (judgment-type item)) (not (judgment-type item)))
            "unfinished or speculative source type"))
   (for ([item (in-list definitions)])
     (validate-proof (definition-result-proof item))
     (check (if (established? (definition-result-proof item))
-               (scheme? (definition-result-signature item)) (not (definition-result-signature item)))
+               (signature? (definition-result-signature item)) (not (definition-result-signature item)))
            "unfinished or speculative declaration signature"))
   (for ([id (in-list ids)]) (validate-judgment (hash-ref nodes id)))
   (for ([item (in-list expressions)]) (validate-judgment item))
@@ -82,6 +85,8 @@
       (check complete? "established declaration has incomplete body")))
   (for ([node (in-list (source-view-expressions view))] [item (in-list expressions)])
     (walk node)
+    (when (and explicit? (judgment-type item))
+      (check (well-scoped? (judgment-type item)) "free type variable at top level"))
     (check (equal? item (hash-ref nodes (source-node-id node))) "inconsistent top-level classification"))
 
   ;; One memoized explanation per binding, not an enumeration of paths through

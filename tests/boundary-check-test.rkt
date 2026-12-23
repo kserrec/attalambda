@@ -160,6 +160,7 @@
     (static-command "runner/static/command.rkt")
     (static-system-f-types "runner/static/system-f-types.rkt")
     (static-system-f "runner/static/system-f.rkt")
+    (static-system-f-library "runner/static/system-f-library.rkt")
     (source-file "runner/source-file.rkt")
     (diagnostics "runner/diagnostics.rkt")
     (repl "runner/repl.rkt")
