@@ -2,9 +2,8 @@
 
 ## Current work
 
-The [System F forms](docs/design/system-f.md#five-forms) now erase for
-execution and the two inference systems. Next implement explicit term
-checking on the typed source.
+The private [System F checker](#phase-4--explicit-term-checking) checks
+the core rules. Next integrate the library contracts and coverage checks.
 The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
 `simple`. See the [handoff](HANDOFF.md) for release verification.
 
@@ -148,15 +147,22 @@ timeouts under reduced load.
 
 ### Phase 4 — Explicit term checking
 
-- [ ] 1. Implement the [five typing rules](docs/design/system-f.md#the-five-typing-rules)
+- [x] 1. Implement the [five typing rules](docs/design/system-f.md#the-five-typing-rules)
   on the validated view in private tooling. Keep distinct type and term
   scopes. Require explicit user instantiation and check all subterms.
-- [ ] 2. Check curried definitions, sequential lets and dependencies
+- [x] 2. Check curried definitions, sequential lets and dependencies
   without implicit generalization. Check annotated `rec` under its
   monomorphic assumption and invalidate dependent evidence on failure.
-- [ ] 3. Test the pure fragment with polymorphic arguments, results and
+- [x] 3. Test the pure fragment with polymorphic arguments, results and
   self-application. Separate gaps from conflicts and invalid syntax.
   Keep this path private until the full library and report checks pass.
+
+The private checker passed the core tests for higher-rank arguments and
+results, self-application, shadowing, open types and withdrawal of a
+recursive assumption through sequential let aliases.
+
+All 109 files in `./run-all-tests.sh` passed (27,194 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
 
 ### Phase 5 — Library contracts and proof accounting
 

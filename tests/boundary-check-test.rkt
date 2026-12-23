@@ -159,6 +159,7 @@
     (static-report "runner/static/report.rkt")
     (static-command "runner/static/command.rkt")
     (static-system-f-types "runner/static/system-f-types.rkt")
+    (static-system-f "runner/static/system-f.rkt")
     (source-file "runner/source-file.rkt")
     (diagnostics "runner/diagnostics.rkt")
     (repl "runner/repl.rkt")

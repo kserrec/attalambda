@@ -456,7 +456,8 @@
               established-proof
               proof-status
               proof-join)
-     (RECURSIVE_TYPE_REQUIRED
+     (MISSING_ANNOTATION
+      RECURSIVE_TYPE_REQUIRED
       TYPE_CONFLICT
       UNREPRESENTED_ERROR_ALTERNATIVE
       UNSUPPORTED_CONTRACT
@@ -1246,11 +1247,14 @@
                "substitution.rkt"
                "unification.rkt"
                "contracts.rkt"
-               "systems.rkt"))
+               "systems.rkt"
+               "system-f.rkt"))
      (provide (struct-out definition-result)
               (struct-out analysis)
               analyze-view
-              analysis-proof)
+              analysis-proof
+              analyze-f-view
+              system-f-analysis?)
      (<
       =
       actual
@@ -1259,6 +1263,8 @@
       analysis-definitions
       analysis-expressions
       analysis-proof
+      analyze
+      analyze-f-view
       analyze-view
       and
       append
@@ -1277,10 +1283,12 @@
       call-inputs-type
       car
       catalog
+      check-f
       children
       classified
       collect
       complete?
+      cond
       cons
       consistency
       context
@@ -1292,6 +1300,7 @@
       definitions
       dependency
       depends?
+      else
       empty-solution
       entry
       environment
@@ -1301,9 +1310,12 @@
       equation-problem-code
       equation-problem-expected
       erase-source-view
+      erased-view?
       error
       established
       established-proof
+      evidence
+      explicit?
       expressions
       filter
       final-nodes
@@ -1342,6 +1354,7 @@
       lambda
       length
       let
+      let-values
       list
       make-fresh
       map
@@ -1396,6 +1409,8 @@
       struct-copy
       struct-out
       system
+      system-f-analysis
+      system-f-analysis?
       type
       type-system-generalize?
       unify
@@ -1916,4 +1931,142 @@
       well-scoped?
       who
       xs
-      ys))))
+      ys))
+    (static-system-f
+     "runner/static/system-f.rkt"
+     ((require racket/list
+               "../../lang/static-data.rkt"
+               "inference.rkt"
+               "proof.rkt"
+               "system-f-types.rkt"))
+     (provide check-f)
+     (->
+      MISSING_ANNOTATION
+      TYPE_CONFLICT
+      UNSUPPORTED_CONTRACT
+      actual
+      alpha=?
+      and
+      andmap
+      annotation
+      application
+      apply
+      args
+      argument
+      assumption
+      at
+      body
+      cadr
+      car
+      case
+      check-f
+      check-recursive
+      child
+      children
+      code
+      compare
+      complete?
+      cond
+      constructor
+      constructor-arguments
+      constructor-name
+      constructor?
+      context
+      data
+      define
+      detail
+      else
+      environment
+      eq?
+      error
+      established
+      established-proof
+      expected
+      f-arrow
+      f-type?
+      finish
+      forall
+      format
+      function
+      group
+      hash-has-key?
+      hash-ref
+      hash-set
+      hasheq
+      hasheqv
+      id
+      if
+      initial
+      input
+      inputs
+      instantiate
+      issue
+      item
+      judgment
+      judgment-inputs
+      judgment-proof
+      judgment-type
+      lambda
+      let
+      list
+      literal
+      location
+      map
+      monomorphic?
+      n
+      name
+      node
+      nodes
+      not
+      operand
+      operator
+      owner
+      parameter-node-annotation
+      parameter-node-parameter-location
+      part
+      parts
+      problem
+      proof
+      proof-join
+      proof-status
+      provide
+      quote
+      racket/list
+      record
+      recursive-binding-annotation
+      recursive-binding?
+      reference
+      require
+      result
+      rigid
+      root
+      self
+      set!
+      source
+      source-binding-id
+      source-binding-location
+      source-binding-recursive?
+      source-node-children
+      source-node-data
+      source-node-id
+      source-node-kind
+      source-node-location
+      specialize
+      state
+      system-f
+      terms
+      type
+      type-apply
+      type-lambda
+      type-variable-name?
+      types
+      universal
+      universal?
+      values
+      var
+      walk
+      when
+      written
+      written-type-arguments
+      written-type-location
+      written-type-name))))

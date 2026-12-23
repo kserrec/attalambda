@@ -9,7 +9,7 @@
 
 (define problem-codes
   '(TYPE_CONFLICT RECURSIVE_TYPE_REQUIRED UNREPRESENTED_ERROR_ALTERNATIVE
-    UNSUPPORTED_DATA_DOMAIN UNSUPPORTED_CONTRACT))
+    UNSUPPORTED_DATA_DOMAIN UNSUPPORTED_CONTRACT MISSING_ANNOTATION))
 (struct problem (code location owner detail expected actual) #:transparent
   #:guard
   (lambda (code location owner detail expected actual who)

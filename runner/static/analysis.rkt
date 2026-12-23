@@ -2,18 +2,27 @@
 
 ;; Dependency order is for analysis only. No runtime module is reordered or run.
 (require racket/list "../../lang/static-data.rkt" "inference.rkt" "proof.rkt"
-         "types.rkt" "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt")
-(provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof)
+         "types.rkt" "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt"
+         "system-f.rkt")
+(provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
+         analyze-f-view system-f-analysis?)
 (struct definition-result (binding signature proof) #:transparent)
 (struct analysis (view definitions expressions nodes) #:transparent)
+(struct system-f-analysis analysis () #:transparent)
 (define (analysis-proof result)
   (apply proof-join
          (append (map definition-result-proof (analysis-definitions result))
                  (map judgment-proof (analysis-expressions result)))))
 
 (define (analyze-view original #:system [system hm-system])
-  (define view (erase-source-view original))
-  (define generalize? (type-system-generalize? system))
+  (analyze (erase-source-view original) system #f))
+
+(define (analyze-f-view view)
+  (when (erased-view? view) (error 'static-analysis "missing typed source"))
+  (analyze view #f #t))
+
+(define (analyze view system explicit?)
+  (define generalize? (and system (type-system-generalize? system)))
   ;; Monomorphic bindings stay open, so a non-generalizing system threads one
   ;; solution through every binding and top-level expression in order. Under
   ;; hm each top-level inference still starts from the empty solution.
@@ -105,21 +114,33 @@
       (for ([dependency (in-list (source-binding-dependencies source))])
         (visit dependency (cons id visiting)))
       (define-values (item classified state)
-        (infer-binding source))
-      (advance! state)
+        (if explicit?
+            (let-values ([(item nodes) (check-f (source-binding-value source) environment source)])
+              (values item nodes #f))
+            (infer-binding source)))
+      (unless explicit? (advance! state))
+      (define evidence (if (eq? (proof-status (judgment-proof item)) 'established)
+                           established-proof (proof '() (list id))))
       (define entry
-        (bind-judgment item state environment #:name (source-binding-name source) #:generalize? generalize?
-                       #:proof (if (eq? (proof-status (judgment-proof item)) 'established)
-                                   established-proof (proof '() (list id)))))
+        (if explicit?
+            (struct-copy judgment item [proof evidence])
+            (bind-judgment item state environment #:name (source-binding-name source)
+                           #:generalize? generalize? #:proof evidence)))
+      (define signature (if explicit? (judgment-type entry) (binding-contract-signature entry)))
       (collect classified)
       (set! environment (hash-set environment id entry))
-      (set! results (hash-set results id (definition-result source (binding-contract-signature entry) (judgment-proof item))))))
+      (set! results (hash-set results id (definition-result source signature (judgment-proof item))))))
   (for ([source (in-list bindings)]) (visit (source-binding-id source) '()))
   (define expressions
     (for/list ([source (in-list (source-view-expressions view))])
-      (define-values (item classified state)
-        (infer-expression source environment #:fresh fresh #:system system #:initial (initial-state)))
-      (advance! state)
+      (define-values (item classified)
+        (if explicit?
+            (check-f source environment)
+            (let-values ([(item classified state)
+                          (infer-expression source environment #:fresh fresh #:system system
+                                            #:initial (initial-state))])
+              (advance! state)
+              (values item classified))))
       (collect classified)
       item))
   (unless (equal? (sort (hash-keys nodes) <) (sort (map car (source-view-registry view)) <))
@@ -135,7 +156,8 @@
     (define signature (definition-result-signature item))
     (struct-copy definition-result item [signature (and signature (apply-scheme running signature))]))
   (define definitions (map (lambda (source) (hash-ref results (source-binding-id source))) bindings))
-  (if generalize?
-      (analysis view definitions expressions nodes)
-      (analysis view (map finalize-definition definitions) (map finalize-judgment expressions)
-                (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))))
+  (cond [explicit? (system-f-analysis view definitions expressions nodes)]
+        [generalize? (analysis view definitions expressions nodes)]
+        [else
+         (analysis view (map finalize-definition definitions) (map finalize-judgment expressions)
+                   (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))]))
