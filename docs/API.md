@@ -1,5 +1,9 @@
 # Public API
 
+The [System F section](#system-f-on-the-development-branch) describes the
+additional checker and syntax in this source checkout. The public 0.10.0
+download predates them.
+
 This reference describes the released 0.10.0 API, optional static checker with
 its two selectable type systems, and interactive shell, including `read-line`. The full source suite and fresh public
 Linux download pass their tests; [the handoff](../HANDOFF.md) records delivery
@@ -40,7 +44,7 @@ From the extracted 0.10.0 archive:
 
 From a registered source checkout, the equivalent command is
 `racket runner/attalambda.rkt --check examples/hello.attl`.
-Exactly one path is accepted. Three spellings select the type system:
+Exactly one path is accepted. The 0.10.0 launcher accepts three spellings.
 
 ```sh
 attalambda --check FILE.attl          # same as --check=hm
@@ -48,7 +52,7 @@ attalambda --check=hm FILE.attl
 attalambda --check=simple FILE.attl
 ```
 
-Any other `--check=` token is command misuse (status 64). The report names
+On 0.10.0 any other `--check=` token is command misuse (status 64). The report names
 the system on its third line, `System: hm` or `System: simple`, directly after
 `Scope:`; nothing else in the report format changes between systems. All existing
 source-path, lowercase-extension, UTF-8, declaration, reader, binding, symlink,
@@ -77,8 +81,7 @@ stdout. Internal exception text is not exposed. Source positions use one-based
 lines and zero-based columns, including the enclosing definition and anonymous
 lambda span where applicable; source-controlled names and paths are escaped.
 
-No annotation syntax is added. For example, these declarations infer reusable
-types:
+The default `hm` checker infers reusable types without annotations.
 
 ```racket
 #lang attalambda
@@ -91,8 +94,8 @@ types:
 
 The signatures are `identity : forall a. a -> a`,
 `apply : forall a b. (a -> b) -> a -> b`, and `double : Rat -> Rat`.
-`forall` describes independently instantiated variables in a report; it is
-not source syntax. `def` and source `let` generalize variables not captured by
+`forall` in an `hm` report describes independently instantiated variables.
+`def` and source `let` generalize variables not captured by
 their surrounding environment. Lambda parameters and a recursive definition's
 self assumption remain monomorphic. Ordinary finite-typed `rec` works, even
 when it diverges; raw self-application can require unsupported recursive types.
@@ -144,6 +147,44 @@ contracts. Function types describe input preconditions and normal result shape.
 Coverage is neither a probability of correctness nor test coverage; no formal
 verification theorem is claimed. Runtime tags and strict checks are retained.
 
+### System F on the development branch
+
+Use `attalambda --check=system-f FILE.attl` in a local build or
+`racket runner/attalambda.rkt --check=system-f FILE.attl` from source.
+The report identifies `System: system-f`. The defaults, one-file rule
+and status codes are the same as above.
+
+| Form | Use |
+| --- | --- |
+| `(: x A)` | One parameter of `lambda`, `def` or `rec`, or the complete self type on the name of a `rec`. |
+| `(-> A B)` | Function from `A` to `B`. Nest arrows for more parameters. |
+| `(forall (a) B)` | Universal type with one bound type variable. |
+| `(type-lambda (a) e)` | Abstract over a type in an expression. |
+| `(type-apply e A)` | Instantiate one universal with a type, including another universal. |
+
+For example, `(type-lambda (a) (lambda ((: x a)) x))` has type
+`(forall (a) (-> a a))`. The outer parentheses in `((: x a))` contain
+one parameter. The older `(lambda (x : a) x)` still takes three.
+The two type expressions respect ordinary lexical shadowing. Use the
+[type grammar and scope rules](design/system-f.md#binding-and-scope) for
+base names, containers and bound variables.
+
+System F checks explicit parameter types and requires explicit type
+applications on polymorphic user terms. It synthesizes results.
+Missing annotations or insufficient evidence for a built-in give
+`PARTIAL` unless a conflict takes precedence. Free type variables and
+incompatible types give `FAIL`. A supported recursive definition needs
+a closed self type without `forall`, for example
+`(rec (: loop (-> Rat Rat)) (: n Rat) = (loop n))`. This checks and
+diverges if called. The [library rules](design/system-f.md#library-constants)
+explain why `(list 1)` checks and bare `NIL` needs an element type.
+
+Files and REPL entries erase types before execution. Only shape errors,
+such as an arrow missing its result type, invalidate syntax in all modes.
+`hm` and `simple` check the erasure and add `Input: erased` to the report
+when type syntax was present. They never certify written types.
+See [one file under all three systems](../README.md#try-system-f-from-source).
+
 ### Type systems
 
 `hm` is the checker described above and is unchanged from 0.9.0: `def`, `rec`,
@@ -172,9 +213,8 @@ a library of polymorphic constants:
 
 Lambda parameters and a recursive definition's self assumption were already
 monomorphic under `hm`. Verdicts, counts, and statuses are computed the same
-way under both systems. `simple` is not System F and removes no polymorphism
-from the library; no annotation syntax exists, so it cannot be given a
-signature to check against. For example:
+way under both inference systems. Both retain library polymorphism.
+Consider the following program.
 
 ```racket
 #lang attalambda

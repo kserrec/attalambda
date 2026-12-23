@@ -2,11 +2,11 @@
 
 ## Current work
 
-[System F](#system-f-milestone) is executable on `milestone-system-f`
-with `--check=system-f`. Next verify the Linux distribution and document
-the comparison with both inference systems.
-The [published 0.10.0 build](docs/releases/0.10.0.md) supports `hm` and
-`simple`. See the [handoff](HANDOFF.md) for release verification.
+[System F](#system-f-milestone) is executable on `milestone-system-f`.
+The [three-checker comparison](README.md#try-system-f-from-source)
+uses the same source for every command. The [published 0.10.0
+build](docs/releases/0.10.0.md) supports `hm` and `simple`.
+See the [handoff](HANDOFF.md) for release verification.
 
 ## Direction
 
@@ -216,13 +216,26 @@ timeouts under reduced load.
 
 ### Phase 7 — Distribution and documentation
 
-- [ ] 1. Cover all three checkers in the isolated Linux consumer,
+- [x] 1. Cover all three checkers in the isolated Linux consumer,
   including execution of annotated source at both installation paths.
   Verify a local build without publishing or replacing any asset.
-- [ ] 2. Document measured results, limitations, and how to compare
+- [x] 2. Document measured results, limitations, and how to compare
   programs in the source and distribution guides. Keep released behavior
   distinct from the branch. Record the verified candidate and stop before
   merge, version selection, tagging or publication.
+
+A local, unreleased Linux x86-64 build passed the isolated Ubuntu 24.04
+consumer checks at both installation paths, including 25 terminal tests
+at each. The archive used the existing 0.10.0 version string and SHA-256
+`25ca7fa99fcfb7abd1acf4308045f2035ba9249c89c1c7648c3d15924bdd3d86`.
+Verified all 11 typed programs against their erasures, all nine review
+cases, and the [five measured examples](docs/static-checking-corpus.md)
+against that executable. No release assets were changed.
+
+All 110 files in `./run-all-tests.sh` passed (27,203 reported tests),
+along with 49 terminal tests and both purity and boundary checks.
+Verification resumed from the last recorded test after the logging
+session ended.
 
 ## System F design phase
 

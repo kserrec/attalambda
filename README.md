@@ -3,7 +3,9 @@
 AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
-rules explain a different result.
+rules explain a different result. This branch supports `simple`, `hm`,
+and [explicit System F](#try-system-f-from-source). The published 0.10.0
+download supports the first two.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
 [All source syntax will always be Lisp-style](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22),
@@ -97,8 +99,9 @@ The report names the system, shows inferred signatures, and counts checked
 definitions and expressions. `FULL PASS` (status 0) means the checker
 established every obligation under its built-in contracts. `FAIL` (1) means
 it found a type conflict. `PARTIAL` (2) means it found no conflict but could
-not establish everything. Checking needs no annotations and performs no
-program effects. You can run the program separately after any verdict.
+not establish everything. The two inference systems need no annotations.
+Checking performs no program effects. You can run the program separately
+after any verdict.
 Even a full pass leaves runtime checks in place and gives no guarantee
 that the program terminates or that a file or network operation succeeds.
 
@@ -147,11 +150,45 @@ takes a value of any type and returns a value of that same type. Each
 direct call can choose its own `a`. In the second program, both checkers
 require every call to `f` inside `use-both` to agree on one input type.
 
-What would it take to say that `f` itself works for every type? That's the
-starting question for the [System F design](docs/design/system-f.md).
-The [next milestone](PLAN.md#system-f-milestone) specifies how to write
-those type arguments explicitly. Version 0.10.0 supports only `simple`
-and `hm`.
+### Try System F from source
+
+What would it take to say that `f` itself works for every type? Give it
+the type `(forall (a) (-> a a))`. Then choose the type of each call.
+Save this as `use-both.attl`.
+
+```lisp
+#lang attalambda
+(def identity =
+  (type-lambda (a)
+    (lambda ((: x a)) x)))
+(def use-both (: f (forall (a) (-> a a))) =
+  (if ((type-apply f Bool) TRUE)
+      ((type-apply f Rat) 1)
+      0))
+(print (use-both identity))
+```
+
+From a [registered checkout](#run-it-from-source) of this branch, compare
+the same file with all three checkers. Run each command separately.
+
+```sh
+racket runner/attalambda.rkt --check=system-f use-both.attl
+racket runner/attalambda.rkt --check=hm use-both.attl
+racket runner/attalambda.rkt --check=simple use-both.attl
+racket runner/attalambda.rkt use-both.attl
+```
+
+System F checks all 19 expressions. It derives
+`(-> (forall (a) (-> a a)) Rat)` for `use-both`. The other two reports
+say `Input: erased`. They check the 16 expressions left after removing
+the types and reject the second call through `f`. Running the program
+prints `1` regardless of those verdicts.
+
+For the opposite result, try `(print (identity 7))` after just the
+`identity` definition. Both inference systems accept it. System F
+requires `(print ((type-apply identity Rat) 7))`. Both versions print
+`7`. See the [five forms](docs/design/system-f.md#five-forms) and
+[comparison examples](docs/design/system-f.md#acceptance-examples).
 
 ## Run it from source
 

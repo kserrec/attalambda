@@ -54,8 +54,7 @@ Keep these properties as [new type systems](PLAN.md#direction) are added.
   edits. Preserve binding resolution, including names that a proposed type
   form might otherwise reserve. Adding a checker must preserve the default
   and the results of existing checkers on existing programs.
-- **Erasure.** If a future system needs type information in the source,
-  removing those type-only constructs must leave the same untyped program.
+- **Erasure.** Removing type-only constructs leaves the same untyped program.
   For example, specializing a function at a type must introduce no runtime
   argument. Preserve which expressions are forced, whether they terminate,
   the values and Errors they produce, and the order and number of effects.
@@ -135,13 +134,28 @@ variable; a partial contract's conditional input obligations cannot establish
 its success hint. `contracts.rkt` owns the audited public inventory, including
 data restrictions and explicit Error/unsupported-protocol gaps. Its source/test
 locators are inert strings and identifiers, not runtime imports.
-`systems.rkt` holds the two type-system records, `hm` and `simple`, which
-differ only in whether user bindings are generalized. The launcher resolves the
-`--check=SYSTEM` token to a record and passes it through `command.rkt` to
-`analyze-view`, `infer-expression`, and `render-report`. Under `simple` the
+`systems.rkt` resolves the three `--check=SYSTEM` tokens. The launcher
+passes the selected system through `command.rkt` to `analyze-view` and
+`render-report`. The two inference systems use `infer-expression` on
+the validated erasure. Under `simple` the
 analysis threads one solution through every binding and top-level expression
 and applies the final state to signatures; under `hm` each top-level inference
 still starts from the empty solution and schemes stay closed.
+
+For [System F](docs/design/system-f.md), the frontend preserves the
+annotations, type binders and applications in the validated source view.
+`system-f.rkt` checks it directly. Term references use resolved binding
+IDs. Each type binder introduces a fresh rigid variable in a separate
+scope. `system-f-types.rkt` compares types up to bound names, substitutes
+by identity and prints Lisp types. `system-f-library.rkt` matches only
+catalog variables at the resolved call. An incomplete contract can still
+constrain its remaining arguments. The shared proof and coverage checks
+distinguish these constraints from established signatures.
+
+During ordinary expansion the two type macros return their operand and
+the binder forms retain only the name. Resolving syntax in context keeps
+ordinary bindings named `type-apply` or `type-lambda` working. No checker
+module is imported into the language, core, effects or runtime.
 
 `coverage.rkt` validates every final definition and registered source node,
 checks dependency/child closure, and derives exact counts and verdicts. It

@@ -1,9 +1,11 @@
 # Explicit System F for AttaLambda
 
-**Specified, awaiting implementation.** The [System F amendments](../specifications/README.md#explicit-system-f-amendments-2026-12-22)
-define this milestone. AttaLambda 0.10.0 ships `hm` and `simple`. Only
-the untyped examples and erasures run on that release. All System F
-verdicts below are acceptance criteria.
+**Implemented on the development branch.** Use the
+[source launcher](../../README.md#try-system-f-from-source) to compare all
+three systems. The published 0.10.0 download supports `hm` and `simple`.
+Only the untyped examples and erasures run on that release.
+The [System F amendments](../specifications/README.md#explicit-system-f-amendments-2026-12-22)
+specify the rules behind the examples.
 
 ## The first example
 
@@ -452,13 +454,14 @@ must omit `Input: erased`. In System F the plain parameters leave gaps.
 
 ## Implementation boundaries
 
-Keep one restricted reader and one binding-aware expansion path. Extend
-the [source view](../../lang/static-source.rkt) and its validation before
-erasure. A nested universal is a type. The current [rank-1 scheme](../../runner/static/types.rkt)
-is an environment entry, so changing the [generalization switch](../../runner/static/systems.rkt)
-cannot implement these rules. Keep System F checking in tooling and reuse
-the trusted catalog, source accounting, and report boundaries. Require
-the existing purity and boundary gates and classify any new helper explicitly.
+One restricted reader and one binding-aware expander serve all modes.
+The [source view](../../lang/static-source.rkt) preserves type syntax
+until [validation and projection](../../lang/static-data.rkt). A nested
+universal is a [System F type](../../runner/static/system-f-types.rkt).
+The older [rank-1 scheme](../../runner/static/types.rkt) remains an
+environment entry. The [explicit checker](../../runner/static/system-f.rkt)
+and [library matcher](../../runner/static/system-f-library.rkt) share the
+trusted catalog, source accounting and report boundaries.
 
 The [implementation phases](../../PLAN.md#system-f-milestone) track the
 work separately from the [released API](../API.md#type-systems).
