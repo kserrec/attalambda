@@ -1,14 +1,10 @@
 # Public API
 
-The [System F section](#system-f-on-the-development-branch) describes the
-additional checker and syntax in this source checkout. The public 0.10.0
-download predates them.
-
-This reference describes the released 0.10.0 API, optional static checker with
-its two selectable type systems, and interactive shell, including `read-line`. The full source suite and fresh public
-Linux download pass their tests; [the handoff](../HANDOFF.md) records delivery
-evidence. The older 0.8.0 binary lacks static checking; the older 0.7.0 binary
-includes neither shell nor line input.
+This reference covers AttaLambda 0.11.0, its three optional static
+checkers and the interactive shell, including `read-line`. Version 0.10.0
+introduced checker selection and `list-case`. Version 0.11.0 adds
+[explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
+Version 0.7.0 includes neither shell nor line input.
 Older 0.6.0 binaries lack
 the four small syntax sugars. See the [0.7.0 notes](releases/0.7.0.md) for syntax
 and the [0.6.0 release notes](releases/0.6.0.md) for
@@ -36,7 +32,7 @@ The shell's optional automatic echo observes expression values.
 
 ## Optional static checking
 
-From the extracted 0.10.0 archive:
+From the extracted 0.11.0 archive:
 
 ```sh
 ./bin/attalambda --check examples/hello.attl
@@ -44,20 +40,21 @@ From the extracted 0.10.0 archive:
 
 From a registered source checkout, the equivalent command is
 `racket runner/attalambda.rkt --check examples/hello.attl`.
-Exactly one path is accepted. The 0.10.0 launcher accepts three spellings.
+Exactly one path is accepted. The launcher accepts four spellings.
 
 ```sh
 attalambda --check FILE.attl          # same as --check=hm
 attalambda --check=hm FILE.attl
 attalambda --check=simple FILE.attl
+attalambda --check=system-f FILE.attl
 ```
 
-On 0.10.0 any other `--check=` token is command misuse (status 64). The report names
-the system on its third line, `System: hm` or `System: simple`, directly after
-`Scope:`; nothing else in the report format changes between systems. All existing
+Any other `--check=` token is command misuse (status 64). The third line
+identifies the system. When type syntax is present, the two inference
+systems add `Input: erased` after that line. All existing
 source-path, lowercase-extension, UTF-8, declaration, reader, binding, symlink,
 and dotenv restrictions remain in force. Checking reads one validated snapshot,
-expands it through the real language frontend, and infers types without
+expands it through the real language frontend, and checks types without
 instantiating or evaluating the user module. It does not consume program input,
 perform program effects, access history, or start a shell. It never runs the
 file after checking it.
@@ -99,7 +96,7 @@ The signatures are `identity : forall a. a -> a`,
 their surrounding environment. Lambda parameters and a recursive definition's
 self assumption remain monomorphic. Ordinary finite-typed `rec` works, even
 when it diverges; raw self-application can require unsupported recursive types.
-Higher-rank types, polymorphic recursion, unions, and refinements are outside V1.
+Higher-rank types, polymorphic recursion, unions, and refinements are outside the inference systems.
 
 Static base types are Rat, Bool, String, Char, Byte, Unit, and Error. Containers
 are `List(a)`, `Option(a)`, `Result(a)`, and `Map(k, v)`; Result's Err payload is
@@ -147,9 +144,11 @@ contracts. Function types describe input preconditions and normal result shape.
 Coverage is neither a probability of correctness nor test coverage; no formal
 verification theorem is claimed. Runtime tags and strict checks are retained.
 
-### System F on the development branch
+<a id="system-f-on-the-development-branch"></a>
 
-Use `attalambda --check=system-f FILE.attl` in a local build or
+### Explicit System F
+
+Use `attalambda --check=system-f FILE.attl` in the distribution or
 `racket runner/attalambda.rkt --check=system-f FILE.attl` from source.
 The report identifies `System: system-f`. The defaults, one-file rule
 and status codes are the same as above.
@@ -196,7 +195,7 @@ a library of polymorphic constants:
 - User definitions and source `let` bindings are monomorphic. Every reference
   to a definition shares the same type variables, so the whole file must agree
   on one type for it.
-- Built-in contracts keep their audited polymorphic types under both systems
+- Built-in contracts keep their audited polymorphic types under both inference systems
   and are instantiated fresh at each reference; `NIL` can still be `List(Rat)`
   in one place and `List(String)` in another.
 - One solution state is shared across the file: definitions are checked first,
@@ -255,7 +254,7 @@ e3.attl:4:10 [TYPE_CONFLICT]
 ```
 
 `(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))` is `FULL PASS`
-with `sum : List(Rat) -> Rat` under both systems, while the `head`/`tail`
+with `sum : List(Rat) -> Rat` under both inference systems, while the `head`/`tail`
 formulation stays `PARTIAL` under both: `list-case` represents the empty case,
 `head` does not.
 
@@ -532,7 +531,7 @@ Expected external failures return Result Err. `exit` accepts only Rat 0 or 1:
 other Rats return InvalidCount, wrong types return TypeMismatch, and neither
 failure calls the host. Without explicit exit, normal completion is status 0.
 
-`write-file` needs an existing, writable parent directory. In 0.10.0 it
+`write-file` needs an existing, writable parent directory. Since 0.10.0 it
 writes beside the destination and renames the completed file into place.
 If the destination is a symbolic link, the new file replaces the link and
 the former target keeps its contents. See the

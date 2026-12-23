@@ -1,6 +1,6 @@
 # Optional static checking: measured example corpus
 
-## System F on the development branch
+## System F in 0.11.0
 
 The source launcher processed each of the five unchanged files with
 `--check=system-f`. No program ran during checking. The existing three

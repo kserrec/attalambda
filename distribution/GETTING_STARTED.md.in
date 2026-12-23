@@ -3,8 +3,6 @@
 This guide covers the self-contained AttaLambda release archive and
 local builds for the target named above.
 `BUILD-MANIFEST.txt` records its source commit and working tree status.
-Local builds of the System F branch still carry the 0.10.0 version number.
-The published 0.10.0 download supports only `hm` and `simple`.
 Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
 register a package.
@@ -254,7 +252,12 @@ you are willing to expose.
 
 ## Release notes
 
-Version 0.10.0 adds the `list-case` List eliminator, which represents the empty
+Version 0.11.0 adds explicit System F checking with `--check=system-f`.
+You can pass a polymorphic function to another function and choose a type
+at each use. Type annotations erase before execution. The default is still
+`hm`, and existing programs keep their runtime checks.
+
+Version 0.10.0 added the `list-case` List eliminator, which represents the empty
 case statically so a recursive List function can fully check, and a selectable
 static type system: `--check=hm` (the unchanged default) and `--check=simple`
 (monomorphic definitions). The report gains one `System:` line. It also fixes

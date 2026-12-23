@@ -2,11 +2,41 @@
 
 ## Current work
 
-[System F](#system-f-milestone) is executable on `milestone-system-f`.
-The [three-checker comparison](README.md#try-system-f-from-source)
-uses the same source for every command. The [published 0.10.0
-build](docs/releases/0.10.0.md) supports `hm` and `simple`.
-See the [handoff](HANDOFF.md) for release verification.
+The [System F milestone](#system-f-milestone) is ready for the
+[0.11.0 release](docs/releases/0.11.0.md). The
+[comparison](README.md#try-system-f-from-source) uses the same program
+under all three checkers. The [handoff](HANDOFF.md) records published
+binaries.
+
+## Release 0.11.0
+
+Kyle requested the merge, publication and website update on 2026-12-23.
+Keep Linux x86-64 as the sole binary download. Earlier releases remain
+available. Use the existing site repository for its page-by-page plan.
+
+### Phase 1 — Prepare and verify the release
+
+- [x] 1. Project product version `0.11.0` to Racket package version
+  `0.11`. Update the build and consumer allowlists, fixtures, distribution
+  guide, checker comparison, API and release notes.
+- [x] 2. Run the System F comparison through a fresh installation.
+  The first [pull request](https://github.com/kserrec/attalambda/pull/13)
+  run exposed a test that assumed the checkout was a registered language.
+  The test now invokes the installed command for both checking and execution.
+- [x] 3. Tested without a registered AttaLambda package. The two focused
+  launcher files passed 333 checks. The complete suite passed all 110
+  files (27,204 reported tests), 49 terminal tests, the purity check over
+  40 production files and the boundary check in 25m26s on Racket CS 9.3.
+- [ ] 4. Verify the pull request, merge it to main and verify the merge.
+
+### Phase 2 — Publish and verify the Linux archive
+
+- [ ] 1. Build from the clean merge commit with corrected Racket CS 9.3,
+  verify the manifest and checksum, and test both installation paths
+  without a system Racket installation.
+- [ ] 2. Push an annotated `v0.11.0` tag and publish the tested archive
+  and `SHA256SUMS`. Download both anonymously, repeat the consumer tests
+  and record the exact build source and asset identities.
 
 ## Direction
 
@@ -41,11 +71,11 @@ and understand the rule independently.
 Start with a small program and a variation that isolates the rule. Record
 the result, which branches are forced, each checker's verdict, and why.
 For example, `list-case` gives the empty list its own branch, so both
-checkers can establish a recursive sum's type. The equivalent `head` and
+inference systems can establish a recursive sum's type. The equivalent `head` and
 `tail` version still reports possible empty-list Errors. Keep the
 [five examples](docs/static-checking-corpus.md) and
 [audited contracts](docs/static-checking-contracts.md) as a baseline.
-Three examples are partial under both systems. Explain what remains unproved.
+Three examples are partial under both inference systems. Explain what remains unproved.
 
 The [deferred List cases](#deferred-list-cases) remain outside this work.
 Raw functions in containers have unspecified runtime behavior. An Error
@@ -57,8 +87,8 @@ nor a change to Error propagation is planned.
 Work on `milestone-system-f` from `8959638`. Keep each phase a single
 verified commit. Maintain the [runtime invariants](ARCHITECTURE.md#one-runtime-multiple-type-systems)
 and [permanent syntax rule](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22).
-This milestone targets a verified branch. Merge, version selection, and
-publication remain separate decisions.
+The original milestone ended with a verified branch. The [release plan](#release-0110)
+above records the subsequent authorization to merge and publish.
 
 ### Phase 1 — Review and specifications
 

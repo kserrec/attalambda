@@ -1,9 +1,8 @@
 # Explicit System F for AttaLambda
 
-**Implemented on the development branch.** Use the
-[source launcher](../../README.md#try-system-f-from-source) to compare all
-three systems. The published 0.10.0 download supports `hm` and `simple`.
-Only the untyped examples and erasures run on that release.
+Use [AttaLambda 0.11.0](../../README.md#try-system-f-from-source) to
+compare all three systems. Version 0.10.0 supports `hm` and `simple`
+and can run the examples after erasure.
 The [System F amendments](../specifications/README.md#explicit-system-f-amendments-2026-12-22)
 specify the rules behind the examples.
 

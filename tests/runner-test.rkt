@@ -72,11 +72,70 @@
                   20
                   #:current-directory directory))
 
+   (test-case "one file, three systems, one untyped execution"
+     ;; Running a source file requires the language reader. Use this fresh
+     ;; installation even when the checkout has no registered collection.
+     (define source (build-path working-directory "source with spaces.attl"))
+     ;; Use the installed command. The staging copy used for the VERSION
+     ;; mutation tests below intentionally has no compiled dependencies.
+     (define (run-installed arguments)
+       (run-command environment racket-executable
+                    (append '("-l" "attalambda/runner/attalambda" "--") arguments)
+                    20 #:current-directory working-directory))
+     (define (verify result status)
+       (check-false (command-result-timed-out? result) (result-diagnostic result))
+       (check-equal? (command-result-status result) status (result-diagnostic result)))
+     (define identity "(def identity = (type-lambda (a) (lambda ((: x a)) x)))\n")
+     (define both "(def use-both (: f (forall (a) (-> a a))) =
+                     (if ((type-apply f Bool) TRUE) ((type-apply f Rat) 1) 0))\n")
+     (define (program body) (write-source source (string-append "#lang attalambda\n" body)))
+     (define (execute expected)
+       (define result (run-installed (list (path->string source))))
+       (verify result 0)
+       (check-equal? (command-result-stdout result) expected)
+       (check-equal? (command-result-stderr result) #""))
+     (define (check-f body status pattern)
+       (program body)
+       (define result (run-installed (list "--check=system-f" (path->string source))))
+       (verify result status)
+       (define report (command-result-stdout result))
+       (check-regexp-match #rx#"\nSystem: system-f\nDefinitions:" report)
+       (check-regexp-match pattern report)
+       (check-equal? (command-result-stderr result) #""))
+     (check-f (string-append identity both "(print (use-both identity))")
+              0 #rx#"use-both : \\(-> \\(forall \\(a\\) \\(-> a a\\)\\) Rat\\)")
+     (execute #"1")
+     (for ([flag '("--check" "--check=hm" "--check=simple")])
+       (define result (run-installed (list flag (path->string source))))
+       (verify result 1)
+       (check-regexp-match #rx#"Input: erased\nDefinitions: 1/2.*Expressions: 11/16" (command-result-stdout result)))
+     (check-f (string-append both "(def inc (: n Rat) = (add n 1)) (print (use-both inc))")
+              1 #rx#"expects \\(forall .*has type \\(-> Rat Rat\\)")
+     (execute #"ERROR(add(arg1 expected RAT got BOOL)\n  -> if(arg1 expected BOOL))")
+     (check-f (string-append identity "(print (identity 7))") 1 #rx#"type-apply first")
+     (execute #"7")
+     (check-f "(lambda ((: x free)) x)" 1 #rx#":2:14 .*Unbound type variable free")
+     (check-f "(lambda (x) x)" 2 #rx#"MISSING_ANNOTATION")
+     (check-f "(rec (: loop (-> Rat Rat)) (: n Rat) = (loop n)) (print (if TRUE 1 (loop 0)))"
+              0 #rx#"FULL PASS")
+     (execute #"1")
+     (check-f "(def act = (type-lambda (a) (stdout \"once\"))) (type-apply act Rat) (type-apply act Bool)"
+              0 #rx#"FULL PASS")
+     (execute #"once")
+     (check-f "(let else = (type-lambda (a) FALSE) (print (cond ((type-apply else Rat) 1) (else 0))))"
+              0 #rx#"FULL PASS")
+     (execute #"0")
+     (program "(stdout \"never\") (lambda ((: x (-> Rat))) x)")
+     (for ([args '(() ("--check") ("--check=simple") ("--check=system-f"))])
+       (define result (run-installed (append args (list (path->string source)))))
+       (verify result 65)
+       (check-equal? (command-result-stdout result) #"")))
+
    ;; File/help/version retain their contracts alongside interactive selection.
    (check-command-success (run '("--help")) expected-help)
    (check-command-success
     (run '("--version"))
-    #"AttaLambda 0.10.0\n")
+    #"AttaLambda 0.11.0\n")
 
    (for ([arguments
           (in-list '(()
@@ -160,7 +219,7 @@
      (check-command-failure
       (run '("--version"))
       #rx"invalid product version metadata"))
-   (write-exact-bytes product-version-file #"0.10.0\n")
+   (write-exact-bytes product-version-file #"0.11.0\n")
 
    ;; Validation precedence rejects names and metadata before source content.
    ;; None of the dotenv-spelled paths below is created or opened.

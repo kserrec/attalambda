@@ -3,9 +3,9 @@
 AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
-rules explain a different result. This branch supports `simple`, `hm`,
-and [explicit System F](#try-system-f-from-source). The published 0.10.0
-download supports the first two.
+rules explain a different result. Choose `simple`, `hm`, or
+[explicit System F](#try-system-f-from-source). The
+[guided lessons](https://attalambda.com/learn) start with one function call.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
 [All source syntax will always be Lisp-style](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22),
@@ -35,34 +35,24 @@ This is a complete AttaLambda program:
 
 ## Try it on Linux
 
-AttaLambda 0.10.0 is available as a self-contained Linux x86-64 archive. It
+The AttaLambda 0.11.0 archive for Linux x86-64
 includes its own runtime, so you do not need to install Racket.
 
-Release page: <https://github.com/kserrec/attalambda/releases/tag/v0.10.0>
+Release page: <https://github.com/kserrec/attalambda/releases/tag/v0.11.0>
 
-Version 0.10.0 adds the `list-case` List eliminator and a selectable static
-type system (`--check=hm`, the default, and `--check=simple`), and fixes
-file-run diagnostics, interrupt handling, source loading, `write-file`
-atomicity, the dotenv refusal and TCP port reuse. Optional `--check FILE.attl`
-static checking (0.9.0) reports full passes, definite conflicts and partial
-results, with exact coverage and inferred signatures. The `atta>` shell, runtime line
-input, Lisp syntax, pure value rendering and `print`, exact rational
-arithmetic, the complete List API, and the pure `rec` rules remain available.
-The [public API reference](docs/API.md) describes the complete surface, and
-the [acceptance record](docs/ACCEPTANCE.md) records source and published-archive
-verification.
-
-See the [0.10.0 release notes](docs/releases/0.10.0.md) for the new features
-and compatibility.
+Version 0.11.0 adds [explicit System F](#try-system-f-from-source).
+The [release notes](docs/releases/0.11.0.md) show how to pass a polymorphic
+function as an argument. The [public API reference](docs/API.md) covers
+the language, interactive shell and file checker.
 
 Download, verify, extract, and run it:
 
 ```sh
-curl -LO https://github.com/kserrec/attalambda/releases/download/v0.10.0/attalambda-0.10.0-linux-x86_64.tar.gz
-curl -LO https://github.com/kserrec/attalambda/releases/download/v0.10.0/SHA256SUMS
+curl -LO https://github.com/kserrec/attalambda/releases/download/v0.11.0/attalambda-0.11.0-linux-x86_64.tar.gz
+curl -LO https://github.com/kserrec/attalambda/releases/download/v0.11.0/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf attalambda-0.10.0-linux-x86_64.tar.gz
-cd attalambda-0.10.0-linux-x86_64
+tar -xzf attalambda-0.11.0-linux-x86_64.tar.gz
+cd attalambda-0.11.0-linux-x86_64
 ./bin/attalambda --version
 ./bin/attalambda examples/hello.attl
 ```
@@ -70,7 +60,7 @@ cd attalambda-0.10.0-linux-x86_64
 You should see:
 
 ```text
-AttaLambda 0.10.0
+AttaLambda 0.11.0
 Hello from AttaLambda.
 ```
 
@@ -87,12 +77,12 @@ Authenticode signing are not distributed.
 ## Optional static checking
 
 From the extracted archive, check a program without running it. The first
-command uses the default Hindley–Milner checker (`hm`). The second selects
-`simple`.
+command uses the default Hindley–Milner checker (`hm`). The other commands select simple types and System F.
 
 ```sh
 ./bin/attalambda --check examples/hello.attl
 ./bin/attalambda --check=simple examples/hello.attl
+./bin/attalambda --check=system-f examples/hello.attl
 ```
 
 The report names the system, shows inferred signatures, and counts checked
@@ -105,16 +95,15 @@ after any verdict.
 Even a full pass leaves runtime checks in place and gives no guarantee
 that the program terminates or that a file or network operation succeeds.
 
-In 0.10.0, `--check` and `--check=hm` select the same system. Both
-[type systems](docs/API.md#type-systems) infer finite function and container
+`--check` and `--check=hm` select the same system. Both
+[inference systems](docs/API.md#type-systems) infer finite function and container
 types and handle `let` and ordinary `rec`. They share built-in contracts and
 can leave unwrapping, empty-list access, numeric refinements, and raw
 host protocols partial. See the
 [checking reference](docs/API.md#optional-static-checking),
 [audited contracts](docs/static-checking-contracts.md), and
 [measured results for all five examples](docs/static-checking-corpus.md).
-Exact build and public-download evidence is recorded in the
-[0.10.0 release notes](docs/releases/0.10.0.md) and [HANDOFF.md](HANDOFF.md).
+The [distribution ledger](docs/design/standalone-distribution.md#public-release-ledger) records published binaries.
 
 ### Compare two programs
 
@@ -150,7 +139,9 @@ takes a value of any type and returns a value of that same type. Each
 direct call can choose its own `a`. In the second program, both checkers
 require every call to `f` inside `use-both` to agree on one input type.
 
-### Try System F from source
+<a id="try-system-f-from-source"></a>
+
+### Try System F
 
 What would it take to say that `f` itself works for every type? Give it
 the type `(forall (a) (-> a a))`. Then choose the type of each call.
@@ -168,14 +159,15 @@ Save this as `use-both.attl`.
 (print (use-both identity))
 ```
 
-From a [registered checkout](#run-it-from-source) of this branch, compare
-the same file with all three checkers. Run each command separately.
+From the extracted archive, run each command separately. From a
+[registered checkout](#run-it-from-source), replace `./bin/attalambda`
+with `racket runner/attalambda.rkt`.
 
 ```sh
-racket runner/attalambda.rkt --check=system-f use-both.attl
-racket runner/attalambda.rkt --check=hm use-both.attl
-racket runner/attalambda.rkt --check=simple use-both.attl
-racket runner/attalambda.rkt use-both.attl
+./bin/attalambda --check=system-f use-both.attl
+./bin/attalambda --check=hm use-both.attl
+./bin/attalambda --check=simple use-both.attl
+./bin/attalambda use-both.attl
 ```
 
 System F checks all 19 expressions. It derives
@@ -294,11 +286,10 @@ particular, `file-round-trip.attl` creates or replaces
 
 ## Project status
 
-Version 0.10.0 is the ninth public release. It adds the `list-case` eliminator
-and a selectable static type system, and fixes file-run robustness, while
-preserving ordinary execution, the interactive shell and pure lambda calculus.
-Version 0.9.0 added optional static checking.
-It includes pure value renderers and generic `print` through the stdout boundary. See
+Version 0.11.0 adds explicit System F to the two inference systems.
+The default checker, runtime tags and pure lambda calculus remain in place.
+The language also supports `list-case`, interactive use, file execution,
+pure value renderers and generic `print` through the stdout boundary. See
 [Value Rendering and Printing](docs/API.md#value-rendering-and-printing).
 The purity rule against recursive module bindings continues to apply. Rat
 remains the only public number type; Unit, Byte, Option, Map, and byte-based
