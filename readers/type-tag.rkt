@@ -29,6 +29,7 @@
     [(9) "BYTE"]
     [(10) "OPTION"]
     [(11) "MAP"]
+    [(12) "SYMBOL"]
     [else
      (format "TYPE:~a"
              tag-number)]))

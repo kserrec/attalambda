@@ -35,7 +35,7 @@
 (for ([entry (in-list '((0 "ERROR") (1 "BOOL") (2 "LIST") (3 "TYPE:3")
                        (4 "RESULT") (5 "CHAR") (6 "STRING") (7 "RAT")
                        (8 "UNIT") (9 "BYTE") (10 "OPTION") (11 "MAP")
-                       (42 "TYPE:42")))])
+                       (12 "SYMBOL") (13 "TYPE:13") (42 "TYPE:42")))])
   (check-diagnostic
    (apply3 raw-make-type-mismatch-error (metadata 12)
            (metadata (first entry)) (metadata 99))

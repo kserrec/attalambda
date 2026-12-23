@@ -16,6 +16,7 @@
          church-nine
          church-ten
          church-eleven
+         church-twelve
          error-type
          bool-type
          list-type
@@ -27,6 +28,7 @@
          byte-type
          option-type
          map-type
+         symbol-type
          raw-tag-equal)
 
 (def church-zero step seed =
@@ -68,6 +70,9 @@
 (def church-eleven =
   (church-succ church-ten))
 
+(def church-twelve =
+  (church-succ church-eleven))
+
 (def error-type = church-zero)
 (def bool-type = church-one)
 (def list-type = church-two)
@@ -79,6 +84,7 @@
 (def byte-type = church-nine)
 (def option-type = church-ten)
 (def map-type = church-eleven)
+(def symbol-type = church-twelve)
 
 (def raw-church-is-zero numeral =
   ((numeral

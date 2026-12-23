@@ -65,8 +65,9 @@
               (((raw-if ((raw-tag-equal tag) byte-type)) (raw-render-byte payload))
                (((raw-if ((raw-tag-equal tag) option-type)) ((raw-render-option recur) payload))
                 (((raw-if ((raw-tag-equal tag) map-type)) ((raw-render-map recur) payload))
-                 (((raw-render-enclose raw-text-unprintable-open)
-                   (raw-metadata-chars tag)) raw-text-unprintable-close)))))))))))))))
+                 (((raw-if ((raw-tag-equal tag) symbol-type)) (raw-render-symbol payload))
+                  (((raw-render-enclose raw-text-unprintable-open)
+                    (raw-metadata-chars tag)) raw-text-unprintable-close))))))))))))))))
 
 ;; This is the sole recursive value engine. Helpers above receive its lexical
 ;; recursive argument, so no module binding depends cyclically on another.

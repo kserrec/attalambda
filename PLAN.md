@@ -4,7 +4,7 @@
 
 The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
 then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
-is specified. Implementation starts in L2.
+is specified. The Symbol representation is private through L2.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -14,11 +14,9 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L2](#phase-l2--represent-and-inspect-symbols).**
-Start with the private representation and tests for Symbol under the
-[Lisp Data amendments](docs/specifications/README.md#lisp-data-amendments-2026-12-23).
-Keep public bindings and checker support together in L3. The released
-language remains [0.11.0](docs/releases/0.11.0.md).
+**Next when work resumes — [Phase L3](#phase-l3--check-symbols-and-inspect-mixed-data).**
+Expose the six Symbol and data operations together with all three checkers.
+The released language remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -147,17 +145,28 @@ section anchors. Only documentation changed.
 
 #### Phase L2 — Represent and inspect symbols
 
-- [ ] 1. Build the agreed encoding from [tags](core/tags.rkt),
+- [x] 1. Build the agreed encoding from [tags](core/tags.rkt),
   [objects](core/objects.rkt) and existing pure data. Separate raw
   operations from strict wrappers using [the shared checker](core/typecheck.rkt).
   No host interning, lookup table or new effect.
-- [ ] 2. Implement the specified construction, name access, equality
+- [x] 2. Implement the specified construction, name access, equality
   and rendering. Cover nested printing and Error frames. Compare two
   separately constructed names, a different name, a String with the
   same spelling, escaping and all accepted byte boundaries.
-- [ ] 3. Test the representation, tag discrimination, wrong arguments,
+- [x] 3. Test the representation, tag discrimination, wrong arguments,
   partial application, early Error absorption and unforced inputs.
   Prove existing renders, tags and public bindings still match.
+
+**L2 verification.** The private [Symbol operations](core/symbols.rkt)
+reuse the String payload and shared checker. Verified all byte values,
+nested rendering, argument frames, tag 12 and the unchanged public
+catalog in 3,003 focused checks. After the first suite run exposed the
+old core count, updated all three assertions and pinned the new path.
+All 179 focused acceptance and purity checks passed.
+
+`./run-all-tests.sh` passed all 111 files (27,316 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 25m38s.
 
 #### Phase L3 — Check symbols and inspect mixed data
 

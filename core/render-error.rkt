@@ -74,7 +74,8 @@
    (((raw-if ((raw-tag-equal tag) byte-type)) raw-text-type-byte)
    (((raw-if ((raw-tag-equal tag) option-type)) raw-text-type-option)
    (((raw-if ((raw-tag-equal tag) map-type)) raw-text-type-map)
-   ((raw-append raw-text-type-fallback) (raw-metadata-chars tag))))))))))))))
+   (((raw-if ((raw-tag-equal tag) symbol-type)) raw-text-type-symbol)
+   ((raw-append raw-text-type-fallback) (raw-metadata-chars tag)))))))))))))))
 
 ;; Host/protocol, HTTP and unassigned kinds retain the existing numeric fallback.
 (def raw-kind-name-chars kind =

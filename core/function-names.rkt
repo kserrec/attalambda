@@ -12,6 +12,10 @@
          result-to-string-function-name
          char-to-string-function-name
          string-to-string-function-name
+         make-symbol-function-name
+         symbol-name-function-name
+         symbol-eq-function-name
+         symbol-to-string-function-name
          rat-to-string-function-name
          unit-to-string-function-name
          byte-to-string-function-name
@@ -171,6 +175,11 @@
 (define-function-name char-lte-function-name char-lte)
 (define-function-name char-gt-function-name char-gt)
 (define-function-name char-gte-function-name char-gte)
+
+(define-function-name make-symbol-function-name make-symbol)
+(define-function-name symbol-name-function-name symbol-name)
+(define-function-name symbol-eq-function-name symbol-eq)
+(define-function-name symbol-to-string-function-name symbol-to-string)
 
 (define-function-name make-string-function-name make-string)
 (define-function-name string-empty-function-name string-empty?)

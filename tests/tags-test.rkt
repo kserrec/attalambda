@@ -21,10 +21,11 @@
           unit-type
           byte-type
           option-type
-          map-type))
+          map-type
+          symbol-type))
 
 (define tag-numbers
-  (vector 0 1 2 4 5 6 7 8 9 10 11))
+  (vector 0 1 2 4 5 6 7 8 9 10 11 12))
 
 (define (tag-equal? left right)
   (raw-boolean->boolean
@@ -56,5 +57,5 @@
 (for ([tag (in-vector tags)]
       [name (in-vector
              (vector "ERROR" "BOOL" "LIST" "RESULT" "CHAR" "STRING"
-                     "RAT" "UNIT" "BYTE" "OPTION" "MAP"))])
+                     "RAT" "UNIT" "BYTE" "OPTION" "MAP" "SYMBOL"))])
   (check-equal? (type-tag->string tag) name))

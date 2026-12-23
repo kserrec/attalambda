@@ -15,6 +15,7 @@
          typed-byte-to-string
          typed-char-to-string
          typed-string-to-string
+         typed-symbol-to-string
          (rename-out [typed-list-to-string list-to-string]
                      [typed-map-to-string map-to-string]
                      [typed-option-to-string option-to-string]
@@ -42,6 +43,9 @@
 (def typed-char-to-string =
   ((((make-typed-function raw-render-char) char-to-string-function-name)
     ((raw-cons char-type) NIL)) (raw-wrap-return string-type)))
+(def typed-symbol-to-string =
+  ((((make-typed-function raw-render-symbol) symbol-to-string-function-name)
+    ((raw-cons symbol-type) NIL)) (raw-wrap-return string-type)))
 (def typed-string-to-string =
   ((((make-typed-function raw-render-string) string-to-string-function-name)
     ((raw-cons string-type) NIL)) (raw-wrap-return string-type)))

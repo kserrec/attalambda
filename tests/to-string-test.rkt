@@ -4,7 +4,7 @@
          "../core/errors.rkt" "../core/lists.rkt" "../core/objects.rkt"
          "../core/option.rkt" "../core/result.rkt" "../core/map.rkt"
          "../core/pair.rkt" (only-in "../core/logic.rkt" raw-true raw-false)
-         "../core/strings.rkt" "../core/tags.rkt" "../core/to-string.rkt"
+         "../core/strings.rkt" "../core/symbols.rkt" "../core/tags.rkt" "../core/to-string.rkt"
          (only-in "../core/typed-logic.rkt" TRUE FALSE) "../core/unit.rkt"
          "../readers/error.rkt" "../readers/string.rkt"
          (only-in "../runtime/codec.rkt" object-string->bytes)
@@ -62,12 +62,17 @@
 (check-render string-to-string (byte-string (range 256))
               (string-append "\"" (apply string-append (map escaped-byte (range 256))) "\""))
 
+(check-render typed-symbol-to-string
+              (lazy-apply typed-make-symbol (byte-string (range 256)))
+              (string-append "SYMBOL(\"" (apply string-append (map escaped-byte (range 256))) "\")"))
+
 (define scalar-cases
   (list (list rat-to-string "rat-to-string" "RAT" TRUE "BOOL")
         (list bool-to-string "bool-to-string" "BOOL" UNIT "UNIT")
         (list unit-to-string "unit-to-string" "UNIT" TRUE "BOOL")
         (list byte-to-string "byte-to-string" "BYTE" TRUE "BOOL")
         (list char-to-string "char-to-string" "CHAR" TRUE "BOOL")
+        (list typed-symbol-to-string "symbol-to-string" "SYMBOL" TRUE "BOOL")
         (list string-to-string "string-to-string" "STRING" TRUE "BOOL")))
 (for ([entry (in-list scalar-cases)])
   (define renderer (first entry))
@@ -93,9 +98,12 @@
           (apply2 raw-pair (delay (error 'unused-equality)) entries)))
 (define failed (lazy-apply raw-make-err divide-by-zero-error))
 
+(define hello-name (lazy-apply typed-make-symbol hello))
 (define generic-cases
   (list (list invalid-nat-error "ERROR(INVALID-NAT)")
         (list TRUE "TRUE") (list mixed "[1, TRUE, \"hello\"]")
+        (list (lazy-apply raw-make-some (host-list (list hello-name hello)))
+              "SOME([SYMBOL(\"hello\"), \"hello\"])")
         (list (lazy-apply raw-make-ok mixed) "OK([1, TRUE, \"hello\"])")
         (list (byte-object char-type 65) "#\\A")
         (list hello "\"hello\"") (list (exact->typed-rat -7/3) "-7/3")
@@ -128,7 +136,7 @@
 (check-render value-to-string
               (apply2 raw-make-object option-type
                       (apply2 raw-pair raw-false (delay (error 'unused-none)))) "NONE")
-(for ([n (in-list '(3 12 42))])
+(for ([n (in-list '(3 13 42))])
   (define tag (for/fold ([tag church-zero]) ([i (in-range n)])
                 (lazy-apply church-succ tag)))
   (check-render value-to-string

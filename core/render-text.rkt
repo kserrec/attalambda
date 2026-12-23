@@ -53,6 +53,8 @@
          raw-text-type-byte
          raw-text-type-option
          raw-text-type-map
+         raw-text-type-symbol
+         raw-text-symbol-open
          raw-text-list-open
          raw-text-list-close
          raw-text-map-open
@@ -119,6 +121,8 @@
 (define-function-name raw-text-type-byte |BYTE|)
 (define-function-name raw-text-type-option |OPTION|)
 (define-function-name raw-text-type-map |MAP|)
+(define-function-name raw-text-type-symbol |SYMBOL|)
+(define-function-name raw-text-symbol-open |SYMBOL(|)
 
 (define-function-name raw-text-list-open |[|)
 (define-function-name raw-text-list-close |]|)

@@ -6,11 +6,14 @@
          "render-numeric.rkt" "render-text.rkt")
 
 (provide raw-render-rat raw-render-bool raw-render-unit raw-render-byte
-         raw-render-char raw-render-string raw-render-enclose)
+         raw-render-char raw-render-string raw-render-symbol raw-render-enclose)
 
 ;; Raw renderers take unwrapped payloads and return canonical Char Lists.
 (def raw-render-enclose prefix contents suffix =
   ((raw-append prefix) ((raw-append contents) suffix)))
+
+(def raw-render-symbol chars =
+  (((raw-render-enclose raw-text-symbol-open) (raw-render-string chars)) raw-text-close))
 
 (def raw-render-bool payload =
   (((raw-if payload) raw-text-true) raw-text-false))
