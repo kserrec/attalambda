@@ -766,3 +766,43 @@ and the existing rules for synthetic nodes. Locate failures at the offending
 source and identify the failed rule or missing evidence. Do not invent a
 type to display a diagnostic. No syntax grants user code access to checker
 metadata or any host binding.
+
+---
+
+# Lisp Data Amendment (2026-12-23)
+
+This amendment extends the public spellings and type grammar only as
+follows. Preserve all previous bindings and reports on valid source.
+
+- In a type position `(Symbol)` is a nullary base type. Print it this way
+  in every static system. In a binder list such as `(type-lambda (Symbol) e)`,
+  the identifier still binds the variable `Symbol`. Bare `Symbol` in a type
+  remains a variable, including the System F error when free. A compound
+  `(Symbol A)` is invalid. Keep type constructors and variable identities
+  distinct throughout validation, substitution and printing.
+- Add the ordinary value bindings `make-symbol`, `symbol-name`, `symbol-eq`,
+  `symbol-to-string`, `is-symbol` and `is-list`. Use these spellings in
+  argument frames and `SYMBOL` for the runtime type name. No aliases or
+  type-name constants are added.
+- The source forms are `(quote d)`, `(quasiquote t)`, `(unquote e)` and
+  `(unquote-splicing e)`. The existing reader's apostrophe, backquote,
+  comma and comma-at have exactly the same binding behavior. Recognize
+  a form only when the head resolves to the corresponding language
+  syntax. The last two forms require the template context described in
+  the [core rules](01-greenfield-core-language.md#data-and-templates).
+  The four syntax bindings cannot be used as bare values.
+
+Respect local scope, sequential initializers, forward module definitions
+and previous interactive bindings. A shadowed call keeps its ordinary
+arguments and arity. A shadowed marker inside a template is ordinary
+data. A generated constructor retains its library identity even if the
+caller shadows its name. Reject malformed recognized forms and unsupported
+data in every mode before any program effects. Use the offending source
+span. No wrapper or escape can turn an expression into a declaration.
+
+Count one expression per term-level quotation or template, plus the
+ordinary expressions of each active operand. Inert data, structural
+markers and generated nodes add no counts. Retain offending subspans for
+diagnostics. Account for all obligations in the enclosing source judgment.
+Only live type syntax can trigger `Input: erased` in inference modes.
+Keep the existing file and shell protocols, statuses and isolation.

@@ -3,8 +3,9 @@
 ## Current work
 
 The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
-then user-defined macros and reusable modules. The first phase is a
-design review. The [project direction](#direction) applies to every phase.
+then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
+is specified. Implementation starts in L2.
+The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
 [0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
@@ -13,10 +14,11 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L1](#phase-l1--specify-data-and-binding-rules).**
-Start with the meaning of quoted data. The [design cases](docs/design/lisp.md)
-show what already works in 0.11.0 and what the proposed features would do.
-No new syntax, type, import authority or release follows from this plan.
+**Next when work resumes — [Phase L2](#phase-l2--represent-and-inspect-symbols).**
+Start with the private representation and tests for Symbol under the
+[Lisp Data amendments](docs/specifications/README.md#lisp-data-amendments-2026-12-23).
+Keep public bindings and checker support together in L3. The released
+language remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -98,21 +100,50 @@ runtime evaluator or access to the host language.
 
 #### Phase L1 — Specify data and binding rules
 
-- [ ] 1. Reproduce the [compatibility cases](docs/design/lisp.md#what-0110-already-accepts)
+- [x] 1. Reproduce the [compatibility cases](docs/design/lisp.md#what-0110-already-accepts)
   with the published binary and source launcher. Extend them to local,
   forward and interactive bindings, punctuation and non-ASCII names.
   Separate [behavior to preserve from newly accepted syntax](docs/design/lisp.md#compatibility-across-versions).
   Record outputs, reports and statuses for the bound and free uses of
   `Symbol` as well as valid and invalid calls to a user-defined `quote`.
-- [ ] 2. Settle the [data decisions](docs/design/lisp.md#data-decisions)
+  The [results](docs/design/lisp.md#compatibility-across-versions) include
+  a report checksum and the shell's behavior after redefinition.
+- [x] 2. Settle the [data decisions](docs/design/lisp.md#data-decisions)
   with a table for each proposed form. Give its grammar, scope, pure
   construction, result, errors, demand, checker rules and source counts.
   Include nested data, mixed Lists, name encoding, printed syntax and
   splice errors. Sketch the walker in L6 using only the proposed public
   operations. Give each valid form a hand-expanded counterpart.
-- [ ] 3. Record the agreed public type, tag, naming and static rules in
+  The [design](docs/design/lisp-data.md) includes the mixed tree and a
+  flat Symbol transformation that all three systems can check.
+- [x] 3. Record the agreed public type, tag, naming and static rules in
   the affected specifications. Check hashes, links and old reports.
   This phase changes documents only.
+  The [index](docs/specifications/README.md#lisp-data-amendments-2026-12-23)
+  records the before and after hashes. All three original files are
+  byte-for-byte prefixes of the amended specifications.
+
+**L1 verification, 2026-12-23.** Compared the installed 0.11.0 Linux
+command with source at `5a3feeb` on corrected Racket CS 9.3. Across 128
+cases, all 618 completed invocations on each path matched on stdout,
+stderr and status. These include four shell sessions, the System F
+comparison, the 20 [example reports](docs/static-checking-corpus.md)
+and ordinary List constructions for demand and Error behavior. Checked
+the two lengths with Strings standing in for symbol names. The restricted
+reader accepted six code blocks and 31 individual forms in the new design.
+Execution and checking of the new forms remain future work.
+
+One additional run on each path reached the 60-second observation
+limit. In q02, changing `(quote 4)` to `(quote 1 2)` tries to apply a
+Rat as a function. No runtime answer is claimed. The completed checks
+failed in `simple` and `hm` and were partial in System F. The valid
+two-argument definition is covered separately.
+
+`./run-all-tests.sh` passed all 110 files (27,204 reported tests),
+49 terminal tests, purity over 40 production files and the boundary
+check in 39m51s. The isolated copy matched every executable and test
+input. Verified the specification hashes and local links, including
+section anchors. Only documentation changed.
 
 #### Phase L2 — Represent and inspect symbols
 
@@ -363,7 +394,7 @@ On the unmodified executable and test sources at `8ccb1bf`, the isolated
 Racket CS 9.3 suite passed all 110 files (27,204 reported tests), 49
 terminal tests, purity over 40 production files and the boundary check
 in 37m53s. Verified the three specification hashes and retained the
-earlier plan sections verbatim. Phase L1 remains the first open phase.
+earlier plan sections verbatim. L1 was the first phase at that point.
 
 Review of `b7dd611` extended the comparison to 25 single-file cases,
 including type capture, shared input and cross-client type constraints.

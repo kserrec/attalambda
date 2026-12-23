@@ -822,3 +822,43 @@ during ordinary expansion. No check instantiates or evaluates user code,
 performs program effects, or consults a live interactive session.
 Maintain the exact source inventory and per-module boundary checks for
 any new helper. This amendment grants no blanket permissions.
+
+---
+
+# Lisp Data Amendment (2026-12-23)
+
+In accordance with section Q, extend the closed table by exactly one
+entry, `12 SYMBOL`. Its tag is the Church successor of the Map tag.
+All earlier assignments remain fixed and 3 stays retired. This supersedes
+earlier limits on tags and rendering solely for the new data type. Type
+annotations and their erasure still introduce no runtime values.
+
+A Symbol is the existing tagged object whose payload is the same
+canonical List of Char used as a String payload. Use the existing String
+literal construction for identifier bytes. Construction and name access
+replace only the outer tag. Use pure String equality on the payloads.
+No host interning, comparison, table, decoding or formatting may decide
+a program result. Use the shared curried checker for the four strict
+operations, including argument frames and exact absorption of remaining
+arguments on failure. The two tag predicates are pure observations
+on supported data. They add no new argument checker or function test.
+Extend the one pure renderer and existing type-name diagnostics.
+
+Lower each template List from right to left starting with `NIL`. Use
+`(cons value rest)` for each element and `(append e rest)` for each active
+splice, including the final one. A root insertion lowers directly to
+its operand. This construction fixes demand, sharing, argument order
+and Error frames. Preserve the original `cons` propagation of a head
+Error and the original `append` checks on both Lists. Include each live
+term exactly once. No construction step may evaluate an insertion.
+
+Apply one binding and depth interpretation to dependency collection,
+ordinary expansion, erasure and the validated source views. Only active
+operands resume expression processing. Retain their scopes, spans and
+dependencies. Inert names introduce no lexical
+dependency or declaration. Quoted type syntax imposes no annotation
+obligation. Checkers must never execute any source term.
+Use only the existing restricted reader and mechanical syntax expansion.
+All resulting computation still consists of variables, unary lambdas
+and applications. No additional reader authority, host capability, codec
+path, evaluation primitive or boundary exemption is granted.

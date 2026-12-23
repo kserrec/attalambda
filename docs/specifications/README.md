@@ -3,8 +3,9 @@
 The [Explicit System F amendments](#explicit-system-f-amendments-2026-12-22)
 shipped in [0.11.0](../releases/0.11.0.md). The [released API](../API.md)
 supports `simple`, `hm` (the default) and `system-f`.
-The [Lisp roadmap](../../PLAN.md#lisp-roadmap) describes proposed work.
-Its examples do not extend these specifications.
+The [Lisp Data amendments](#lisp-data-amendments-2026-12-23) specify
+symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-milestone-1--symbols-and-quotation).
+Implementation is pending. Later roadmap examples remain proposals.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -71,9 +72,9 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `2bec20bafacea3c8c2b0fd13af49be14ced50942f8ed113e5af26a20252b401a` |
-| `02-type-tags-and-absolute-lambda-purity.md` | `c15a2639a6f78491a28c0824a9c6a32bae47a0b18893386477e850b972da5089` |
-| `03-canonical-public-naming-and-host-isolation.md` | `aaad45dc39a93afb29c0038964d160ffb0bc1d09664151c1d6e762745bd8c172` |
+| `01-greenfield-core-language.md` | `3264351dc799b7b877aa75503f4eb54511a59bb3ea58f48571275d00e7372b98` |
+| `02-type-tags-and-absolute-lambda-purity.md` | `a472aba3be6c2bd967f369426764ea65cce4fe02ac364bf68cae34bd1d6007b6` |
+| `03-canonical-public-naming-and-host-isolation.md` | `43a2c503bbf3c036495c4bf29c0fc97b4adc0410b9e43923914545883834104f` |
 
 If a specification copy changes intentionally, update its hash here in the
 same commit and explain why.
@@ -230,3 +231,17 @@ tracks implementation separately.
 
 All three amendments preserve the earlier specification bytes. They
 authorize no additional runtime behavior, host operation or release.
+
+## Lisp Data amendments (2026-12-23)
+
+[Phase L1](../../PLAN.md#phase-l1--specify-data-and-binding-rules)
+specifies the [data forms and examples](../design/lisp-data.md).
+Each amendment preserves every earlier byte and takes precedence only
+within its stated scope. Nothing here adds a host operation or grants
+release authority.
+
+| Amendment | Scope | SHA-256 before amendment at `5a3feeb` |
+| --- | --- | --- |
+| [Core language](01-greenfield-core-language.md#lisp-data-amendment-2026-12-23) | Symbol contracts, data, template depth and static checking | `2bec20bafacea3c8c2b0fd13af49be14ced50942f8ed113e5af26a20252b401a` |
+| [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#lisp-data-amendment-2026-12-23) | Tag 12, byte names, pure construction, sharing and erasure | `c15a2639a6f78491a28c0824a9c6a32bae47a0b18893386477e850b972da5089` |
+| [Canonical naming](03-canonical-public-naming-and-host-isolation.md#lisp-data-amendment-2026-12-23) | Type spelling, public names, scope and source counts | `aaad45dc39a93afb29c0038964d160ffb0bc1d09664151c1d6e762745bd8c172` |

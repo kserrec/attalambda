@@ -2740,3 +2740,89 @@ The [acceptance examples](../design/system-f.md#acceptance-examples)
 illustrate the required distinctions. All other language rules, including
 permanent Lisp syntax, lazy untyped execution, runtime checks, and the
 existing effect boundary, remain in force.
+
+---
+
+# Lisp Data Amendment (2026-12-23)
+
+This amendment extends M4.1 by one public type, Symbol, and extends
+the printing, List construction and static rules only as specified here.
+The [worked examples](../design/lisp-data.md) give the required distinctions.
+Version 0.11.0 retains its released behavior.
+
+## Names as values
+
+A Symbol has a byte name. All String payloads are valid names, including
+the empty one. Equality compares exactly the bytes, independent of origin,
+scope and allocation. Preserve case and Unicode normalization differences.
+There is no implicit conversion between Symbols, Strings and other values.
+
+Use these complete catalog entries in all three systems. The two predicates
+have one library type parameter `a` subject to the existing data restriction.
+The new base type satisfies that restriction, including in containers.
+
+| Function | Input types in order | Result type |
+| --- | --- | --- |
+| `make-symbol` | `String` | `(Symbol)` |
+| `symbol-name` | `(Symbol)` | `String` |
+| `symbol-eq` | `(Symbol)`, `(Symbol)` | `Bool` |
+| `symbol-to-string` | `(Symbol)` | `String` |
+| `is-symbol` | `a` | `Bool` |
+| `is-list` | `a` | `Bool` |
+
+The first two preserve the name and are inverse on their domains.
+The renderer produces
+`SYMBOL(` followed by the existing quoted, byte-escaped String display
+of the name and a closing `)`. Use that exact text in generic and nested
+rendering, including `print`. Existing displays are unchanged. No output
+format becomes executable source.
+
+The predicates test only the outer tag. Every other supported data tag
+gives false. Both propagate an incoming Error unchanged. Neither admits
+arbitrary functions nor refines the type of a variable in a branch.
+Keep all data restrictions, partial contracts, currying and library
+instantiation rules.
+
+## Data and templates
+
+After the restricted reader, a datum is an identifier, a supported exact
+Rat, String or ASCII Char literal, or a finite proper List of data. Reject
+everything else. `(quote d)` takes exactly one datum. Convert each name to
+a Symbol with its decoded spelling encoded as UTF-8, including names such
+as `TRUE`, `NIL` and `lambda`. Preserve the ordinary literal values.
+Recursively construct Lists ending in the canonical `NIL`. Do not interpret
+any inner forms, including type or escape forms.
+
+`(quasiquote t)` accepts a template at depth one. Use the datum rules
+except for the following recognized heads. Each requires one operand.
+
+- A nested `quasiquote` preserves its name and processes its operand one
+  level deeper.
+- At depth greater than one, `unquote` and `unquote-splicing` preserve
+  their names and process their operands one level shallower. Rebuild
+  every retained marker as a two-element List.
+- At depth one, `(unquote e)` supplies the live expression `e`. This also
+  works at the template root. An active `(unquote-splicing e)` may occur
+  only as a direct element of an ordinary template List. Its value must
+  be a List. Insert its elements in order. An empty splice contributes
+  none. An inner `quote` in a template is ordinary data and does not
+  change depth.
+
+## Optional checking of data
+
+Check each constructed List as a homogeneous `list`. Each literal has its
+ordinary type and each inert identifier has type `(Symbol)`. Check every
+live operand in its original scope. A splice imposes the corresponding
+List input obligation of `append`. A proved non-List is a conflict.
+Ordinary element types and splice element types must agree at each level.
+Use the ordinary inference rules in `simple` and `hm`.
+
+In System F, establish each element or splice operand independently.
+Apply the existing nonempty `list` rule to the generated construction,
+including splices. Supply the common element type only to its generated
+`cons`, `append` and terminating `NIL`. An empty construction follows
+bare `NIL`. Do not specialize user references from sibling elements,
+silently widen mixed data, or infer an unproved operand from a result.
+Keep gaps, report every independent conflict and preserve verdict
+precedence. An active root insertion has the type of its operand.
+No static result changes what runs.

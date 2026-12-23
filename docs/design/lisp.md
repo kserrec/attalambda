@@ -1,7 +1,8 @@
 # Designing AttaLambda as a Lisp
 
-These are proposals and test cases for the [Lisp roadmap](../../PLAN.md#lisp-roadmap).
-The [specifications](../specifications/README.md) govern the language.
+The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
+[symbols and quotation](lisp-data.md). The [specifications](../specifications/README.md)
+cover this first milestone. Macros and modules remain proposals.
 The [API](../API.md) describes what 0.11.0 actually supports.
 
 A useful test of the design is whether a person can read a small program,
@@ -13,7 +14,7 @@ execution and what a checker still has to establish.
 
 ### 1. Look at an expression without running it
 
-**Proposed.** Imagine that `if-zero` chooses its second argument when the
+**Specified for L4.** Imagine that `if-zero` chooses its second argument when the
 first is zero. We can talk about that call before anyone defines it.
 
 ```lisp
@@ -22,13 +23,14 @@ first is zero. We can talk about that call before anyone defines it.
 (print (len call))
 ```
 
-The goal is to print `4`. Both `if-zero` and `tmp` are names stored as
+The program must print `4`. Both `if-zero` and `tmp` are names stored as
 data. Neither needs a binding. The first element is a symbol distinct
 from the String `"if-zero"`. The list contains both names and numbers.
-A checker that knows only homogeneous Lists cannot simply claim that all
-four elements have one of those types.
+All three checkers must reject it because they require every List element
+to have the same type.
 
-Now insert a value for `tmp` and the elements of a List for the last slot.
+**Specified for L5.** Insert a value for `tmp` and the elements of a List
+for the last slot.
 
 ```lisp
 #lang attalambda
@@ -146,32 +148,78 @@ and `syntax-rules`. Resolve forms by their bindings. The reader can already
 turn an apostrophe into a call to a user's `quote`. Reserving the word or
 rewriting punctuation before scope resolution would change old programs.
 
-The `Symbol` rows test two different obligations. A bound type variable
-must still work, and a previously free name must still produce its System F
-diagnostic. A distinct form such as `(Symbol)` occupies a source position
-that 0.11.0 rejects. Evaluate that option against the consistency of the
-existing type notation before adopting any spelling.
-
 ### Compatibility across versions
 
-Treat the table as observations of 0.11.0. Classify each case before
-implementing a new form.
+On 2026-12-23 the installed Linux x86-64 command and the source launcher
+at `5a3feeb` agreed on the table above and the cases below. Each file
+uses `#lang attalambda` on line 1, one space between forms on line 2 and
+a final newline. Use the names `q01.attl` through `q09.attl` in row
+order. The commands had identical output, diagnostics and exit status.
+Plain `--check` matched `--check=hm` byte for byte.
 
-- **Preserve existing programs.** For example, the local call
-  `(print (let ((quote (lambda ((: x Rat)) (add x 1)))) '4))` prints
-  `5` and passes all three checkers in 0.11.0. In the shell, enter
-  `(def quote (: x Rat) = (add x 1))`, then `(quote 4)` and `'4`
-  as separate entries. Both calls display `=> 5`.
-- **Preserve real errors.** In 0.11.0, `(def x = (quote x))` followed by
-  `(def quote a = a)` and `(print x)` is rejected as a recursive
-  definition in every mode. The forward binding makes the argument a
-  reference. Treating it as inert data would hide the cycle.
-- **Identify intentional changes.** Without a binding for `quote`, the
-  first row is a candidate for newly valid syntax. Record the expected
-  value, display and three verdicts in L1. The rejected `(Symbol)` type
-  may change only if that spelling is adopted. Keep the old rejection
-  for every unsupported shape. An existing static conflict in valid
-  source is different from a reader or expansion rejection.
+**Preserve ordinary calls.** A user binding wins, even for punctuation.
+The following are separate programs. The last three columns are statuses.
+
+| Forms | Run | Simple | HM | System F |
+| --- | --- | ---: | ---: | ---: |
+| `(print (let ((quote (lambda ((: x Rat)) (add x 1)))) '4))` | `5` | 0 | 0 | 0 |
+| `(def out = '4) (def quote x = (add x 1)) (print out)` | `5` | 0 | 0 | 2 |
+| `(def quote x = (add x 1)) (def λx = 4) (print 'λx)` | `5` | 0 | 0 | 2 |
+| `(def quote a b = (add a b)) (print (quote 1 2))` | `3` | 0 | 0 | 2 |
+| `(def quote (: x Rat) = (add x 1)) (print (quote 4))` | `5` | 0 | 0 | 0 |
+| `(def quote (: x Rat) = (add x 1)) (print (quote TRUE))` | `ERROR(add(arg1 expected RAT got BOOL))` | 1 | 1 | 1 |
+| `(def quote x = x) (print (quote))` | 65, invalid syntax at 2:25 | 65 | 65 | 65 |
+| `(def x = (quote x)) (def quote a = a) (print x)` | 65, recursive definition at 2:5 | 65 | 65 | 65 |
+
+The first row also works with `(quote 4)`. Replacing both occurrences of
+`λx` with `|a b|`, `||` or `|09|` gave the same results. Defining
+`quasiquote`, `unquote` and `unquote-splicing` like the unannotated
+`quote` above and printing `` (list `4 ,4 ,@4) `` gave `[5, 5, 5]` with
+statuses 0, 0, 2. Defining each of the [six new function names](lisp-data.md#symbol-operations)
+as a single-argument increment with a Rat annotation and calling each
+on 4 gave six 5s. Every checker passed.
+
+**Preserve the reports.** Entries give fully checked definitions and
+expressions, then the number of gaps and conflicts. A source rejection
+prints a diagnostic in place of a report. Both inference reports show
+`Input: erased` on the last four rows only.
+
+| Case | Simple and HM | System F | Key evidence |
+| --- | --- | --- | --- |
+| q02 and q03, user `quote` | 1/1, 9/9, 0, 0 | 0/1, 3/9, 2, 0 | Inferred `Rat -> Rat`. System F lacks the parameter annotation at 2:11 and a type argument for `print` at 2:27. |
+| q06, bound `Symbol` | 1/1, 7/7, 0, 0 | 1/1, 9/9, 0, 0 | Simple gives `Rat -> Rat`, HM gives `forall a. a -> a`, System F gives `(forall (a) (-> a a))`. |
+| q07, free `Symbol` | 1/1, 6/6, 0, 0 | 0/1, 1/6, 1, 1 | Same inference signatures as q06. System F reports `Unbound type variable Symbol.` at 2:12 and a gap at 2:26. |
+| Annotated `quote`, input 4 | 1/1, 9/9, 0, 0 | 1/1, 9/9, 0, 0 | System F establishes `(-> Rat Rat)`. |
+| Annotated `quote`, input TRUE | 1/1, 7/9, 0, 1 | 1/1, 6/9, 1, 1 | Rat required at 2:48. System F also lacks the type argument for `print` at 2:35. |
+
+To compare the full text, name the last two files `rescoped.attl` and
+`wrong.attl`. In table order, concatenate each file's run output and
+the reports for `simple`, `hm`, `system-f` and plain `--check`, keeping
+all bytes and adding no separators. The SHA-256 is
+`98d83a3ac66d2b858e39a1dfa10e522bb81f5903933d41890364605dafc33740`.
+All six files have empty stderr.
+
+**Interactive bindings.** With `--repl --no-history`, enter the annotated
+increment, then `(quote 4)`, then `'4`, then `:quit` on separate lines.
+Both calls display `=> 5` and the session exits 0. In another session
+define `out` as `'4` after the increment, redefine `quote` to add 2,
+then enter `out` and `'4`. Expect `=> 5` then `=> 6`. The earlier entry
+retains its binding. With the three other punctuation names defined as
+annotated increments, backquote, comma and comma-at applied to 4 each
+display `=> 5`. Both sessions also exit 0.
+
+**Intentional changes.** The [data amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
+admit previously rejected source.
+
+- In q01, `(print (quote x))` will print `SYMBOL("x")` and pass all
+  three checks. A fresh shell will display `=> SYMBOL("x")` for `'x`.
+  In 0.11.0 that entry reports an unknown `quote`.
+- In q08, `(Symbol)` at 2:12 will be a valid type. Execution will print
+  `4` and both inference systems will pass on the erasure. System F
+  will reject the Rat argument.
+
+Keep the old rejection for unsupported shapes. Never reinterpret an
+existing conflict or a missing annotation as new syntax.
 
 At the start of each milestone, keep the 0.11.0 cases and add the
 previous milestone's new programs and rejection cases. Compare the same
@@ -180,39 +228,13 @@ specific amendment so a new test expectation cannot mask a regression.
 
 ## Data decisions
 
-Settle each row in Phase L1. For every choice write down a valid example,
-a near miss, what the runner does and what each checker can establish.
-
-| Question | Starting proposal and decisive cases |
-| --- | --- |
-| What is a symbol? | A name as a value. Give equal names equal values regardless of where they were read. Keep syntax scopes separate. Test a same-spelling String, case, escaped names, empty names and names that look like numbers. |
-| How is it stored? | Consider a distinct tag with a pure name payload. Specify valid constructors, equality, accessors, checking, rendering and error text. The [public type set](../specifications/01-greenfield-core-language.md#m41-final-public-type-set) must be amended first. [Tag 3 stays retired](../specifications/02-type-tags-and-absolute-lambda-purity.md#q-canonical-tag-table-after-milestone-4). Never delegate equality to Racket. |
-| Which names round-trip? | The reader accepts identifiers such as `λx` while Char values have only 256 possibilities. Specify byte encoding and reversible escaping. Test spaces, separators, controls, quotes, backslashes and non-ASCII names. Reject unsupported input with its position. Never silently truncate or normalize names. |
-| What does quotation preserve? | Start with identifier names, supported literal values and finite proper Lists. `(quote ())` denotes the empty List. Decide explicitly how `(quote NIL)`, `(quote TRUE)`, nested quotes and reader abbreviations behave. Keep dotted pairs, host objects, reader directives and cyclic input outside the data grammar. |
-| What can be checked? | Compare `(quote (1 2))`, `(quote (x y))`, `(quote ())` and `(quote (add 1 2))` with their explicit constructions. Preserve the [homogeneous List contracts](../static-checking-contracts.md). Specify exactly when mixed data creates a conflict, when evidence is incomplete and how a tree walker inspects it. Do not assume a universal data type or silently widen `List`. |
-| How can a program inspect the tree? | The public `list-case` distinguishes an empty List from a populated one. Its input must already be a List. Specify how to distinguish a supported atom from a List before taking it apart. Compare small predicates with a data eliminator that calls a supplied function for each case. Require a pure implementation and honest types for every branch. |
-| What is live inside a template? | Track nesting depth. Only a matching escape exposes a term to evaluation, scope analysis, erasure and checking. Splicing contributes elements in a List position. Specify empty splices, invalid positions, malformed arities, a non-List and an Error. Preserve the demand of the equivalent pure construction. |
-| Can a name create a dependency? | In `(def tree = (quote tree))` the inner name should be inert. An active insertion of `tree` in its own definition must still trigger the cycle rule. A shadowing function named `quote` makes its argument a live expression. Test the same contrast with type syntax, including the report's `Input: erased` marker. |
-
-**Test the walker on a real transformation.** Replace every occurrence
-of the symbol `x` in `(quote (add x (mult x 2) "x" ()))` with `y`.
-The result should have the same data as `(quote (add y (mult y 2) "x" ()))`.
-Keep the String, number, nesting, empty List and original tree intact.
-Use the same traversal on a single atom and on a tree with no matches.
-Checking a mixed tree may expose a real limitation of a type system.
-Keep that result visible and give a homogeneous comparison that checks.
-
-Preserve the [existing List decisions](../../PLAN.md#deferred-list-cases).
-A quoted lambda expression is data. Inserting a live, untagged function
-into a container remains outside the supported data contract. Do not try
-to recognize arbitrary functions at runtime. Keep the existing propagation
-of an Error supplied to `cons` and the [printing limits](../raw-function-printing-contract.md).
-
-The ordinary value printer displays Lists with brackets. Specify separately
-whether and how to write a readable Lisp datum. Test any promised round trip
-by reading the result as **data**, including nested values and escapes.
-Preserve existing display output. A readable datum alone grants no
-permission to execute it.
+The [L1 design](lisp-data.md) specifies one new type, six functions and
+four forms. Follow the [name and display rules](lisp-data.md#names-and-display),
+[hand expansions](lisp-data.md#templates-by-hand) and
+[checker examples](lisp-data.md#what-the-checkers-see) through L2–L5.
+Use the [tree walker](lisp-data.md#walking-a-mixed-tree) first with
+explicit constructors and then with quotation. The [List decisions](../../PLAN.md#deferred-list-cases)
+and [printing limits](../raw-function-printing-contract.md) still apply.
 
 ## Macro decisions
 
