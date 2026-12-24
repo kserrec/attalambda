@@ -2,8 +2,10 @@
 
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
-The macro programs are acceptance cases for M2–M6. At the starting
-commit `2e96ba4`, the hand expansions run and the macro declarations do not.
+[M2](../../PLAN.md#phase-m2--match-patterns-and-expand-templates) implements
+[matching and substitution privately](../../ARCHITECTURE.md#private-macro-expansion).
+The hand expansions run today. The macro programs below are acceptance
+cases for frontend integration, execution, checking and the shell.
 
 ## Read a rule
 

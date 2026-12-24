@@ -414,6 +414,51 @@
       walk-quotation
       written-type
       zero?))
+    (macro-rules
+     "lang/macro-rules.rkt"
+     ((require (only-in racket/list drop last split-at-right)))
+     (provide compile-rule match-rule substitute-rule)
+     (- ... = => >= _ add1 and andmap append arg args atom axis binding build call
+      captures car cdr column column-parent columns compile-rule cond cons copy
+      count datum->syntax define define-values depth drivers drop else emit! env
+      eq? equal? extra fixed for for/fold for/list for/vector group group-columns
+      group-fixed group-repeated group-source group? hash-empty? hash-has-key?
+      hash-keys hash-ref hash-set hash-set! hasheq identifier? if in-list in-range
+      index input introduce item items key keys lambda last length let/ec list
+      literals make-hasheq map match match-rule memq mismatch name negative? next
+      not null? only-in origin owner pair? parent parse-piece part parts path
+      pattern pattern? piece pieces prefix provide quote racket/list
+      raise-syntax-error repeat? repeated require root? rows same-binding? selected
+      source split-at-right struct stx substitute-rule suffix syntax->list syntax-e
+      template unequal! unless values variable variable-name variable-owner
+      variable? variables vector-length vector-ref when))
+    (macro-expansion
+     "lang/macro-expansion.rkt"
+     ((require (only-in syntax/id-table make-immutable-bound-id-table
+                        bound-id-table-set bound-id-table-ref)
+               "macro-rules.rkt"))
+     (provide empty-scope bind-name binding-of
+              prepare-macros macro-unit-scope expand-macros)
+     (+ - ... <= = => > >= _ actual add add1 and argument atom base bind-name
+      binding binding-of bound-id-table-ref bound-id-table-set caddr cadr call
+      candidate captures car cddr cdr char->integer char? charge! child
+      compile-declaration compile-rule compiled cond cons context cost define
+      define-values definition depth depth-limit else emit! empty-scope env eq?
+      equal? exact? expand-macros expected expression extended fail for for-each
+      for/fold for/list form forms fresh gensym hash-has-key? hash-ref hash-set!
+      head header home id identifier? identity ids if in-list initial inner
+      introduce introduced items key lambda length let list* literal literals
+      macro-unit macro-unit-output macro-unit-rules macro-unit-scope
+      macro-unit-work make-hasheq make-immutable-bound-id-table
+      make-syntax-introducer map match-rule measure member memq message name names
+      not null? only-in or output output-limit pair pair? parents part parts
+      pattern pattern-size piece prepare-macros provide quote raise-syntax-error
+      rational? remaining replacement require result rule rule-fail rule-pattern
+      rule-pattern-size rule-source rule-template rule-template-size rules
+      same-binding? scope seen set! set-macro-unit-output! set-macro-unit-work!
+      size source spelling string? struct stx sub1 substitute substitute-rule
+      symbol->string syntax->list syntax-e syntax/id-table template template-size
+      try unit unless values visit void walk when work work-limit zero?))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))

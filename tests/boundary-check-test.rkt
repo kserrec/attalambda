@@ -146,6 +146,8 @@
     (static-frontend "runner/static/frontend.rkt")
     (static-data "lang/static-data.rkt")
     (static-source "lang/static-source.rkt")
+    (macro-rules "lang/macro-rules.rkt")
+    (macro-expansion "lang/macro-expansion.rkt")
     (static-types "runner/static/types.rkt")
     (static-proof "runner/static/proof.rkt")
     (static-substitution "runner/static/substitution.rkt")

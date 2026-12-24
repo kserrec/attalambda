@@ -4,7 +4,8 @@ The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
 [symbols and quotation](lisp-data.md). The [specifications](../specifications/README.md)
 cover this first milestone and the [macro design](hygienic-macros.md).
 The [API](../API.md) distinguishes the released 0.11.0 command from
-Lisp data on `main`. Macros await implementation. Modules remain a proposal.
+Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
+is private. Modules remain a proposal.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone

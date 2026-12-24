@@ -282,6 +282,28 @@ The two files in
 [`macros/`](macros) provide the smaller expansion machinery used by production
 modules. Their different lexical contexts are deliberate.
 
+### Private macro expansion
+
+The [M2 implementation](PLAN.md#phase-m2--match-patterns-and-expand-templates)
+has two private frontend helpers. Neither is imported by the public
+expander yet.
+
+- [Macro rules](lang/macro-rules.rkt) validates each pattern and template
+  together. A repeated pattern stores one row of captures per match.
+  Nested repetitions live in their enclosing row, including empty rows.
+  A template selects rows by index and rejects unequal lengths.
+- [Macro expansion](lang/macro-expansion.rkt) collects the keyword
+  bindings for a unit, matches calls before visiting their arguments
+  and enforces the [expansion limits](docs/design/hygienic-macros.md#limits-and-failures).
+  Each substitution gives template identifiers a fresh scope. It keeps
+  their definition-site bindings and copies caller syntax with its
+  original scope and source span. A trusted visitor chooses live
+  children and extends the binding table at each binder. The hygiene
+  tests use a second table for type names.
+
+These helpers manipulate syntax only. [M3](PLAN.md#phase-m3--resolve-generated-code)
+will supply the language-specific traversal and dependency checks.
+
 ### Quotation on the Lisp data branch
 
 The reader already supplies the long forms for apostrophe, backquote,

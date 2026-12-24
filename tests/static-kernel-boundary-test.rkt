@@ -1,13 +1,16 @@
 #lang racket/base
 (require rackunit racket/file racket/runtime-path "../tooling/check-boundaries.rkt")
 (define-runtime-path checker "../runner/static")
+(define-runtime-path language "../lang")
 
-(test-case "each exact kernel module rejects execution, I/O, and extra imports"
+(test-case "each macro and kernel helper rejects execution, I/O, and extra imports"
   (define directory (make-temporary-file "attalambda-static-kernel-boundary-~a" 'directory))
   (dynamic-wind
    void
    (lambda ()
-     (for ([entry '((static-types "types.rkt")
+     (for ([entry '((macro-rules "macro-rules.rkt")
+                    (macro-expansion "macro-expansion.rkt")
+                    (static-types "types.rkt")
                     (static-proof "proof.rkt")
                     (static-substitution "substitution.rkt")
                     (static-unification "unification.rkt")
@@ -23,8 +26,9 @@
                     (static-report "report.rkt"))])
        (define class (car entry))
        (define name (cadr entry))
+       (define base (if (memq class '(macro-rules macro-expansion)) language checker))
        (define original
-         (call-with-input-file (build-path checker name)
+         (call-with-input-file (build-path base name)
            (lambda (input) (parameterize ([read-accept-reader #t]) (read input)))))
        (define target (build-path directory name))
        (define (check datum)
@@ -32,6 +36,8 @@
          (file-boundary-violations target class directory))
        (check-equal? (check original) '() name)
        (for ([injected '((eval '(lambda (x) x)) (display "source output") (exit 0)
+                        (compile 1) (expand 1) (dynamic-require "program.rkt" #f)
+                        (define-syntax x (syntax-rules () ((_) 1)))
                         (print "source output") (read-line)
                         (getenv "ATTALAMBDA_TEST") (require racket/tcp)
                         (require "../../runtime/host.rkt") (provide eval))])

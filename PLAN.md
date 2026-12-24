@@ -23,10 +23,11 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M2](#phase-m2--match-patterns-and-expand-templates).**
-Implement [pattern matching and template substitution](docs/design/hygienic-macros.md#patterns-and-templates)
-privately on `milestone-lisp-macros`. Keep macro syntax private until
-execution and checking share the same validated expansion.
+**Next when work resumes — [Phase M3](#phase-m3--resolve-generated-code).**
+Connect the [private macro expander](ARCHITECTURE.md#private-macro-expansion)
+to the restricted frontend and dependency checks on `milestone-lisp-macros`.
+Keep this path private until execution and checking share the same
+validated expansion.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -363,15 +364,36 @@ check on corrected Racket CS 9.3 in 28m9s.
 
 #### Phase M2 — Match patterns and expand templates
 
-- [ ] 1. Implement the restricted declarative rules privately. Match
+- [x] 1. Implement the restricted declarative rules privately. Match
   literals by binding, retain the scopes of substituted expressions,
   give introduced binders fresh identities and preserve definition-site
   references. Distinguish [a name supplied by the caller](docs/design/lisp.md#binding-a-callers-name)
   from a private temporary. Do not expose a Racket transformer or evaluator.
-- [ ] 2. Test mismatch, ambiguous and repeated variables, empty and
+- [x] 2. Test mismatch, ambiguous and repeated variables, empty and
   mismatched repetitions, shadowing, capture in both directions and
   nested expansion. Bound cycles, depth and total output size even
   when a rule grows at every step. Fail deterministically.
+
+**M2 verification, 2026-12-24 UTC.** [Rule matching and substitution](lang/macro-rules.rkt)
+and [scoped expansion](lang/macro-expansion.rkt) operate on syntax only.
+A trusted visitor selects live children and supplies lexical bindings.
+The public expander, runtime and checkers do not yet import these helpers.
+
+All 24 focused tests passed. [Matching](tests/macro-expansion-test.rkt)
+includes 169 pairs of nested repetition shapes. [Hygiene](tests/macro-hygiene-test.rkt)
+covers shadowing, forward references, caller-supplied names, repeated
+binders, `type-lambda` and `forall`. [Limits](tests/macro-limits-test.rkt)
+cover all three inclusive bounds, shrinking and growing recursion,
+interrupts, failed matches and nested error locations. The two focused
+boundary suites passed 151 tests with both modules in the closed inventory.
+
+The 751 L7 commands and 282 additional M1 commands matched their
+recorded output, diagnostics and exit status byte for byte. M3 will
+resolve generated terms and their dependencies before public use.
+
+`./run-all-tests.sh` passed all 118 files (27,655 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 40m56s.
 
 #### Phase M3 — Resolve generated code
 
