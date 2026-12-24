@@ -281,15 +281,18 @@
       (define name (cadr parts))
       (macro-declaration (syntax-e name) (location name)
                          (map location (cddr (syntax->list (caddr parts)))))))
-  ;; Private terms needed by an exported macro receive an uninterned
-  ;; export name. Only the saved macro links can refer to it later.
+  ;; Racket's only-in requires interned export names. Reserve every
+  ;; public name before generating the hidden links for saved macros.
+  (define (private-name)
+    (define name (string->symbol (symbol->string (gensym 'private))))
+    (if (hash-has-key? (cadr program) name) (private-name) name))
   (define (visible? id)
     (or (not program)
-        (and (equal? (syntax-source id) (car program)) (memq (syntax-e id) (cadr program)))))
+        (and (equal? (syntax-source id) (car program)) (hash-has-key? (cadr program) (syntax-e id)))))
   (define exports
     (and program interaction
          (for/hasheq ([(form id) (in-hash values-by-form)])
-           (values id (if (visible? id) (syntax-e id) (gensym (syntax-e id)))))))
+           (values id (if (visible? id) (syntax-e id) (private-name))))))
   (define (saved-link id target)
     (if (and exports (syntax? target))
         (list (syntax-e id) (caddr interaction) (hash-ref exports target))

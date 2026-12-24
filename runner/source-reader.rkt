@@ -90,6 +90,14 @@
                  (memq (syntax-e (car forms)) '(on off)))
             (source-command name (eq? (syntax-e (car forms)) 'on) text)
             (invalid "expected :echo on or :echo off"))]
+       [(eq? name 'load-program)
+        (define (quoted-path? form)
+          (and (string? (syntax-e form))
+               (eq? (string-ref tail (sub1 (syntax-position form))) #\")))
+        (if (and (eq? (source-buffer-status arguments) 'complete)
+                 (andmap quoted-path? forms))
+            (source-command name (map syntax-e forms) text)
+            (invalid "expected :load-program followed by one or more quoted path strings"))]
        [(eq? name 'load)
         (if (and (string-prefix? tail "\"")
                  (eq? (source-buffer-status arguments) 'complete)

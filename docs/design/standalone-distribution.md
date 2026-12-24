@@ -13,9 +13,11 @@ and TCP address reuse. The [API reference](../API.md) describes the complete
 public surface. The [release ledger](#public-release-ledger) records the
 published artifacts.
 
-## Macro candidate builds
+<a id="macro-candidate-builds"></a>
 
-Build from a clean `milestone-lisp-macros` checkout using the same isolated
+## Module candidate builds
+
+Build from a clean `milestone-lisp-modules` checkout using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
 
@@ -41,7 +43,14 @@ and private temporary, a caller-supplied binder, a skipped branch and
 interactive redefinition. Temporary programs exercise type capture,
 caller and template diagnostics, failed entries, `:load`, `:reset` and
 all three expansion limits. The [verification phase](../../PLAN.md#phase-m6--verify-the-macro-candidate)
-records the clean build and relocation results separately.
+records the macro build and relocation results separately.
+
+For [P6](../../PLAN.md#phase-p6--verify-the-module-candidate), the
+consumer also extracts the [four program files](modules.md#four-files)
+from the guide. It runs the two clients together and independently,
+checks the program in every mode, changes a helper to produce a type
+conflict, and loads the program at the prompt. Module sources are
+temporary fixtures. The archive keeps its original example inventory.
 
 ## Current public support
 
@@ -101,7 +110,7 @@ built-ins. Version 0.11.0 adds `--check=system-f` for checking explicit
 type annotations. The inference systems check the erasure.
 Any other system name is command misuse (64).
 
-Each check form accepts exactly one source path and no accompanying flags. It uses
+In the published release each check form accepts exactly one source path and no accompanying flags. It uses
 the same source validation and restricted reader, then expansion-only type
 checking over the captured snapshot. It does not instantiate/evaluate the user
 module, perform program effects, consume answers, or access shell history.

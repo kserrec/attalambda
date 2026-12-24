@@ -2,8 +2,9 @@
 
 This reference covers AttaLambda 0.11.0 and marks additions available
 from source. [Symbols and quotation](#symbols-and-quotation) are on
-`main`. [Hygienic macros](#hygienic-macros) work in files and at the prompt
-on `milestone-lisp-macros`.
+`main` together with [hygienic macros](#hygienic-macros).
+[Modules and libraries](#modules-and-libraries) are available on
+`milestone-lisp-modules`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -42,7 +43,7 @@ From the extracted 0.11.0 archive:
 
 From a registered source checkout, the equivalent command is
 `racket runner/attalambda.rkt --check examples/hello.attl`.
-Exactly one path is accepted. The launcher accepts four spellings.
+Single-file checks take exactly one path. The launcher accepts four spellings.
 
 ```sh
 attalambda --check FILE.attl          # same as --check=hm
@@ -325,11 +326,47 @@ retain their UTF-8 byte encoding.
 contracts; they are not additional exported identifiers. Likewise, `value`
 and `function` denote parameters, not an Any or Function runtime type.
 
+## Modules and libraries
+
+**Available from source on `milestone-lisp-modules`.** Start with the
+[two-file example](../README.md#share-a-form-across-files) or the
+[four-file walkthrough](design/modules.md#four-files).
+
+```sh
+attalambda --program main.attl left.attl right.attl numbers.attl
+attalambda --check --program main.attl left.attl right.attl numbers.attl
+```
+
+The entry path comes first. Supply every reachable library once, in any
+order. Each file starts with `#lang attalambda` and has exactly one
+`(module name (import ...) (export ...) body ...)`. Both clauses are
+required. An import group such as `(numbers (rename if-zero choose))`
+selects an exported name and gives it a local spelling. Module names
+refer only to files you supplied. Imports never search the filesystem.
+
+A library contains only `def`, `rec` and `define-syntax` declarations.
+Export local definitions by name. Imports cannot be re-exported.
+Only the entry may include expressions. Missing, ambiguous or cyclic
+imports, duplicate names or files, unreachable files and malformed
+source fail before any expression runs. See the [scope and path rules](design/modules.md).
+
+Each definition is shared within one run. Each checker sees the whole
+program, including private and unused definitions, once. Use any
+[checker flag](#optional-static-checking) immediately before `--program`.
+The report lists the entry, modules and dependencies before the system
+line. It identifies definitions by file and gives macro call and rule
+locations. Status codes are the same as for a single file.
+
+At the prompt, `:load-program` takes one or more quoted paths in the
+same order. The program sees the public language and its own imports.
+Success replaces matching prompt names with the entry's exports.
+Other names and earlier captured bindings survive. Failure or interruption
+before publication leaves the old names in place. Already performed
+effects persist. See [interactive loading](design/modules.md#interactive-loading).
+
 ## Hygienic macros
 
-**Available from source on `milestone-lisp-macros`.** Use the
-[source setup](../README.md#run-it-from-source) with
-`--branch milestone-lisp-macros`. Declare a macro at the top level
+**Available from [source](../README.md#run-it-from-source) on `main`.** Declare a macro at the top level
 of a file or shell entry. Use it at the head of an expression.
 
 ```lisp
@@ -763,6 +800,7 @@ or persistent-history access.
 | `:help` | Show syntax, commands, and the automatic-printing limitation. |
 | `:names` | List sorted committed user names without demanding their values. |
 | `:load "path.attl"` | Validate and run a standalone file; publish its definitions after success. |
+| `:load-program "entry.attl" "lib.attl" ...` | Run a [program](#modules-and-libraries) and retain the entry’s exports. |
 | `:echo on` / `:echo off` | Enable or disable automatic expression-result observation. |
 | `:reset` | Discard definitions and close session resources; preserve echo and history preferences. |
 | `:quit` | End the shell with its current status. |

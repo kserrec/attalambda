@@ -7,7 +7,7 @@ then user-defined macros and reusable modules. The [data design](docs/design/lis
 is implemented on `main`, including file and interactive execution and
 all three optional checkers. The [macro design](docs/design/hygienic-macros.md)
 is also implemented on `main`. The [module design](docs/design/modules.md)
-tracks the third milestone.
+is implemented on `milestone-lisp-modules`.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -746,11 +746,29 @@ distribution examples.
 
 #### Phase P5 — Reuse libraries and prepare the candidate
 
-- [ ] 1. Test interactive loading, failed updates and retained bindings
+- [x] 1. Test interactive loading, failed updates and retained bindings
   against the agreed session policy. Keep plain `:load` working.
   Run two standalone clients of one library in fresh directories.
-- [ ] 2. Follow [candidate preparation](#candidate-preparation) with
+- [x] 2. Follow [candidate preparation](#candidate-preparation) with
   the library, clients and a separate entry file that uses both clients.
+
+**P5 verification, 2026-12-24 UTC.** `:load-program` runs against
+the public language and publishes only entry exports. Exercised reload,
+failed loads, reset, both terminal cancellation paths and each client
+alone in a fresh directory. A saved macro initially could not import
+a private term because Racket's `only-in` rejected uninterned exports.
+Private links now use fresh interned names disjoint from entry exports.
+Tests retain nested helpers across reloads and check prompt visibility.
+
+The README and guide examples ran through the source command. The
+[Linux installation test](tooling/test-linux-distribution.sh) now
+extracts the program from the installed guide. The 80 P1 compatibility
+invocations matched byte for byte. Of 1,366 previous invocations the
+only change was two new `:help` lines in one transcript. Another 133
+invocations covered 29 program and shell cases. Checked local links
+and specification hashes. All 127 test files passed (27,794 reported
+tests), plus 50 terminal tests, purity over 41 files and the boundary
+check in 32m23s. P6 verifies this commit from a clean checkout.
 
 #### Phase P6 — Verify the module candidate
 

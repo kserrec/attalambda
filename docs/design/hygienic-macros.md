@@ -2,7 +2,7 @@
 
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
-On `milestone-lisp-macros`, the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
+On `main`, the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
 serves file execution, all three file checkers and [interactive use](../API.md#hygienic-macros),
 including `:load`. The published 0.11.0 command predates macros.
 

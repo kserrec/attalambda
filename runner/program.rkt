@@ -3,10 +3,10 @@
 ;; The caller alone supplies filenames. A module name can only select
 ;; an already captured member of this program.
 (require "source-file.rkt" "source-reader.rkt")
-(provide read-program program? program-entry program-modules program-links
+(provide read-program program? program-entry program-modules program-links program-exports
          program-body program-problem? program-problem-path program-syntax-problem)
 
-(struct program source-buffer (entry modules links) #:transparent)
+(struct program source-buffer (entry modules links exports) #:transparent)
 (struct program-problem source-problem (path) #:transparent)
 (struct unit (name path imports exports body))
 (struct dependency (name items))
@@ -153,14 +153,15 @@
       (list (unit-path item) (syntax-e (unit-name item))
             (map (lambda (edge) (syntax-e (dependency-name edge))) (unit-imports item))
             (unit-exports item))))
-  (program 'complete "" forms #f #f #f (unit-path entry) modules links))
+  (program 'complete "" forms #f #f #f (unit-path entry) modules links
+           (for/hasheq ([name (in-list (unit-exports entry))]) (values name #t))))
 
 ;; Only inert data crosses into the expander. Never supply a Racket
 ;; require path, a session binding or an evaluator through this property.
 (define (program-body parsed body)
   (if (program? parsed)
       (syntax-property body 'attalambda-program
-                       (list (program-entry parsed) (cadddr (car (reverse (program-modules parsed))))
+                       (list (program-entry parsed) (program-exports parsed)
                              (program-links parsed)))
       body))
 

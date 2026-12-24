@@ -675,6 +675,38 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
             assert not failed.stdout and reason in failed.stderr, failed
     print("packaged_hygienic_macros=passed")
 
+    # Run the four files from the installed guide together and separately.
+    modules = guide.split("## Share a macro across files\n", 1)[1].split("\n## ", 1)[0]
+    filenames = ["numbers.attl", "left.attl", "right.attl", "main.attl"]
+    blocks = [x.split("\n```", 1)[0] + "\n" for x in modules.split("```lisp\n")[1:]]
+    assert len(blocks) == len(filenames)
+    for name, block in zip(filenames, blocks):
+        (work / name).write_text(block, encoding="utf-8")
+    inspect, load = [x.split("```", 1)[0].encode() for x in modules.split("```text\n")[1:]]
+    assert invoke(repl, 0, input=inspect).stdout == b'=> [SYMBOL("if-zero"), 0, 7, 9]\n'
+    program = ["--program", "main.attl", "left.attl", "right.attl", "numbers.attl"]
+    assert invoke(program, 0).stdout == b"[7, 8]"
+    default = invoke(["--check", *program], 0)
+    assert not default.stderr and b"main (main.attl) -> left, right" in default.stdout
+    assert invoke(["--check=hm", *program], 0).stdout == default.stdout
+    for flag in ("--check=simple", f):
+        report = invoke([flag, *program], 0)
+        assert b"Definitions: 5/5" in report.stdout and b"Expansions: 2" in report.stdout
+    for client, name, value in (("left", "first", b"7"), ("right", "second", b"8")):
+        entry = source(f"(module use (import ({client} {name})) (export) (print {name}))")
+        assert invoke(["--program", entry, client + ".attl", "numbers.attl"], 0).stdout == value
+    saved = invoke(repl, 0, input=load)
+    assert saved.stdout == b"[7, 8]\n=> [7, 8]\n", saved
+    assert saved.stderr == (b"Loaded program.\nUser definitions:\n  answers\n"
+                            b"Session reset.\nNo user definitions.\n"), saved
+    missing = invoke(["--program", "main.attl"], 65)
+    assert not missing.stdout and b"missing module" in missing.stderr
+    (work / "numbers.attl").write_text(blocks[0].replace("(eq n 0)", "(eq n TRUE)"))
+    for flag in ("--check", "--check=simple", f):
+        conflict = invoke([flag, *program], 1)
+        assert b"numbers.attl:" in conflict.stdout and b"[TYPE_CONFLICT]" in conflict.stdout
+    print("packaged_modules=passed")
+
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
                        '(print (sum (list 1 2 3)))')

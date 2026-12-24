@@ -91,6 +91,9 @@
      (for ([example (list (list repl-source 'repl
                                 '(((close-output-port program-output) (close-output-port input))
                                   ((session-names current) (load "native.rkt"))
+                                  ((read-program argument) (read-program source))
+                                  ((evaluate-entry current (read-program argument) void #:on-phase advance)
+                                   (evaluate-entry current parsed void #:on-phase advance))
                                   ((render-result current value) (read-source-entry input source))
                                   ((define persistent-history? (and interactive? history?))
                                    (define persistent-history? #t))
@@ -127,7 +130,7 @@
               ((list (if (program? parsed) (quote ()) imports) result-names name)
                (list (if (program? parsed) (quote ()) imports) result-names source-name))
               ((if (program? parsed) (quote ()) imports) imports)
-              ((symbol-interned? name) #t)
+              ((hash-has-key? (program-exports parsed) name) #t)
               ((hash-set bindings (car binding) binding) (hash-set bindings (car binding) forms))
               ((evaluate-entry current parsed void #:imports (quote ()) #:on-phase on-phase)
                (evaluate-entry current parsed void #:on-phase on-phase))

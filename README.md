@@ -33,11 +33,11 @@ This is a complete AttaLambda program:
 (stdout "Hello from AttaLambda.\n")
 ```
 
-On `main` you can [inspect a call without running it](#treat-a-program-as-data).
-On `milestone-lisp-macros` you can also [define a new expression form](#define-a-new-form)
-in a file or at the prompt. All three checkers understand files that use
-these forms. The public Linux download remains 0.11.0 and predates both
-additions.
+On `main` you can [inspect a call as data](#treat-a-program-as-data)
+and [define a new expression form](#define-a-new-form). On
+`milestone-lisp-modules` you can also [share it across files](#share-a-form-across-files).
+All three checkers understand these additions. The public 0.11.0
+Linux download predates them.
 
 ## Try it on Linux
 
@@ -190,8 +190,8 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The commands below use `main`, which includes symbols and quotation.
-To try macros too, use `--branch milestone-lisp-macros` in the clone
+The commands below use `main`, which includes symbols, quotation and macros.
+To try modules too, use `--branch milestone-lisp-modules` in the clone
 command.
 The full source suite and fresh public Linux download pass their tests,
 including terminal interaction and relocation. [HANDOFF.md](HANDOFF.md) records
@@ -222,7 +222,7 @@ the distribution notices. Python is test tooling only and is absent from the
 standalone archive.
 
 Start the source shell in a terminal with `racket runner/attalambda.rkt`.
-Type expressions without `#lang attalambda`; use `:help` for the six commands.
+Type expressions without `#lang attalambda`; use `:help` to list commands.
 Definitions stay lazy, and expression results print as `=> 5`, `=> TRUE`, or
 other canonical value displays. Use `:echo off` before evaluating raw functions:
 their printing behavior is unspecified. `--repl` explicitly permits redirected
@@ -260,7 +260,7 @@ covers quoting, templates and the six new operations on data.
 
 ## Define a new form
 
-Use the [source setup](#run-it-from-source) with `--branch milestone-lisp-macros`.
+Use the [source setup](#run-it-from-source).
 A macro is a rule for rewriting a call before the program runs. For
 example, suppose you want to give one value a local name.
 
@@ -280,6 +280,42 @@ the `#lang` line, then try `(bind-one (y 3) (mult y y))` to get `=> 9`.
 What if the macro needs a temporary name of its own? Try the
 [example with two names that coincide](docs/design/lisp.md#2-give-a-call-a-meaning)
 or see the [macro reference](docs/API.md#hygienic-macros).
+
+## Share a form across files
+
+Use the [source setup](#run-it-from-source) with `--branch milestone-lisp-modules`.
+Save this library as `bindings.attl`.
+
+```lisp
+#lang attalambda
+(module bindings
+  (import)
+  (export bind-one)
+  (define-syntax bind-one
+    (syntax-rules () ((_ (x value) body) (let ((x value)) body)))))
+```
+
+Save this entry as `main.attl`.
+
+```lisp
+#lang attalambda
+(module main
+  (import (bindings bind-one))
+  (export answer)
+  (def answer = (bind-one (y 3) (mult y y)))
+  (print answer))
+```
+
+```sh
+racket runner/attalambda.rkt --program main.attl bindings.attl
+racket runner/attalambda.rkt --check=system-f --program main.attl bindings.attl
+```
+
+The first command prints `9`. The second checks both files and gives a
+full pass. At the prompt, `:load-program "main.attl" "bindings.attl"`
+runs the program and makes `answer` available. The import stays local
+to the entry. Try [two clients of one library](docs/design/modules.md#four-files)
+or [compare all three checkers on a shared identity function](docs/design/lisp.md#sharing-during-checking).
 
 ## What makes AttaLambda unusual?
 
@@ -364,6 +400,7 @@ file/TCP payloads retain their existing representations.
 | [`runner/attalambda.rkt`](runner/attalambda.rkt) | File/shell selection and sanitized launcher diagnostics. |
 | [`runner/static/`](runner/static) | Private non-evaluating type inference, audited contracts, coverage, reports, and the optional checking command. |
 | [`runner/repl.rkt`](runner/repl.rkt) | Commands, original-input handoff, echo, and history lifecycle. |
+| [`runner/program.rkt`](runner/program.rkt) | Validates an explicit set of modules and resolves imports before expansion. |
 | [`runner/session.rkt`](runner/session.rkt) | Checked entry modules, binding snapshots, loads, and resource ownership. |
 | [`macros/`](macros) | The two trusted mechanical-expansion modules every production file compiles through. |
 | [`readers/`](readers) | One-way human-readable observation used outside production computation. |

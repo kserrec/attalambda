@@ -2,7 +2,7 @@
 
 ;; Private checked module execution. Source carries no runner lexical context.
 (require racket/promise racket/runtime-path "source-reader.rkt" "source-file.rkt"
-         (only-in "program.rkt" program? program-body program-syntax-problem)
+         (only-in "program.rkt" program? program-body program-exports program-syntax-problem)
          "../readers/string.rkt")
 
 (provide (struct-out session) (struct-out checked-entry) (struct-out session-exit)
@@ -110,8 +110,11 @@
     (define names (if phase-zero (map car (cdr phase-zero)) '()))
     (dynamic-require path #f)
     (checked-entry name
-                   (filter (lambda (name) (and (symbol-interned? name)
-                                               (not (memq name result-names)))) names)
+                   (filter (lambda (name)
+                             (if (program? parsed)
+                                 (hash-has-key? (program-exports parsed) name)
+                                 (not (memq name result-names))))
+                           names)
                    (filter (lambda (name) (memq name names)) result-names)
                    macros)))
 

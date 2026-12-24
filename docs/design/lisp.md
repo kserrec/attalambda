@@ -6,7 +6,7 @@ cover this first milestone and the [macro design](hygienic-macros.md).
 The [API](../API.md) distinguishes the released 0.11.0 command from
 Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
 works in files, at the prompt and in `:load` on `main`.
-The [module design](modules.md) specifies the third milestone.
+The [module design](modules.md) is implemented on `milestone-lisp-modules`.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone
@@ -17,7 +17,7 @@ execution and what a checker still has to establish.
 
 ### 1. Look at an expression without running it
 
-**Available on the candidate branch.** Imagine that `if-zero` chooses its second argument when the
+**Available on `main`.** Imagine that `if-zero` chooses its second argument when the
 first is zero. We can talk about that call before anyone defines it.
 
 ```lisp
@@ -52,7 +52,7 @@ and compare. No step evaluates the tree as a program.
 
 ### 2. Give a call a meaning
 
-**Available on the [macro branch](../API.md#hygienic-macros).** Use a small, declarative subset of [`syntax-rules`](hygienic-macros.md#patterns-and-templates).
+**[Available on `main`](../API.md#hygienic-macros).** Use a small, declarative subset of [`syntax-rules`](hygienic-macros.md#patterns-and-templates).
 Here the pattern gives names to three pieces of the call. The template
 says where each piece belongs. The helper and the temporary variable are
 deliberate tests of how names are resolved.
@@ -110,7 +110,7 @@ must lead to the right piece of source in each case.
 
 ### 3. Share the form
 
-**[Specified in P1](modules.md#four-files).** Use four files. The library exports `if-zero` and keeps
+**[Available on the module branch](modules.md#four-files).** Use four files. The library exports `if-zero` and keeps
 `zero?` private. Each client imports the library and exports a result.
 The entry file imports both clients and prints the results. Only the
 entry file contains top-level program expressions.
@@ -118,7 +118,7 @@ entry file contains top-level program expressions.
 | Client | Local bindings | Call | Expected result |
 | --- | --- | --- | --- |
 | Left | `tmp` is `7` and a local `zero?` always returns `FALSE` | `(if-zero 0 tmp 9)` | `7` |
-| Right | A local `zero?` always returns `TRUE` | `(if-zero 1 4 8)` | `8` |
+| Right | A local `zero?` always returns `TRUE` | `(choose 1 4 8)` | `8` |
 
 Run each client with its own entry file too. Remove the local `zero?`
 and try calling the private helper directly. That reference must fail
@@ -253,8 +253,7 @@ below applies to implementation and verification.
    syntax. Resolve names introduced by a template in its definition
    context. Give new local binders fresh identities on every expansion.
    Cover a macro shadowed by a local value, two invocations in one scope,
-   nested macros and a forward reference. Add private library helpers
-   when modules become available.
+   nested macros and a forward reference. Test private library helpers across modules.
    An ordinary runtime symbol carries no authority to create a binding.
 3. **Expansion.** Resolve declarations and scopes, expand active uses,
    check the resulting dependencies, then derive typed and erased views
@@ -336,15 +335,15 @@ Calling it to resolve imports would execute code during checking.
 
 - **Source selection.** Start with an explicit caller-selected set of
   files and one entry point. Source imports refer to logical names in
-  that set. Decide the exact invocation and module declarations in P1.
+  that set. See [the commands and declarations](modules.md#choosing-sources).
   A name cannot request an arbitrary path, search a directory, fetch a
   package or select a Racket module. Keep existing one-file commands intact.
 - **Validation.** Retain [source-file restrictions](../../runner/source-file.rkt)
   for every file, including the declaration, encoding, file kind, symlink
   and dotenv protections. Refuse excluded paths before opening them.
-  Define duplicate-file identity and alias handling. Read each source into
+  Reject repeated filesystem identities, including aliases. Read each source into
   one validated snapshot. Resolve the complete reachable graph before any
-  effects. Specify the treatment of extra, unreachable inputs.
+  effects. Reject extra, unreachable inputs.
 - **Linking.** Start with definitions and explicit exports in libraries,
   with program expressions in the entry file. Test two libraries with
   the same private name, ambiguous imports, missing exports, renaming,
@@ -358,8 +357,8 @@ Calling it to resolve imports would execute code during checking.
   once. Report both the failing source location and how the importing
   program depends on it. Check unused definitions in reachable modules.
 - **Lifetime.** Test lazy sharing during one run, isolation across runs,
-  shell reload, old closures and failed loads. Specify which changes become
-  visible together. An already performed external effect cannot be undone
+  shell reload, old closures and failed loads. Publish the entry’s exports
+  together on success. An already performed external effect cannot be undone
   by discarding the new bindings.
 
 ### Sharing at runtime
@@ -440,6 +439,7 @@ and expected results independently of the candidate implementation.
 | --- | --- |
 | Reading, completeness and restrictions | [Language reader](../../lang/reader.rkt), [runner reader](../../runner/source-reader.rkt), [source validation](../../runner/source-file.rkt) |
 | Scope, dependencies, unary expansion and erasure | [Expander](../../lang/expander.rkt), [source view](../../lang/static-source.rkt), [metadata validation](../../lang/static-data.rkt) |
+| Imports and sharing | [Graph](../../runner/program.rkt), [linker](../../lang/macro-source.rkt), [shared demand](../../tests/program-runtime-test.rkt) |
 | One snapshot and optional checking | [Frontend](../../runner/static/frontend.rkt), [contracts](../../runner/static/contracts.rkt), [coverage](../../runner/static/coverage.rkt), [reporting](../../runner/static/report.rkt) |
 | Values and observations | [Tags](../../core/tags.rkt), [shared runtime checker](../../core/typecheck.rkt), [renderer](../../core/render-value.rkt), [printing](../../core/to-string.rkt) |
 | Session behavior | [Session](../../runner/session.rkt), [interactive modules](../../tests/interactive-modules-test.rkt), [session tests](../../tests/interactive-session-test.rkt) |

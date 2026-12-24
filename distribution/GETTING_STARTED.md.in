@@ -175,6 +175,7 @@ they cannot be combined with a source filename.
 | `:help` | Show syntax and commands. |
 | `:names` | List committed user definitions without forcing their values. |
 | `:load "path.attl"` | Run a standalone file and publish its definitions after success. |
+| `:load-program "entry.attl" "lib.attl" ...` | Run the listed files together and retain only the entry’s exports. |
 | `:echo on` / `:echo off` | Enable or disable automatic expression-result display. |
 | `:reset` | Discard definitions and close resources; retain echo and history settings. |
 | `:quit` | End the shell. |
@@ -357,6 +358,109 @@ A unit can have at most 64 active calls, 1,048,576 units of expansion
 work and 65,536 emitted syntax nodes. A rule that calls itself forever
 reaches the depth limit. A failed expansion stops the entire entry or
 file before any of it runs. In file mode the exit status is 65.
+
+## Share a macro across files
+
+This candidate adds `--program`. The published 0.11.0 archive predates
+modules. To see the difference between data and code, try this at the
+prompt before creating any files.
+
+```text
+'(if-zero 0 7 9)
+:quit
+```
+
+The result is `[SYMBOL("if-zero"), 0, 7, 9]`. Quoting the call builds
+a List. To give the call meaning, save these four UTF-8 files in the
+same working directory. The first file, `numbers.attl`, exports a
+macro and keeps its helper private.
+
+```lisp
+#lang attalambda
+(module numbers
+  (import)
+  (export if-zero)
+  (def zero? (: n Rat) = (eq n 0))
+  (define-syntax if-zero
+    (syntax-rules ()
+      ((_ test yes no)
+       (let ((tmp test)) (if (zero? tmp) yes no))))))
+```
+
+Save this as `left.attl`. The caller's `tmp` is 7. The macro's own
+`tmp` holds the test value 0. Its reference to `zero?` still means
+the library helper, so the result is 7.
+
+```lisp
+#lang attalambda
+(module left
+  (import (numbers if-zero))
+  (export first)
+  (def first =
+    (let ((tmp 7) (zero? (lambda ((: n Rat)) FALSE)))
+      (if-zero 0 tmp 9))))
+```
+
+Save this as `right.attl`. This client calls the same macro `choose`.
+The test value is 1, so it selects 8.
+
+```lisp
+#lang attalambda
+(module right
+  (import (numbers (rename if-zero choose)))
+  (export second)
+  (def zero? (: n Rat) = TRUE)
+  (def second = (choose 1 4 8)))
+```
+
+Save the entry as `main.attl`. Only the entry may run top-level
+expressions. Each library may contain definitions and macro rules.
+
+```lisp
+#lang attalambda
+(module main
+  (import (left first) (right second))
+  (export answers)
+  (def answers = (list first second))
+  (print answers))
+```
+
+Run these commands from the directory with the files. Adjust the path
+to the executable if necessary.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --program main.attl left.attl right.attl numbers.attl
+@EXECUTABLE@ --check --program main.attl left.attl right.attl numbers.attl
+@EXECUTABLE@ --check=simple --program main.attl left.attl right.attl numbers.attl
+@EXECUTABLE@ --check=system-f --program main.attl left.attl right.attl numbers.attl
+```
+
+Execution prints `[7, 8]`. Each checker gives a full pass. Read the
+module list to follow the imports and the expansion report to find
+each caller and its selected rule. Try replacing `(eq n 0)` with
+`(eq n TRUE)`. Check again to see the error in the library. Restore
+the original helper before trying this at the prompt.
+
+```text
+:load-program "main.attl" "left.attl" "right.attl" "numbers.attl"
+:names
+answers
+:reset
+:names
+:quit
+```
+
+The load prints the program's output. Only `answers` joins the prompt,
+so entering it displays `=> [7, 8]`. Reset clears it. A failed load
+keeps the old bindings. Effects that already ran are permanent.
+
+List the entry first. Supply each reachable library exactly once, in
+any order. Imports select exported names from those files. They never
+look for files themselves. A missing module, duplicate binding, private
+import, cycle or unused file rejects the program before execution. The
+ordinary file restrictions and statuses apply to every file. The
+checker sees private and unused definitions too, and it never runs the
+program.
 
 ## Small Lisp sugar
 

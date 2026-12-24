@@ -539,7 +539,7 @@
       make-syntax-introducer map mark marker metadata module-begin name next not
       only-in or original ormap output pair pair? param parameter-name params
       parent part parts piece pieces preceding prepare-macro-forms prepare-macros
-      exports memq saved-link visible? prepared-exports
+      exports private private-name saved-link visible? prepared-exports
       prepared prepared-attach prepared-definitions prepared-forms prepared-imports
       prepared-macros previous provide quasiquote quote racket/list
       raise-syntax-error read-type read-type-binder rebuild rec record reference
@@ -555,7 +555,7 @@
     (program
      "runner/program.rkt"
      ((require "source-file.rkt" "source-reader.rkt"))
-     (provide read-program program? program-entry program-modules program-links
+     (provide read-program program? program-entry program-modules program-links program-exports
               program-body program-problem? program-problem-path program-syntax-problem)
      (#%app #%datum #%module-begin #%top : = >= add
       and append apply assoc at attalambda-program bind! binding
@@ -570,7 +570,7 @@
       lambda length links list local macro-keyword make-hasheq make-hasheqv
       make-syntax-introducer map memq message modules name names not
       or ordered pair? parse-source-buffer parsed parts path paths
-      program program-body program-entry program-links program-modules program-problem program-problem-path program-problem?
+      exports for/hasheq values program program-body program-entry program-exports program-links program-modules program-problem program-problem-path program-problem?
       program-syntax-problem program? provide quote raise raw read-program read-unit
       rec reject remote rename require reverse root scope
       selected selection selection-local selection-remote set! sorted source source-buffer

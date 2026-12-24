@@ -1915,6 +1915,7 @@
     eof-object? eq? error exn:fail:contract? exn:fail:read-srclocs exn:fail:read:eof?
     exn:fail:read? failure failure-result for/first form forms get-output-bytes help
     identifier? if in-range incomplete index input invalid lambda length let line load
+    load-program quoted-path? andmap map syntax-position
     location locations loop memq message name names next not null? off on only-in
     open-input-string open-output-bytes or output pair? parameterize parse-source-buffer
     parse-source-entry parsed pending port-count-lines! port-next-location position
@@ -1990,7 +1991,7 @@
 ;; Pin module construction/expansion as a whole: symbols alone cannot establish
 ;; that user syntax lost native lexical context or was checked before execution.
 (define session-vocabulary
-  '(run-program session-exit? session-exit-status only-in program? program-body program-syntax-problem exn:fail:syntax? symbol-interned?
+  '(run-program session-exit? session-exit-status only-in program? program-body program-exports program-syntax-problem exn:fail:syntax? hash-has-key?
     #%module-begin _ and assoc attalambda-interaction body car cdr checked-entry
     checked-entry-module-name checked-entry-result-names close-session complete cons
     macros or cadddr syntax->list attalambda-macros with-macros binding checked-entry-macros
@@ -2110,8 +2111,11 @@
        (define names (if phase-zero (map car (cdr phase-zero)) '()))
        (dynamic-require path #f)
        (checked-entry name
-                      (filter (lambda (name) (and (symbol-interned? name)
-                                                  (not (memq name result-names)))) names)
+                      (filter (lambda (name)
+                                (if (program? parsed)
+                                    (hash-has-key? (program-exports parsed) name)
+                                    (not (memq name result-names))))
+                              names)
                       (filter (lambda (name) (memq name names)) result-names)
                       macros))))
 
@@ -2168,7 +2172,7 @@
    (exact-language-violations path info 'racket/base 'unexpected-session-language)
    (exact-require-violations
     path info '((require racket/promise racket/runtime-path "source-reader.rkt" "source-file.rkt"
-                          (only-in "program.rkt" program? program-body program-syntax-problem)
+                          (only-in "program.rkt" program? program-body program-exports program-syntax-problem)
                           "../readers/string.rkt"))
     'invalid-session-imports)
    (exact-provide-violations
@@ -2247,15 +2251,21 @@
                              (fprintf error "  ~a\n" (format-user-name name)))))
                      (flush-output error)
                      'continue]
-                    [(load)
-                     (set! source (source-command-argument parsed))
+                    [(load load-program)
+                     (define argument (source-command-argument parsed))
+                     (define program? (eq? (source-command-name parsed) 'load-program))
+                     (set! source (if program? (car argument) argument))
                      (set! phase 'load)
+                     (define (advance next) (set! phase next))
                      (define result
-                       (load-source-file current source #:on-phase (lambda (next) (set! phase next))))
+                       (if program?
+                           (evaluate-entry current (read-program argument) void #:on-phase advance)
+                           (load-source-file current source #:on-phase advance)))
                      (when (source-problem? result) (raise result))
                      (set! phase 'command)
                      (prepare-ui)
-                     (display "Loaded source file.\n" error) (flush-output error)
+                     (display (if program? "Loaded program.\n" "Loaded source file.\n") error)
+                     (flush-output error)
                      'continue]
                     [(reset)
                      (set! phase 'reset)
@@ -2283,6 +2293,7 @@
     source-buffer-line source-buffer-message source-buffer-status source-command?
     source-problem source-problem? string->symbol unfinished-eof value version void
     when with-handlers
+    advance argument car only-in program? program-problem? program-problem-path read-program load-program
     case echo echo? help help-text names name null? for in-list session-names load load-source-file
     source-command-name source-command-argument result reset reset-session! quit
     string-append format-user-name define-values program-output result-output prepare-ui
@@ -2298,17 +2309,20 @@
   (append
    (exact-language-violations path info 'racket/base 'unexpected-repl-language)
    (exact-require-violations
-    path info '((require racket/runtime-path "source-reader.rkt" "source-file.rkt" "session.rkt" "diagnostics.rkt" "output.rkt" "history.rkt"))
+    path info '((require racket/runtime-path "source-reader.rkt" "source-file.rkt" "session.rkt" "diagnostics.rkt" "output.rkt" "history.rkt"
+                         (only-in "program.rkt" read-program program-problem? program-problem-path)))
     'invalid-repl-imports)
    (exact-provide-violations path info '(provide run-repl) 'invalid-repl-exports)
    (if (equal? (filter-map top-level-binding-name forms) '(editor-index help-text run-repl))
        '() (list (violation path 'invalid-repl-definitions 'module)))
    ;; `load` is a command label only; pin its case context as well as its count.
    (if (and (= (datum-occurrence-count expected-repl-commands forms) 1)
-            (= (count (lambda (name) (eq? name 'load)) symbols) 2))
+            (= (count (lambda (name) (eq? name 'load)) symbols) 2)
+            (= (count (lambda (name) (eq? name 'evaluate-entry)) symbols) 2)
+            (= (count (lambda (name) (eq? name 'read-program)) symbols) 2))
        '() (list (violation path 'invalid-repl-command-dispatch 'load)))
    (for/list ([operation '(current-input-port current-output-port current-error-port
-                                             read-source-entry open-session evaluate-entry render-result
+                                             read-source-entry open-session render-result
                                              make-shell-output terminal-port? close-output-port break-enabled
                                              byte-ready? dynamic-require define-runtime-module-path-index
                                              read-history write-history remember-history session-completion-names)]

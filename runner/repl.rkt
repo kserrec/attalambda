@@ -3,7 +3,7 @@
 ;; Shell control flow stays outside each cancellable language entry.
 (require racket/runtime-path
          "source-reader.rkt" "source-file.rkt" "session.rkt" "diagnostics.rkt" "output.rkt"
-         "history.rkt")
+         "history.rkt" (only-in "program.rkt" read-program program-problem? program-problem-path))
 (provide run-repl)
 (define-runtime-module-path-index editor-index "editor.rkt")
 
@@ -16,6 +16,8 @@
    ":help                 Show this help\n"
    ":names                List user definitions and macros\n"
    ":load \"path.attl\"     Execute a standalone file and retain its definitions\n"
+   ":load-program \"entry.attl\" \"lib.attl\" ...\n"
+   "                      Run a program and retain the entry's exports\n"
    ":echo on / :echo off   Enable or disable automatic result printing\n"
    ":reset                Discard definitions and close session resources\n"
    ":quit                 End the session\n"
@@ -101,7 +103,9 @@
                                     (recover (source-problem 'interrupted "entry interrupted" #f #f) source)
                                     130))]
                   [source-problem? (lambda (problem)
-                                     (set! failed? #t) (recover problem source))]
+                                     (set! failed? #t)
+                                     (recover problem (if (program-problem? problem)
+                                                          (program-problem-path problem) source)))]
                   [exn:fail? (lambda (failure)
                                ;; A failed shell stream cannot support another entry.
                                ;; Parse problems and language exceptions have their
@@ -141,15 +145,21 @@
                              (fprintf error "  ~a\n" (format-user-name name)))))
                      (flush-output error)
                      'continue]
-                    [(load)
-                     (set! source (source-command-argument parsed))
+                    [(load load-program)
+                     (define argument (source-command-argument parsed))
+                     (define program? (eq? (source-command-name parsed) 'load-program))
+                     (set! source (if program? (car argument) argument))
                      (set! phase 'load)
+                     (define (advance next) (set! phase next))
                      (define result
-                       (load-source-file current source #:on-phase (lambda (next) (set! phase next))))
+                       (if program?
+                           (evaluate-entry current (read-program argument) void #:on-phase advance)
+                           (load-source-file current source #:on-phase advance)))
                      (when (source-problem? result) (raise result))
                      (set! phase 'command)
                      (prepare-ui)
-                     (display "Loaded source file.\n" error) (flush-output error)
+                     (display (if program? "Loaded program.\n" "Loaded source file.\n") error)
+                     (flush-output error)
                      'continue]
                     [(reset)
                      (set! phase 'reset)

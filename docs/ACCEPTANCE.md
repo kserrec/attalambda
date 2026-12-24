@@ -7,9 +7,25 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Modules and libraries
+
+The [module candidate](design/modules.md) is on `milestone-lisp-modules`.
+[Graph tests](../tests/program-test.rkt) cover source identity, snapshots,
+exports, cycles and errors before demand. [Runtime tests](../tests/program-runtime-test.rkt)
+compare shared and independent reads and verify that unused definitions
+remain lazy. [Checker tests](../tests/program-check-test.rkt) distinguish
+shared from separate type constraints under all three systems, in both
+import orders. [Shell tests](../tests/program-shell-test.rkt) exercise
+private helpers, retained bindings, independent clients and failed loads.
+The [terminal tests](../tests/interactive_pty.py) interrupt a load before
+publication. The [fresh install](../tests/runner-test.rkt) exercises
+the public launcher. The [Linux consumer](../tooling/test-linux-distribution.sh)
+uses the actual guide examples before and after relocation. See
+[P6](../PLAN.md#phase-p6--verify-the-module-candidate) for build evidence.
+
 ## Hygienic macros
 
-The [macro rules](design/hygienic-macros.md) apply on `milestone-lisp-macros`.
+The [macro rules](design/hygienic-macros.md) apply on `main`.
 The [file tests](../tests/macro-program-test.rkt) compare handwritten
 and generated programs, including term and type capture and the exact
 order of reads. The [checking tests](../tests/macro-check-test.rkt)

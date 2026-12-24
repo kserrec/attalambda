@@ -282,9 +282,35 @@ The two files in
 [`macros/`](macros) provide the smaller expansion machinery used by production
 modules. Their different lexical contexts are deliberate.
 
+### Program linking
+
+The [program reader](runner/program.rkt) takes the entry and a finite
+list of library paths from the caller. It validates and snapshots each
+file once. Import edges refer to module names in that set. A depth-first
+walk checks reachability and cycles and orders dependencies before
+clients. Each file has a distinct syntax scope. A link maps a local
+name and source file to the defining name and source file.
+
+The [language expander](lang/expander.rkt) resolves value and macro
+references in those scopes. The combined body has one lazy definition
+per binding. No module object, lookup operation or type witness enters
+the lambda terms. The checker expands the same unit in a fresh namespace
+and attributes each judgment and rule to its original file. It infers
+with one constraint environment across client uses. See the
+[shared identity test](tests/program-check-test.rkt).
+
+The launcher runs a program in a fresh [session](runner/session.rkt).
+`:load-program` uses the current session with an empty list of prior
+imports. It publishes only explicit entry exports after demand succeeds.
+A saved rule can need an unexported term in a later interaction.
+Private terms receive fresh internal module names disjoint from the
+entry exports. Racket's `only-in` can import these interned names under
+private scopes. The shell filters them out of its binding table before
+publication. See [retained helper tests](tests/program-shell-test.rkt).
+
 ### Private macro expansion
 
-On `milestone-lisp-macros`, files, [interactive entries](runner/session.rkt),
+Files, [interactive entries](runner/session.rkt),
 `:load` and the [checking frontend](runner/static/frontend.rkt) use the same
 [language expander](lang/expander.rkt).
 The expander collects ordinary definitions first. A value named
@@ -414,8 +440,7 @@ for executable embedding. The embedded language initializes once in the
 executable's namespace so Racket can transfer its declarations and shared
 cross-phase-persistent primitives. This unused origin graph opens no resources
 and captures no program ports. Fresh session namespaces instantiate their own
-ordinary language modules and host registries; packaging verification is still
-open. The fixed `racket/runtime-config` declaration and public-name mapping also
+ordinary language modules and host registries. The fixed `racket/runtime-config` declaration and public-name mapping also
 transfer into each embedded session for Racket's generated entry scaffolding.
 There is no blanket permission for arbitrary runner imports or native
 computation. Completion combines actual public exports with committed names,

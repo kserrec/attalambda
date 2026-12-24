@@ -1,5 +1,8 @@
 # Modules and libraries
 
+The candidate on `milestone-lisp-modules` implements this design.
+The published 0.11.0 command predates modules.
+
 The [third Lisp milestone](../../PLAN.md#lisp-milestone-3--modules-and-libraries)
 lets two clients use one definition or one macro. The caller chooses
 the files. The program says which **names** it needs from those files.

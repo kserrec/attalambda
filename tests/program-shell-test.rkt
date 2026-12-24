@@ -1,0 +1,90 @@
+#lang racket/base
+(require rackunit racket/string "helpers/program.rkt" "../runner/repl.rkt")
+
+(define (transcript lines expected status)
+  (define out (open-output-string))
+  (define err (open-output-string))
+  (define result
+    (parameterize ([current-input-port (open-input-string (string-join lines "\n" #:after-last "\n"))]
+                   [current-output-port out] [current-error-port err])
+      (run-repl "test" #f)))
+  (define messages (get-output-string err))
+  (check-equal? result status messages)
+  (check-equal? (get-output-string out) expected messages)
+  messages)
+
+(define command ":load-program \"entry file.attl\" \"shared.attl\"")
+(define (files offset)
+  (list
+   (list "entry file.attl"
+         (format "(module main (import (lib (rename plus apply-plus))) (export result bump)
+                    (def private = ~a) (def result = (apply-plus private))
+                    (define-syntax bump (syntax-rules () ((_ n) (apply-plus (add private n))))))"
+                 offset))
+   (list "shared.attl"
+         "(module lib (import) (export plus) (def private = 1)
+            (define-syntax helper (syntax-rules () ((_ x) (add private x))))
+            (define-syntax plus (syntax-rules () ((_ x) (helper x)))))")))
+
+(test-case "loads preserve exported closures and macro links, hide private terms, and reset"
+  (with-files
+   (files 4)
+   (lambda ()
+     (write-module "again.attl" (cadar (files 10)))
+     (write-module "ordinary.attl" "(def prior = 6)")
+     (define messages
+       (transcript
+        (list ":load \"ordinary.attl\"" command ":names" "result" "(bump 2)"
+              "(def old x = (bump x)) (define-syntax saved (syntax-rules () ((_ x) (bump x))))"
+              "(def private = 99) (def helper x = 0)"
+              ":load-program \"again.attl\" \"shared.attl\""
+              "(list prior result (old 2) (saved 2) (bump 2) private)"
+              ":reset" ":names" ":quit")
+        "=> 5\n=> 7\n=> [6, 11, 7, 7, 13, 99]\n" 0))
+     (check-equal? messages
+                   (string-append "Loaded source file.\nLoaded program.\n"
+                                  "User definitions:\n  bump\n  prior\n  result\n"
+                                  "Loaded program.\nSession reset.\nNo user definitions.\n")))))
+
+(test-case "the public language is the only starting scope, failures preserve previous exports"
+  (with-files
+   (files 4)
+   (lambda ()
+     (write-module "bad.attl"
+                   "(module bad (import) (export bump result)
+                       (def result = 0) (def bump x = 0) (stdout \"skip\") prior)")
+     (define messages
+       (transcript (list "(def prior = 3)" command ":load-program \"bad.attl\""
+                         ":load-program \"entry file.attl\"" ":load-program \"missing.attl\""
+                         "private" "(list result (bump 1) prior)" ":quit")
+                   "=> [5, 6, 3]\n" 1))
+     (for ([pattern '(#rx"bad.attl:3:.*prior" #rx"entry file.attl:2:.*missing module"
+                      #rx"missing.attl" #rx"unknown AttaLambda name: private")])
+       (check-regexp-match pattern messages)))))
+
+(test-case "a shared lazy input remains shared after publication"
+  (with-files
+   (read-files #t #f)
+   (lambda ()
+     (write-module "main.attl" "(module main (import (a left) (b right)) (export both)
+                                   (def both = (list left right)) (print left))")
+     (check-equal?
+      (transcript (list ":load-program \"main.attl\" \"a.attl\" \"lib.attl\" \"b.attl\""
+                        "first" "both" "(read-line UNIT)" "second" ":quit")
+                  (string-append "OK(SOME(\"first\"))\n=> [OK(SOME(\"first\")), OK(SOME(\"first\"))]\n"
+                                 "=> OK(SOME(\"second\"))\n") 0)
+      "Loaded program.\n"))))
+
+(test-case "two independent clients in fresh directories each need only their own imports"
+  (for ([client '("left" "right")] [name '("first" "second")] [answer '("7" "8")]
+        [file (in-list (cdr example-files))])
+    (with-files
+     (list file (list-ref example-files 3))
+     (lambda ()
+       (write-module "main.attl" (format "(module main (import (~a ~a)) (export) (print ~a))"
+                                        client name name))
+       (check-equal?
+        (transcript (list (format ":load-program \"main.attl\" \"~a.attl\" \"numbers.attl\"" client)
+                          ":names" ":quit")
+                    answer 0)
+        "Loaded program.\nNo user definitions.\n")))))

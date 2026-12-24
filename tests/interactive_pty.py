@@ -1034,6 +1034,9 @@ class CLIProbe(CLIEnvironment):
         self.check_entry_cancellation(advanced=False)
 
     def check_entry_cancellation(self, *, advanced):
+        program = Path(self.home.name) / "blocked program.attl"
+        program.write_text('#lang attalambda\n(module p (import) (export old) (def old = 2) '
+                           '(stdout "blocked\\n") (read-line UNIT))\n')
         loaded = Path(self.home.name) / "blocked load.attl"
         loaded.write_text('#lang attalambda\n(stdout "loading\\n")\n(read-line UNIT)\n(def ghost = 2)\n')
         with Terminal(self.command + ["--no-history"],
@@ -1049,6 +1052,7 @@ class CLIProbe(CLIEnvironment):
                 (b'(rec spin n = (if (is-ok (stdout "running\\n")) (spin n) n)) (spin UNIT)\r', b"running\r\n"),
                 (b'(rec raw n = (if (is-ok (stdout "rendering\\n")) (raw n) n)) raw\r', b"rendering\r\n"),
                 ((':load ' + json.dumps(str(loaded)) + '\r').encode(), b"loading\r\n"),
+                ((':load-program ' + json.dumps(str(program)) + '\r').encode(), b"blocked\r\n"),
             ]
             for index, (source, reached) in enumerate(entries):
                 terminal.send(source)

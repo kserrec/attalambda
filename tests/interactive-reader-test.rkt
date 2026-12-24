@@ -104,7 +104,7 @@
                  (read-source-entry (open-input-bytes #"1") 'repl:3)) "1")
   (check-true (eof-object? (read-source-entry (open-input-bytes #"") 'repl:4))))
 
-(test-case "six commands have exact inert arguments"
+(test-case "seven commands have exact inert arguments"
   (for ([space '(#\u00a0 #\u2003 #\u2028 #\u3000)])
     (check-equal? (source-command-name
                    (parse-source-entry 'repl (format "~a:quit~a" space space))) 'quit)
@@ -121,7 +121,12 @@
   (check-equal? (source-command-argument
                  (parse-source-entry 'repl ":load \"~/$(literal) a.attl\""))
                 "~/$(literal) a.attl")
-  (for ([text '(":" ":unknown" ":echo" ":echo ON" ":echo 'on" ":echo on off"
+  (check-equal? (source-command-argument
+                 (parse-source-entry 'repl ":load-program \"日 a.attl\" \"b.attl\""))
+                '("日 a.attl" "b.attl"))
+  (for ([text '(":load-program" ":load-program x" ":load-program \"a.attl\" b"
+                ":load-program \"unfinished" ":load-program \"a\" #<<END\nb.attl\nEND\n"
+                ":" ":unknown" ":echo" ":echo ON" ":echo 'on" ":echo on off"
                      ":load file.attl" ":load \"x\" \"y\"" ":load \"unfinished"
                      ":load #<<END\nx.attl\nEND\n" ":quit (stdout \"no\")"
                      ":load \"x.attl\" #reader \"missing.rkt\"")])
