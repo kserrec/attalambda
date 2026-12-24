@@ -15,9 +15,13 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L7](#phase-l7--verify-the-data-candidate).**
-Verify the clean L6 checkout and relocated Linux build. The released
+**Lisp data candidate verified through [L7](#phase-l7--verify-the-data-candidate).**
+The seven phases are complete on `milestone-lisp-data`. The released
 language remains [0.11.0](docs/releases/0.11.0.md).
+
+**Next when work resumes — [Phase M1](#phase-m1--specify-a-small-macro-language).**
+Start the macro design on a separate branch after Kyle approves merging
+the data milestone and it lands on `main`.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -273,10 +277,50 @@ check on corrected Racket CS 9.3 in 28m28s.
 
 #### Phase L7 — Verify the data candidate
 
-- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+- [x] 1. Run the [clean build and installation checks](#candidate-verification)
   on the L6 commit. Include quoted type syntax and a live insertion.
-- [ ] 2. Record the tested commit and results. Carry the data cases
+- [x] 2. Record the tested commit and results. Carry the data cases
   forward as regression tests for macros and modules.
+
+**L7 verification, 2026-12-24 UTC.** Built the Linux x86-64 candidate
+from a clean checkout of L6, `846d2ead1cbd51db1d1a5e0f2ebbef1ec95b173e`,
+using corrected Racket CS 9.3. The manifest matched that commit and
+reported a clean tree. The archive was 20,055,446 bytes. Its sibling
+`SHA256SUMS` verified the digest
+`3508bc4599745c58b3f553005b3710e027f76b9cb72fb4c0f1db9920f0505018`.
+This unpublished build keeps the 0.11.0 label and filename. It has its
+own checksum, separate from the [public release](docs/releases/0.11.0.md).
+
+The [installation tests](tooling/test-linux-distribution.sh) passed
+in isolated Ubuntu 24.04 without system Racket or raco, before and after
+moving the installation. Each path passed the guide, Lisp data examples,
+static checks, input and snapshot transcripts and 25 terminal tests.
+
+Compared 751 invocations on each of three paths using the same relative
+source paths. Source, installed and relocated commands agreed byte for
+byte on stdout, stderr and exit status for 157 fixtures, including seven
+shell sessions. The 29 added fixtures account for 133 invocations.
+They include the two tree constructions, binding collisions, nested
+templates, shared and separate reads, invalid source and recovery.
+In the comparison of quoted and inserted type syntax, the inference
+systems reported erasure only for the live insertion.
+
+Of the 618 completed 0.11.0 comparisons from L1, 557 were identical.
+All differences involved previously rejected input. Forty file commands
+now accept the new forms for execution or checking. Twenty still reject
+misplaced escapes, improper data or incorrect arity with status 65 and
+a syntax diagnostic. One shell session now accepts the initial `'x` and
+still prints 5 and 6 after the two user definitions. The timed-out L1
+runtime case remains outside these counts.
+
+Retain the [data regression tests](docs/ACCEPTANCE.md#lisp-data-candidate)
+and [compatibility cases](docs/design/lisp.md#compatibility-across-versions)
+through macro expansion and module imports. This verification commit
+changes documentation only. No merge, release or site update is included.
+
+`./run-all-tests.sh` passed all 115 files (27,631 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 40m10s.
 
 ### Lisp milestone 2 — Hygienic macros
 
