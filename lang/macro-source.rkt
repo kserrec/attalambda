@@ -279,5 +279,6 @@
                 (define items (syntax->list piece))
                 (when items (for-each visit items)))
               (for-each visit expanded)
-              (macro-view view metadata (map (lambda (finish) (finish)) (reverse uses))
-                          count (reverse emitted) (reverse retained)))))
+              (record-macro-view forms view metadata
+                                 (map (lambda (finish) (finish)) (reverse uses))
+                                 count (reverse emitted) (reverse retained)))))

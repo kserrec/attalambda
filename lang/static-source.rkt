@@ -46,9 +46,11 @@
   (or (syntax-property stx location-key) (original-location stx)))
 (define (original-location stx)
   (define source (syntax-source stx))
-  (source-location (cond [(path? source) (path->string source)]
-                         [(symbol? source) (symbol->string source)]
-                         [(string? source) source] [else #f])
+  (define name
+    (cond [(path? source) (path->string source)]
+          [(symbol? source) (symbol->string source)]
+          [(string? source) source] [else #f]))
+  (source-location (and name (string->immutable-string name))
                    (syntax-line stx) (syntax-column stx)
                    (syntax-position stx) (syntax-span stx)))
 

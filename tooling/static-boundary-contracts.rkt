@@ -381,6 +381,7 @@
       splice-value
       splice?
       static-source
+      string->immutable-string
       string->symbol
       string?
       struct
@@ -478,12 +479,13 @@
                "static-data.rkt" (only-in "static-source.rkt" location parameter-name)))
      (provide (struct-out macro-view) (struct-out macro-declaration)
               (struct-out macro-use) (struct-out macro-capture) (struct-out expansion-site)
-              plain-location validate-macro-view validate-projection)
+              plain-location record-macro-view validate-macro-view validate-projection)
      (+ - < <= = >= _ a ancestors and andmap at b belongs? binding bindings by-id
+      datum item macro-view-snapshot reader-snapshot record-macro-view snapshot syntax->datum syntax? walk
       by-name caddr cadr call calls captures car cddr cdr check child children
       claim! compile-rule cond condition cons consume! consumed container copies
       copy count decl declaration? declarations def define define-values definition
-      else emitted entry eq? equal? erased-view? error exact-nonnegative-integer?
+      else emitted entry eq? equal? erase-source-view erased-view? error exact-nonnegative-integer?
       expansion-site expansion-site-children expansion-site-previous
       expansion-site-serial expansion-site-use expansion-site? expect filter for
       for-each for/hasheq for/hasheqv for/list form forms hash hash-count
@@ -531,7 +533,7 @@
       imported imports in-hash in-hash-values in-list inherited init inner input
       interaction invalid item items key keyword kind lambda last length let list
       location location-key macro-capture macro-declaration macro-declarations?
-      macro-unit-scope macro-use macro-view macros make-hasheq
+      macro-unit-scope macro-use record-macro-view macros make-hasheq
       make-syntax-introducer map mark marker metadata module-begin name next not
       only-in or original ormap output pair pair? param parameter-name params
       parent part parts piece pieces preceding prepare-macro-forms prepare-macros

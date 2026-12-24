@@ -1,6 +1,7 @@
 #lang lazy
 
-(require (for-syntax racket/base "static-data.rkt" "static-source.rkt"
+(require (for-syntax racket/base (only-in racket/list split-at)
+                     "static-data.rkt" "static-source.rkt"
                      (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
                               prepared-forms prepared-definitions prepared-attach
                               prepared-macros prepared-imports))
@@ -745,10 +746,8 @@
      (identifier? #'name)
      #`(language-unary-let name = value
          #,(language-sugar-expression #'(language-let (remaining ...) body)))]
-    [(language-list) #'NIL]
-    [(language-list first remaining ...)
-     #`((language-cons first)
-        #,(language-sugar-expression #'(language-list remaining ...)))]
+    [(language-list element ...)
+     (language-list-expression (syntax->list #'(element ...)) #'language-cons)]
     [(language-cond (condition body))
      (and (eq? (syntax-e #'condition) 'else) (not (syntax-property #'condition condition-key)))
      #'body]
@@ -782,12 +781,7 @@
      (if (identifier? item)
          #`(typed-make-symbol #,(language-string-expression (symbol->string (syntax-e item))))
          #`(language-datum . #,item)))
-   (lambda (item elements)
-     (foldr (lambda (element tail)
-              (if (splice? element)
-                  #`((typed-append #,(splice-value element)) #,tail)
-                  #`((language-cons #,element) #,tail)))
-            #'NIL elements))
+   (lambda (item elements) (language-list-expression elements #'language-cons))
    (lambda (operand) operand)))
 
 (define-syntax (language-quote stx)
@@ -806,11 +800,23 @@
 (define-syntax (language-cond stx)
   (language-sugar-expression stx))
 
-(define-for-syntax (language-list-expression elements)
-  (if (null? elements)
-      #'NIL
-      #`((raw-cons #,(car elements))
-         #,(language-list-expression (cdr elements)))))
+;; Lazy Racket revisits a nested argument while expanding each enclosing
+;; call. Keep short right folds, and give a long prefix its suffix as one
+;; lazy argument. Substituting that argument recovers the same right fold
+;; with one occurrence of each element, including a final checked splice.
+(define-for-syntax (language-list-expression elements [constructor #'raw-cons])
+  (define (prepend element tail)
+    (if (splice? element)
+        #`((typed-append #,(splice-value element)) #,tail)
+        #`((#,constructor #,element) #,tail)))
+  (define (build items tail)
+    (define size (length items))
+    (cond
+      [(<= size 16) (foldr prepend tail items)]
+      [else
+       (define-values (prefix suffix) (split-at items (quotient size 2)))
+       #`((lambda (rest) #,(build prefix #'rest)) #,(build suffix tail))]))
+  (build elements #'NIL))
 
 (define-for-syntax (language-bit-expressions value)
   (map (lambda (digit)

@@ -435,7 +435,11 @@
      (cond
        [(or (self-chain? chain)
             (project-chain? chain))
-        (binding-name-violations name)]
+        ;; An imported identifier can be renamed, including by a macro.
+        ;; Check its defining name as well as the local spelling.
+        (define original (cadr binding))
+        (append (binding-name-violations name)
+                (if (eq? name original) '() (binding-name-violations original)))]
        [(memq name forbidden-host-names)
         (list (violation 'forbidden-host-identifier
                          (symbol->string name)))]
@@ -925,6 +929,21 @@
     (cons path (file-violations path current))))
 
 ;; ---------------------------------------------------------------------------
+;; Apply the same expanded-term checks to definitions from the public
+;; language. Keep this separate from the production file and import rules.
+(module+ test-support
+  (provide language-definition-violations)
+  (define-runtime-path here "check-purity.rkt")
+  (define (language-definition-violations forms)
+    (define current (make-scan))
+    (define stx
+      (datum->syntax #f `(module example "../lang/expander.rkt" (#%module-begin ,@forms))))
+    (define expanded (expand-module-syntax stx here (scan-namespace current)))
+    (define body (cdr (syntax->list (cadddr (syntax->list expanded)))))
+    (unless (ormap (lambda (form) (eq? (form-head-name form) 'define-values)) body)
+      (error 'language-definition-violations "no expanded definition"))
+    (expanded-module-violations expanded here current)))
+
 ;; Command line
 
 (define-runtime-path default-production-directory

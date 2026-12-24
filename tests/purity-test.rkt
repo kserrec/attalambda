@@ -8,7 +8,8 @@
          racket/file
          racket/list
          racket/runtime-path
-         "../tooling/check-purity.rkt")
+         "../tooling/check-purity.rkt"
+         (submod "../tooling/check-purity.rkt" test-support))
 
 (define-runtime-path trusted-macros-directory
   "../macros")
@@ -858,6 +859,40 @@
  '(invalid-production-language-shell))
 
 ;; ---------------------------------------------------------------------------
+;; An answer can be right even if its computation uses a host datum or a
+;; multi-argument call. Inspect the actual expansion before instantiation.
+(test-case "Lisp data, macros and erased types produce only unary lambda terms"
+  (for ([forms
+         (in-list
+          '(((def names = (quote (x λ "a" 3/2 ()))))
+            ((def insert x xs = (quasiquote (a (unquote x) (unquote-splicing xs)))))
+            ((def wide rest = (list rest rest rest rest rest rest rest rest
+                                    rest rest rest rest rest rest rest rest rest)))
+            ((define-syntax bind (syntax-rules () ((_ (x v) body) (let ((x v)) body))))
+             (def answer = (bind (x 7) (add x 2))))
+            ((define-syntax rows (syntax-rules () ((_ x ...) (list (list x x) ...))))
+             (def values = (rows 1 2 3)))
+            ((define-syntax wrap (syntax-rules () ((_ body) (type-lambda (a) body))))
+             (def id = (type-apply (wrap (lambda ((: x Rat)) x)) Bool)))))])
+    (check-equal? (language-definition-violations forms) '() (format "~s" forms))))
+
+(test-case "a renamed privileged binding is still host, a lexical name is local"
+  ;; Inject the bound identifier a faulty expander could emit. Resolving it
+  ;; in an expanded module preserves the relative project import chain.
+  (for ([path '("../runtime/host.rkt" "../lang/expander.rkt")])
+    (define expanded
+      (parameterize ([current-namespace (make-base-namespace)]
+                     [current-load-relative-directory core-directory])
+        (expand (datum->syntax #f `(module example racket/base
+                                     (require (only-in ,path [host language-host]))
+                                     (define alias language-host))))))
+    (define body (syntax->list (cadddr (syntax->list expanded))))
+    (define alias (caddr (syntax->list (last body))))
+    (check-eq? (cadr (identifier-binding alias)) 'host)
+    (check-equal? (map violation-kind (language-definition-violations `((def a = ,alias))))
+                  '(forbidden-host-identifier) path))
+  (check-equal? (language-definition-violations '((def shadow host = host))) '()))
+
 ;; The real core
 
 (define production-results

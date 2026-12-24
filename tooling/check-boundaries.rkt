@@ -354,7 +354,8 @@
 
 (define expected-language-expander-requires
   `((require
-     (for-syntax racket/base "static-data.rkt" "static-source.rkt"
+     (for-syntax racket/base (only-in racket/list split-at)
+                 "static-data.rkt" "static-source.rkt"
                  (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
                           prepared-forms prepared-definitions prepared-attach
                           prepared-macros prepared-imports))
@@ -631,6 +632,8 @@
       language-quasiquote language-unquote language-unquote-splicing
       language-quotation-expression language-template-marker marker
       quasiquote unquote unquote-splicing splice? splice-value foldr element operand
+      racket/list split-at quotient length define-values prefix suffix rest
+      constructor build prepend size items
       typed-make-symbol typed-symbol-name typed-symbol-eq typed-is-symbol typed-is-list
       typed-symbol-to-string make-symbol symbol-name symbol-eq symbol-to-string is-symbol is-list
       NOT AND OR XOR SUCC ADD

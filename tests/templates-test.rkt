@@ -26,6 +26,26 @@
   (check-verdicts "`(1 ,(head NIL) x)" 'fail)
   (check-verdicts "`(,(head NIL) ,@1)" 'fail))
 
+(test-case "wide lists preserve source order, scopes, and the final checked splice"
+  (define forms
+    "(define-syntax gather (syntax-rules () ((_ x ...) (list x ...))))
+     (def rest = 17)
+     (print (gather rest 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 rest))
+     (print `(,rest 2 3 4 5 6 7 8 ,@(list 9 10) 11 12 13 14 15 16 ,rest ,@(list 18 19)))")
+  (check-verdicts forms 'full)
+  (check-run forms
+             (bytes-append #"[17, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"
+                           #"[17, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]"))
+  (check-invalid "(list rest 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17)")
+  (check-run "(print '(abcdefghijklmnopq 65537))" #"[SYMBOL(\"abcdefghijklmnopq\"), 65537]")
+  (check-run "(print `(,@1 a b c d e f g h i j k l m n o ,(stdout \"skip\")))"
+             #"ERROR(append(arg1 expected LIST got RAT))")
+  (check-run "(print `(,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL
+                       ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@NIL ,@1))"
+             (apply bytes-append #"ERROR(append(arg1 expected LIST got RAT)"
+                    (append (for/list ([i (in-range 16)]) #"\n  -> append(arg2 expected LIST)")
+                            (list #")")))))
+
 (test-case "depth counts template markers only"
   (check-run "(print ``,x) (print ``,,7) (print `(quote ,7))"
              (bytes-append

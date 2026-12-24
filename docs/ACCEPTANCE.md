@@ -15,7 +15,19 @@ and generated programs, including term and type capture and the exact
 order of reads. The [checking tests](../tests/macro-check-test.rkt)
 cover copied and discarded arguments, skipped branches, erasure and
 nested diagnostics. The [metadata tests](../tests/macro-data-test.rkt)
-reject forged and incomplete records.
+reject incomplete records, stale locations, substituted rules and
+traces from other programs at the same locations. They also reject
+changes to term or type bindings in the typed tree and changes to
+surviving term bindings after erasure.
+
+The [purity tests](../tests/purity-test.rkt) expand representative public
+definitions without running them. They apply the production term checker
+to quotation, splicing, wide Lists, macro-generated binders and repetitions,
+and erased type syntax. They also check that renaming the privileged
+`host` binding cannot hide it in those terms. The
+[template tests](../tests/templates-test.rkt) check order, scope,
+skipped output and Error frames across the
+[joins in a long List](../ARCHITECTURE.md#quotation-on-the-lisp-data-branch).
 
 [Session tests](../tests/interactive-macros-test.rkt) cover definition-site
 bindings, redefinition, failed entries, file reloads, diagnostics and reset.

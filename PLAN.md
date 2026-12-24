@@ -23,10 +23,9 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**[M6](#phase-m6--verify-the-macro-candidate) verified the unpublished
-macro candidate.** Next, review both Lisp milestones for correctness,
-runtime purity, security, efficiency and test quality. Rebuild and
-[verify the candidate](#candidate-verification) again if inputs change.
+**[M6](#phase-m6--verify-the-macro-candidate) and the
+[Lisp review](#review-of-lisp-data-and-macros) are complete.**
+Next, [rebuild and verify](#candidate-verification) the reviewed commit.
 Merging requires Kyle's approval. Start
 [Phase P1](#phase-p1--specify-how-a-program-gets-its-sources) only after
 the macro milestone lands on `main`.
@@ -546,6 +545,87 @@ reported tests), 50 terminal tests, purity over 41 production files
 and the boundary check. Including setup, the runs took 52m06s and
 50m25s on corrected Racket CS 9.3. This verification commit changes
 only the plan. No merge, release or website update is included.
+
+#### Review of Lisp data and macros
+
+- [x] 1. Review the L and M changes through `483f345` against the three
+  specifications. Trace expansion, purity, checking, diagnostics, shell
+  publication and the host boundary. Repeat the suite and test its
+  assertions with isolated mutations.
+- [x] 2. Correct verified findings, compare behavior, check the expanded
+  terms and run the full suite. Independently review the changes.
+- [ ] 3. Repeat [candidate verification](#candidate-verification) on the
+  reviewed commit, including long lists and inserted values.
+
+**Review, 2026-12-24 UTC.** Inventoried all 83 files changed from
+`5a3feeb` through M6. Traced Symbol construction and observation, List
+and quotation lowering, macro matching and scopes, erasure, coverage,
+diagnostics and shell publication. Reviewed the supporting checker,
+tooling, documentation and test changes selectively. The review of older
+code focused on interfaces used by L and M.
+
+**Runtime purity.** The [project rules](AGENTS.md) say “Maintain structural
+purity checks for forbidden host forms and non-unary lambdas in
+production modules.” The new [expansion tests](tests/purity-test.rkt)
+apply the same structural checker to expanded definitions from the
+public language before instantiation. A deliberate two-argument call
+around `typed-make-symbol` had passed all 163 quotation and purity tests.
+The new check caught it as `non-unary-application`. The checker now
+inspects a reference's defining name as well as its local name. Tests
+reject the privileged `host` under an alias through either import path
+and accept a lexical parameter named `host`.
+
+**Checking.** A substituted internal tree could keep the same IDs and
+spans while changing a failure to a full pass. A trace could also
+attribute a result to another matching rule or report an old annotation
+column. [Validation](lang/macro-data.rkt) now checks the original data
+and locations, the expansion decisions and the exact projection given
+to each checker. Source names are immutable. [Regression tests](tests/macro-data-test.rkt)
+include shadowed terms and a change to just one System F type reference.
+Independent reviews checked the corrections and adjacent cases.
+Reproducing the failures required altered private records. We found
+no way to supply those records from AttaLambda source. The expander
+itself remains trusted.
+
+**Efficiency.** [One builder](ARCHITECTURE.md#quotation-on-the-lisp-data-branch)
+now creates ordinary and quoted Lists, template splices and raw literal
+Lists. Long prefixes receive their suffix through unary application.
+This avoids repeatedly expanding the same deeply nested syntax.
+The following local samples measure source preparation with analysis
+enabled on Racket CS 9.3. Allocation is cumulative. Timing varies with
+machine load and says nothing about program execution speed.
+
+| 500 elements supplied to a macro | M5 | Reviewed | Allocated before and after |
+| --- | ---: | ---: | ---: |
+| Build a List of `TRUE` | 6.15 s | 1.37 s | 5,432 → 551 MiB |
+| Quote a List of zeros | 45.00 s | 8.00 s | 36,991 → 3,356 MiB |
+
+**Security and scope.** Traced the restricted reader, inert macro
+rules, expansion budgets, diagnostic escaping, session isolation and
+the sole host import. Reviewed package declarations and workflow
+permissions. A scan of the changes found no matches for the credential
+patterns tested. L and M added no package or host capability.
+The List builder uses `split-at` from
+`racket/list` only during expansion. GitHub reported Dependabot alerts
+disabled, so their status could not be assessed. The checks cover
+the project boundary and representative expansions. They do not
+establish a sandbox for running untrusted programs or a formal proof
+for every expansion.
+
+**Test evidence.** Three runs on the pre-review implementation passed
+at M5 and M6. On isolated copies, the existing tests caught a wrong
+Symbol tag, a depth limit reduced by one, literal matching by spelling,
+coverage based only on the last copy and dropped shell bindings.
+Disabling the typed and erased projection checks separately also made
+the new tests fail. Undoing each change restored the focused tests.
+Other tests were read or run without deliberate faults.
+
+The source command matched M5 on all 1,211 M6 invocations and on 155
+more across 31 cases. These include Lists of 15 to 65 elements, scope
+at each split, shared and separate reads, failed splices and skipped
+output. `./run-all-tests.sh` passed all 123 files (27,772 reported
+tests), 50 terminal tests, purity over 41 production files and the
+boundary check on corrected Racket CS 9.3 in 31m47s including setup.
 
 ### Lisp milestone 3 — Modules and libraries
 

@@ -1,19 +1,37 @@
 #lang racket/base
 
-;; Private expansion evidence. Only locations and the validated inert view
-;; cross the phase boundary. No executable syntax or session state crosses it.
+;; Private expansion evidence. Only inert data crosses the phase boundary,
+;; never executable syntax or session state.
 (require (only-in "macro-rules.rkt" compile-rule match-rule)
          "static-data.rkt" (only-in "static-source.rkt" location parameter-name))
 (provide (struct-out macro-view) (struct-out macro-declaration)
          (struct-out macro-use) (struct-out macro-capture) (struct-out expansion-site)
-         plain-location validate-macro-view validate-projection)
+         plain-location record-macro-view validate-macro-view validate-projection)
 
-(struct macro-view (source declarations uses count emitted retained) #:prefab)
+(struct macro-view (source declarations uses count emitted retained snapshot) #:prefab)
 (struct macro-declaration (name location rules) #:prefab)
 (struct macro-use (id parent name call definition rule captures) #:prefab)
 (struct macro-capture (name location copies) #:prefab)
 (struct expansion-site source-location (serial use previous children) #:prefab)
 (define (plain-location at) (struct-copy source-location at))
+
+;; Retain the reader's data and spans, even inside annotations and
+;; discarded arguments. Strip syntax objects, scopes and properties.
+(define (reader-snapshot forms)
+  (define (walk item)
+    (cond [(syntax? item)
+           (define datum (syntax-e item))
+           (cons (location item) (if (pair? datum) (walk datum) (syntax->datum item)))]
+          [(pair? item) (cons (walk (car item)) (walk (cdr item)))]
+          [else item]))
+  (walk forms))
+
+;; Keep the decisions of the trusted expander alongside its input.
+;; The two records share their fields. This catches a substituted tree
+;; or rule without matching and expanding the entire program again.
+(define (record-macro-view forms source declarations uses count emitted retained)
+  (define trace (macro-view source declarations uses count emitted retained #f))
+  (struct-copy macro-view trace [snapshot (cons trace (reader-snapshot forms))]))
 
 ;; Compare the transport with the original reader snapshot. A declaration
 ;; consumes a source form but contributes no term binding or expression.
@@ -21,7 +39,8 @@
   (unless condition (error 'static-source "invalid macro expansion metadata")))
 
 (define (validate-macro-view result forms)
-  (check (macro-view? result))
+  (check (and (macro-view? result) (pair? (macro-view-snapshot result))
+              (equal? (cdr (macro-view-snapshot result)) (reader-snapshot forms))))
   (define declarations (macro-view-declarations result))
   (define uses (macro-view-uses result))
   (check (and (pair? declarations) (list? declarations) (list? uses) (andmap macro-use? uses)
@@ -220,7 +239,15 @@
 ;; Erasure can remove type wrappers, but it cannot invent, merge or
 ;; relocate judgments. Every call must own a surviving term in both views.
 (define (validate-projection trace view)
-  (define original (source-view-registry (macro-view-source trace)))
+  ;; Source spans and IDs do not identify the binding used by a term.
+  ;; Require the original tree or its exact projection, then independently
+  ;; check that erasure removed only the two kinds of type wrapper.
+  (define source (macro-view-source trace))
+  (check (and (pair? (macro-view-snapshot trace))
+              (equal? (struct-copy macro-view trace [snapshot #f])
+                      (car (macro-view-snapshot trace)))))
+  (check (equal? view (if (erased-view? view) (erase-source-view source) source)))
+  (define original (source-view-registry source))
   (define registry (source-view-registry view))
   (check (equal? registry
                  (if (erased-view? view)

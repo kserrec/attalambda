@@ -310,7 +310,13 @@ Units without declared or imported macros follow the existing path.
   rule locations with the reader snapshot. Each emitted piece has its
   own identity and a link to the piece it copied, if any. Validation
   checks the recorded tree against the selected pattern and accounts
-  for every piece that survived or entered another expansion.
+  for every piece that survived or entered another expansion. Two
+  programs can have the same spans and resolve a name differently.
+  The expander saves the original data and source locations alongside
+  its selected rules and typed tree. It shares the immutable records.
+  The frontend checks the data and locations against its reader input.
+  The checker requires the same trace and either the typed tree or
+  its exact erasure. This checks consistency across a trusted expansion.
 
 Checking stops before the program runs. Each expanded expression gets
 a separate judgment. System F keeps the type syntax. The inference
@@ -340,6 +346,14 @@ accepts a splice. Only active operands return to ordinary term processing.
   one List contract. System F checks the written operands independently,
   using the resulting element type only for generated constructors.
   Type erasure visits active terms. Quoted type syntax is ordinary data.
+
+For long Lists the expander divides the syntax into halves until each
+group contains at most 16 elements. It binds each suffix as the single
+lazy argument of the preceding group. Substituting that argument gives
+the original right-to-left construction, including the final `NIL`.
+This keeps the host expander from repeatedly traversing a long nested
+argument. Ordinary Lists and quotation share this builder with the raw
+Lists used for literal bytes and bits. Only the constructors differ.
 
 See the [examples and checker counts](docs/design/lisp-data.md#what-the-checkers-see).
 
