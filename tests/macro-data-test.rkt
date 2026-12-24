@@ -9,7 +9,7 @@
    (define-syntax inner (syntax-rules () ((_ x) (add x 1))))
    (outer 7)")
 (define (preview text)
-  (prepare-source (validated-source 'test text 2 0 18) #:macro-preview? #t))
+  (prepare-source (validated-source 'test text 2 0 18) #:analysis? #t))
 (define forms
   (source-buffer-forms (parse-source-buffer 'test source #:line 2 #:position 18)))
 (define result (preview source))
@@ -62,9 +62,51 @@
                                [source (struct-copy source-view view [bindings (list fake)])])
                   parsed)))))
 
+(test-case "every copied occurrence belongs to one capture and a valid causal path"
+  (define emitted (macro-view-emitted result))
+  (define retained (macro-view-retained result))
+  (define first-copy (first (macro-use-captures a)))
+  (define (alter piece)
+    (struct-copy macro-view result
+                 [uses (list (struct-copy macro-use a [captures (list piece)]) b)]))
+  (define (replace-site site)
+    (struct-copy macro-view result [emitted (cons site (cdr emitted))]))
+  (for ([bad (list (alter (struct-copy macro-capture first-copy [copies '()]))
+                   (alter (struct-copy macro-capture first-copy [name '_]))
+                   (alter (struct-copy macro-capture first-copy [copies '(0 0)]))
+                   (alter (struct-copy macro-capture first-copy [copies '(65536)]))
+                   (alter (struct-copy macro-capture first-copy [location (macro-use-call a)]))
+                   (replace-site (struct-copy expansion-site (car emitted) [serial 1]))
+                   (replace-site (struct-copy expansion-site (car emitted) [use 2]))
+                   (replace-site (struct-copy expansion-site (car emitted) [previous 0]))
+                   (struct-copy macro-view result [emitted (reverse emitted)])
+                   (struct-copy macro-view result [retained (cons (car retained) retained)])
+                   (struct-copy macro-view result [retained '()]))])
+    (check-exn #rx"invalid macro expansion metadata" (lambda () (validate-macro-view bad forms))))
+  (define view (macro-view-source result))
+  (check-exn #rx"invalid macro expansion metadata"
+             (lambda ()
+               (validate-projection result
+                                    (struct-copy source-view view
+                                                 [registry (cdr (source-view-registry view))])))))
+
+(test-case "structural validation accounts for unused wildcards and inert quoted copies"
+  (define text "(define-syntax m (syntax-rules () ((_ x _) (quote x)))) (m answer mystery)")
+  (define value (preview text))
+  (define input (source-buffer-forms (parse-source-buffer 'test text #:line 2 #:position 18)))
+  (define use (first (macro-view-uses value)))
+  (define pieces (macro-use-captures use))
+  (define (fake . captures)
+    (struct-copy macro-view value [uses (list (struct-copy macro-use use [captures captures]))]))
+  (for ([bad (list (fake (car pieces))
+                   (fake (struct-copy macro-capture (car pieces) [name 'other]) (cadr pieces))
+                   (struct-copy macro-view value [retained (drop-right (macro-view-retained value) 1)]))])
+    (check-exn #rx"invalid macro expansion metadata" (lambda () (validate-macro-view bad input)))))
+
 (test-case "ordinary source names carry no metadata authority"
   (for ([name '(attalambda-interaction attalambda-recursion attalambda-duplicate
-                attalambda-static-request attalambda-static-result attalambda-macro-preview)])
+                attalambda-static-request attalambda-static-result attalambda-macro-preview
+                attalambda-macro-error attalambda-macro-context expansion-location)])
     (define value (preview (format "(define-syntax m (syntax-rules () ((_ x) x)))
                                    (def ~a = 1) (m ~a)" name name)))
     (check-equal? (map macro-use-name (macro-view-uses value)) '(m))
@@ -73,7 +115,8 @@
 
 (test-case "even unused declarations cannot supply properties to the trusted frontend"
   (for ([key (list analysis-request-key analysis-result-key condition-key
-                   'attalambda-interaction 'attalambda-recursion 'attalambda-duplicate)])
+                   'attalambda-interaction 'attalambda-recursion 'attalambda-duplicate
+                   'attalambda-macro-error 'attalambda-macro-context)])
     (define forged (syntax-property (datum->syntax #f 'x) key #t))
     (define input (datum->syntax #f `(define-syntax m (syntax-rules () ((_ x) ,forged)))))
     (check-exn #rx"unexpected metadata"

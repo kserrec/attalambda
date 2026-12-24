@@ -2,8 +2,8 @@
 
 ;; Final source-accounting validation. Counts describe discharged source
 ;; obligations, never library implementation coverage or execution probability.
-(require racket/list "../../lang/static-data.rkt" "analysis.rkt" "inference.rkt"
-         "proof.rkt" "types.rkt" "contracts.rkt" "system-f-types.rkt")
+(require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
+         "analysis.rkt" "inference.rkt" "proof.rkt" "types.rkt" "contracts.rkt" "system-f-types.rkt")
 (provide (struct-out check-summary) summarize-analysis coverage-percentage)
 (struct check-summary (analysis verdict definitions-checked definitions-total
                                 expressions-checked expressions-total problems paths) #:transparent)
@@ -15,6 +15,30 @@
   (if (zero? total) "n/a"
       (let ([tenths (quotient (+ (* checked 1000) (quotient total 2)) total)])
         (format "~a.~a%" (quotient tenths 10) (remainder tenths 10)))))
+
+;; Aggregate only after checking every expanded occurrence. Propagate
+;; failures from inner calls to outer calls, and intersect the judgments
+;; of every copy at the same original source position.
+(define (written-counts trace view checked?)
+  (validate-projection trace view)
+  (define written (make-hasheqv))
+  (for ([site (in-list (macro-view-emitted trace))])
+    (define previous (expansion-site-previous site))
+    (hash-set! written (expansion-site-serial site)
+               (or (eq? previous 'source) (and previous (hash-ref written previous)))))
+  (define counts (hash))
+  (define failed (make-hasheqv))
+  (define (record at ok?)
+    (when (or (not (expansion-site? at)) (hash-ref written (expansion-site-serial at)))
+      (define key (plain-location at))
+      (set! counts (hash-set counts key (and ok? (hash-ref counts key #t)))))
+    (when (and (expansion-site? at) (not ok?))
+      (hash-set! failed (expansion-site-use at) #t)))
+  (for ([entry (in-list (source-view-registry view))])
+    (record (caddr entry) (checked? (car entry))))
+  (for ([use (in-list (reverse (macro-view-uses trace)))])
+    (record (macro-use-call use) (not (hash-ref failed (macro-use-id use) #f))))
+  (values (count values (hash-values counts)) (hash-count counts)))
 
 (define (summarize-analysis result)
   (define (check condition reason)
@@ -119,11 +143,15 @@
     (sort (proof-problems all-proof) <
           #:key (lambda (item) (or (source-location-position (problem-location item)) 0))))
   (define dc (count (lambda (item) (established? (definition-result-proof item))) definitions))
-  (define ec (count (lambda (id) (established? (judgment-proof (hash-ref nodes id)))) ids))
+  (define (checked? id) (established? (judgment-proof (hash-ref nodes id))))
+  (define ec (count checked? ids))
   (define verdict
     (cond [(ormap (lambda (item) (eq? (problem-code item) 'TYPE_CONFLICT)) problems) 'fail]
           [(and (= dc (length definitions)) (= ec (length ids))
                 (established? all-proof)) 'full]
           [else 'partial]))
-  (check-summary result verdict dc (length definitions) ec (length ids) problems
+  (define trace (analysis-macros result))
+  (define-values (checked total)
+    (if trace (written-counts trace view checked?) (values ec (length ids))))
+  (check-summary result verdict dc (length definitions) checked total problems
                  (for/hasheqv ([(id path) (in-hash paths)]) (values id path))))

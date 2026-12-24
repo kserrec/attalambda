@@ -7,9 +7,19 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Hygienic macros in files
+
+The [macro rules](design/hygienic-macros.md) apply to files on `milestone-lisp-macros`.
+The [file tests](../tests/macro-program-test.rkt) compare handwritten
+and generated programs, including term and type capture and the exact
+order of reads. The [checking tests](../tests/macro-check-test.rkt)
+cover copied and discarded arguments, skipped branches, erasure and
+nested diagnostics. The [metadata tests](../tests/macro-data-test.rkt)
+reject forged and incomplete records.
+
 ## Lisp data candidate
 
-The [data rules](design/lisp-data.md) apply on `milestone-lisp-data`.
+The [data rules](design/lisp-data.md) apply on `main`.
 The released command remains 0.11.0.
 
 | Behavior | Executable evidence |

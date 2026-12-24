@@ -138,7 +138,13 @@
               (eq? (syntax-e (car value)) '#%datum)))))
 
 (define (syntax-failure-reason expression)
+  (define reason (and expression (syntax-property expression 'attalambda-macro-error)))
+  (define context (and expression (syntax-property expression 'attalambda-macro-context)))
   (cond
+    [(string? reason) reason]
+    [(string? context)
+     (string-append (syntax-failure-reason
+                     (syntax-property expression 'attalambda-macro-context #f)) context)]
     [(and expression (eq? (syntax-property expression 'attalambda-recursion) 'self))
      "recursive def binding is not allowed; use rec for self recursion"]
     [(and expression (eq? (syntax-property expression 'attalambda-recursion) 'cycle))

@@ -33,9 +33,10 @@ This is a complete AttaLambda program:
 (stdout "Hello from AttaLambda.\n")
 ```
 
-**On the Lisp data branch**, you can also
-[inspect a call without running it](#treat-a-program-as-data).
-The public Linux download remains 0.11.0.
+On `main` you can [inspect a call without running it](#treat-a-program-as-data).
+On `milestone-lisp-macros` you can also [define a new expression form](docs/API.md#hygienic-macros)
+in a file and check it with all three systems. The public Linux download
+remains 0.11.0.
 
 ## Try it on Linux
 
@@ -233,8 +234,7 @@ To run the complete test and structural-purity suite:
 
 ## Treat a program as data
 
-Use the [source setup](#run-it-from-source) with
-`--branch milestone-lisp-data` in the clone command for this candidate.
+Use the [source setup](#run-it-from-source) on `main`.
 At the shell, `(add 1 2)` computes 3. Put an apostrophe in front of the
 call and `'(add 1 2)` gives `[SYMBOL("add"), 1, 2]`. Now you can inspect
 the name and the arguments without adding anything.

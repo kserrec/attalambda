@@ -1,13 +1,13 @@
 #lang racket/base
 
 ;; Exercise the real reader, isolated module expansion and dependency graph.
-;; The preview has no public command and never instantiates the program.
+;; The analysis request never instantiates the program.
 (require rackunit racket/list
          "../runner/source-file.rkt" "../runner/static/frontend.rkt"
          "../lang/static-data.rkt" "../lang/macro-data.rkt")
 
 (define (snapshot text) (validated-source 'macro.attl text 2 0 18))
-(define (prepare text) (prepare-source (snapshot text) #:macro-preview? #t))
+(define (prepare text) (prepare-source (snapshot text) #:analysis? #t))
 (define (preview text)
   (define result (prepare text))
   (check-true (macro-view? result) (format "~s" result))
@@ -35,7 +35,8 @@
                 (source-binding-recursive? binding) (node (source-binding-value binding))))
         (map node (source-view-expressions view))))
 (define (same-resolution source hand)
-  (check-equal? (shape (macro-view-source (preview source)))
+  (define result (prepare source))
+  (check-equal? (shape (if (macro-view? result) (macro-view-source result) result))
                 (shape (prepare-source (snapshot hand) #:analysis? #t))))
 
 (define worked
@@ -75,7 +76,7 @@ PROGRAM
                                  (macro-use-rule use))) '((11 4) (3 15) (5 4)))
   (check-equal? (uses result) '(if-zero))
   (for ([analysis? '(#t #f)])
-    (check-true (source-problem? (prepare-source (snapshot worked) #:analysis? analysis?)))))
+    (check-false (source-problem? (prepare-source (snapshot worked) #:analysis? analysis?)))))
 
 (test-case "caller binders, sequential initializers and one-argument let retain their scopes"
   (same-resolution

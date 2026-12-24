@@ -47,17 +47,17 @@
 (define (header form)
   (define parts (syntax->list form))
   (unless (and parts (= (length parts) 3) (equal? (spelling (car parts)) "define-syntax"))
-    (raise-syntax-error #f "expected (define-syntax name (syntax-rules ...))" form))
+    (macro-error "expected (define-syntax name (syntax-rules ...))" form))
   (define name (cadr parts))
   (unless (and (identifier? name)
                (not (member (spelling name)
                             '("def" "rec" "define-syntax" "syntax-rules" "_" "..."
                               "#%app" "#%datum" "#%top" "#%module-begin"))))
-    (raise-syntax-error #f "invalid macro name" name))
+    (macro-error "invalid macro name" name))
   name)
 
 (define (compile-declaration unit form name)
-  (define (fail message #:piece [piece #f]) (raise-syntax-error #f message form piece))
+  (define (fail message #:piece [piece #f]) (macro-error message form piece))
   (define size (measure form (macro-unit-work unit) fail))
   (charge! unit size fail)
   (define parts (syntax->list (caddr (syntax->list form))))
@@ -69,12 +69,12 @@
   (for ([id (in-list ids)])
     (define key (syntax-e id))
     (unless (and (identifier? id) (not (memq key '(_ ...))) (not (hash-has-key? literals key)))
-      (raise-syntax-error #f "invalid or duplicate literal identifier" id))
+      (macro-error "invalid or duplicate literal identifier" id))
     (hash-set! literals key #t))
   (for/list ([source (in-list (cddr parts))])
     (define pair (syntax->list source))
     (unless (and pair (= (length pair) 2))
-      (raise-syntax-error #f "expected (pattern template)" source))
+      (macro-error "expected (pattern template)" source))
     (define pattern (car pair))
     (define template (cadr pair))
     (define-values (compiled replacement) (compile-rule name literals pattern template))
@@ -88,7 +88,7 @@
   (define scope
     (for/fold ([env base]) ([name (in-list names)])
       (when (hash-has-key? seen (syntax-e name))
-        (raise-syntax-error #f "duplicate macro name" name))
+        (macro-error "duplicate macro name" name))
       (hash-set! seen (syntax-e name) #t)
       (bind-name env name)))
   (define unit (macro-unit scope (make-hasheq) work-limit output-limit))
@@ -97,7 +97,7 @@
                (cons name (compile-declaration unit form name))))
   unit)
 
-(define (substitute unit definition call scope fail)
+(define (substitute unit definition call scope fail selected)
   (define home (macro-unit-scope unit))
   (define (same-binding? literal argument)
     (define expected (binding-of home literal))
@@ -110,7 +110,10 @@
     (define candidate (car rules))
     (define (rule-fail message) (fail message (rule-source candidate)))
     (charge! unit (+ size (rule-pattern-size candidate)) rule-fail)
-    (define captures (match-rule (rule-pattern candidate) call same-binding?))
+    ;; Never publish captures from a rule which failed partway through.
+    (define pieces '())
+    (define (capture name item) (set! pieces (cons (cons name item) pieces)))
+    (define captures (match-rule (rule-pattern candidate) call same-binding? capture))
     (cond
       [(not captures) (try (cdr rules))]
       [else
@@ -129,30 +132,44 @@
          (when (zero? (macro-unit-output unit))
            (rule-fail "macro output limit (65536) exceeded"))
          (set-macro-unit-output! unit (sub1 (macro-unit-output unit))))
+       (define-values (id mark) (selected (rule-source candidate) (reverse pieces)))
        (define result
          (substitute-rule (rule-template candidate) captures introduce emit!
-                          (lambda () (rule-fail "unequal repetition lengths"))))
-       (values result extended (rule-source candidate))])))
+                          (lambda () (rule-fail "unequal repetition lengths")) mark))
+       (values result extended (rule-source candidate) id)])))
 
 ;; Visit the whole replacement before releasing its depth. A trusted
 ;; visitor receives a descent procedure for the live children of an ordinary
 ;; expression. It may extend the lexical scope at each binding boundary.
 (define (expand-macros unit expression visit [initial (macro-unit-scope unit)]
-                       #:on-use [on-use void])
+                       #:on-use [on-use #f])
+  (define (point stx) (format "~a:~a" (syntax-line stx) (syntax-column stx)))
   (define (walk stx scope depth parents parent visitor)
     (define parts (syntax-e stx))
     (define head (if (pair? parts) (car parts) stx))
     (define definition (hash-ref (macro-unit-rules unit) (binding-of scope head) #f))
     (cond
       [definition
+       (define (where source)
+         (string-append (or (syntax-property stx 'attalambda-macro-context) "")
+                        (format " (call ~a, definition ~a~a)" (point stx) (point (car definition))
+                                (if source (format ", rule ~a" (point source)) ""))))
        (define (fail message [source #f] #:piece [piece #f])
          (define context (if source (cons source parents) parents))
-         (raise-syntax-error #f message stx piece
-                             (cons (car definition) (if piece (cons stx context) context))))
+         (macro-error (string-append message (where source)) stx piece
+                      (cons (car definition) (if piece (cons stx context) context))))
        (unless (and (pair? parts) (syntax->list stx)) (fail "expected a proper macro call"))
        (when (= depth depth-limit) (fail "macro depth limit (64) exceeded"))
-       (define-values (result extended source) (substitute unit definition stx scope fail))
-       (define id (on-use stx (car definition) source parent))
+       (define (selected source pieces)
+         (define context (where source))
+         (define-values (id mark)
+           (if on-use (on-use stx (car definition) source parent pieces)
+               (values #f (lambda (original output copied?) output))))
+         (values id (lambda (original output copied?)
+                      (syntax-property (mark original output copied?)
+                                       'attalambda-macro-context context))))
+       (define-values (result extended source id)
+         (substitute unit definition stx scope fail selected))
        (walk result extended (add1 depth) (list* stx (car definition) source parents)
              id visitor)]
       [else

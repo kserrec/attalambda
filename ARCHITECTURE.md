@@ -284,10 +284,12 @@ modules. Their different lexical contexts are deliberate.
 
 ### Private macro expansion
 
-The [restricted frontend](runner/static/frontend.rkt) can request a
-private preview of a single validated source snapshot. Only this
-request activates macro expansion in [the language](lang/expander.rkt).
-The launcher and interactive shell do not request it.
+On `milestone-lisp-macros`, file execution and the [checking frontend](runner/static/frontend.rkt)
+use the same expansion in [the language](lang/expander.rkt).
+The expander collects ordinary definitions first. A value named
+`define-syntax` keeps its ordinary meaning, even in forward references.
+Files without macro declarations follow the existing path. Interactive
+macro support is planned for [M5](PLAN.md#phase-m5--use-macros-interactively-and-prepare-the-candidate).
 
 - [Macro rules](lang/macro-rules.rkt) validates each pattern and template
   together. A repeated pattern stores one row of captures per match.
@@ -304,15 +306,20 @@ The launcher and interactive shell do not request it.
   insertions in quasiquotation. It preserves the original declaration
   positions. The existing graph checker sees dependencies in the
   expanded bodies, including references introduced by templates.
-- [Preview validation](lang/macro-data.rkt) checks the inert source view
-  and compares declarations, call locations, selected rules and nested
-  expansion records with the reader snapshot. It rejects inconsistent
-  metadata before returning the preview.
+- [Source validation](lang/macro-data.rkt) compares declarations and
+  rule locations with the reader snapshot. Each emitted piece has its
+  own identity and a link to the piece it copied, if any. Validation
+  checks the recorded tree against the selected pattern and accounts
+  for every piece that survived or entered another expansion.
 
-The preview never runs the program. Its expression IDs describe the
-expanded tree. [M4](PLAN.md#phase-m4--check-and-run-user-defined-macros)
-will relate those judgments to surviving written expressions for
-coverage and diagnostics.
+Checking stops before the program runs. Each expanded expression gets
+a separate judgment. System F keeps the type syntax. The inference
+systems erase it and retain the identities of surviving expressions.
+[Coverage](runner/static/coverage.rkt) combines judgments only after
+the verdict is known. A written expression needs every live copy to
+pass. A written macro call needs its entire expansion to pass, including
+generated code. The [report](runner/static/report.rkt) traces failures
+to the caller or template and identifies each selected rule.
 
 ### Quotation on the Lisp data branch
 

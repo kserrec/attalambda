@@ -23,11 +23,11 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M4](#phase-m4--check-and-run-user-defined-macros).**
-Use the [validated expansion](ARCHITECTURE.md#private-macro-expansion)
-for file execution and all three checks. Map generated judgments back
-to written expressions and compare demand with hand expansions.
-Interactive support follows in M5.
+**Next when work resumes — [Phase M5](#phase-m5--use-macros-interactively-and-prepare-the-candidate).**
+Use [the file expander](ARCHITECTURE.md#private-macro-expansion)
+for interactive entries and `:load`. Test redefinition, failure,
+closure bindings and reset. Update completion and help, then follow
+[candidate preparation](#candidate-preparation).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -432,13 +432,42 @@ check on corrected Racket CS 9.3 in 39m10s.
 
 #### Phase M4 — Check and run user-defined macros
 
-- [ ] 1. Use the same expansion for execution, typed and erased source
+- [x] 1. Use the same expansion for execution, typed and erased source
   views. Check generated obligations. Account for discarded and repeated
   arguments without false coverage. Test an ill-typed unselected branch.
-- [ ] 2. Compare expanded and hand-written programs in all modes.
+- [x] 2. Compare expanded and hand-written programs in all modes.
   Include both term capture cases and [type variable capture](docs/design/lisp.md#protecting-type-variables).
   Assert the exact number and order of effects when running and zero
   program effects when checking.
+
+**M4 verification, 2026-12-24 UTC.** The [language expander](lang/expander.rkt)
+now handles macro declarations in files before dependency checking
+and erasure. The launcher and all three checkers use that expansion.
+The [coverage tests](tests/macro-check-test.rkt) reproduce all five
+[written expression counts](docs/design/hygienic-macros.md#discarding-copying-and-skipping).
+Each copy gets its own judgment. Errors in skipped branches point to
+the caller or template. [Validation](tests/macro-data-test.rkt) rejects
+incomplete matches, broken copy chains and lost occurrences.
+
+The [file tests](tests/macro-program-test.rkt) match handwritten
+programs under both term capture controls and both type binders.
+Sharing reads one line, duplication reads two, and discarding or
+skipping reads none. Checks consume no input. Discarding a divergent
+call yielded `7`. The live control printed nothing before a five-second
+external timeout (124). Interactive macro support remains M5 work.
+
+All 231 focused macro and boundary tests passed. Of the 751 L7 and
+282 M1 commands, 1,028 reproduced the recorded output, diagnostics and
+status byte for byte. The five commands for the worked macro previously
+returned status 65. Execution now prints `7` and the four check
+commands pass. A local Linux installation built with `raco exe`
+and `raco distribute` matched the source launcher on all 156 commands
+across 32 fixtures, including invalid source and all three expansion
+limits. The clean candidate build remains M6 work.
+
+`./run-all-tests.sh` passed all 122 files (27,701 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 29m25s.
 
 #### Phase M5 — Use macros interactively and prepare the candidate
 

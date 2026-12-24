@@ -2,11 +2,11 @@
 
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
-[M3](../../PLAN.md#phase-m3--resolve-generated-code) connects the
-[private expander](../../ARCHITECTURE.md#private-macro-expansion) to
-the restricted frontend and the dependency graph. The hand expansions
-run today. The macro programs below remain acceptance cases for
-execution, checking and the shell.
+[M4](../../PLAN.md#phase-m4--check-and-run-user-defined-macros) uses
+the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
+for file execution and all three checkers on `milestone-lisp-macros`.
+[Interactive use](../../PLAN.md#phase-m5--use-macros-interactively-and-prepare-the-candidate)
+is planned for M5. The released command remains 0.11.0.
 
 ## Read a rule
 

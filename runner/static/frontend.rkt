@@ -4,7 +4,7 @@
 ;; instantiate, or demand the resulting user module. No session is imported.
 (require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
          "../../lang/static-data.rkt"
-         (only-in "../../lang/macro-data.rkt" macro-request validate-macro-view))
+         (only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view))
 (provide prepare-source)
 
 (define-runtime-module-path-index language-index "../../lang/expander.rkt")
@@ -22,7 +22,7 @@
   (parameterize ([current-namespace language-origin])
     (dynamic-require language-reference #f)))
 
-(define (prepare-source source #:analysis? [analysis? #f] #:macro-preview? [preview? #f])
+(define (prepare-source source #:analysis? [analysis? #f])
   (unless (validated-source? source)
     (raise-argument-error 'prepare-source "validated-source?" source))
   (define parsed
@@ -48,9 +48,7 @@
               (namespace-attach-module-declaration language-origin 'racket/runtime-config))
             (define body
               (let ([body (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed)))])
-                (cond [preview? (syntax-property body analysis-request-key macro-request)]
-                      [analysis? (syntax-property body analysis-request-key analysis-request)]
-                      [else body])))
+                (if analysis? (syntax-property body analysis-request-key analysis-request) body)))
             (define module-source
               (datum->syntax #f `(module ,(gensym 'static-source) ,language-reference ,body)))
             (define expanded
@@ -71,13 +69,10 @@
                      (syntax-line attributed) (syntax-column attributed)))])
                 (expand module-source)))
             (cond [(source-problem? expanded) expanded]
-                  [preview?
-                   (validate-macro-view
-                    (syntax-property (cadddr (syntax->list expanded)) analysis-result-key)
-                    (source-buffer-forms parsed))]
                   [analysis?
-                   (validate-source-view
-                    (syntax-property (cadddr (syntax->list expanded)) analysis-result-key)
-                    (length (source-buffer-forms parsed)))]
+                   (define result (syntax-property (cadddr (syntax->list expanded)) analysis-result-key))
+                   (if (macro-view? result)
+                       (validate-macro-view result (source-buffer-forms parsed))
+                       (validate-source-view result (length (source-buffer-forms parsed))))]
                   [else expanded]))))
       (lambda () (custodian-shutdown-all owner)))]))

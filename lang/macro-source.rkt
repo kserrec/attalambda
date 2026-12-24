@@ -4,22 +4,22 @@
 ;; sugar validation. Resolve before dependency analysis, lowering or erasure.
 (require (only-in racket/list last drop-right)
          "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
-         (only-in "static-data.rkt" analysis-request-key analysis-result-key))
-(provide prepare-macro-forms condition-key prepared-forms prepared-definitions prepared-attach)
+         "static-data.rkt")
+(provide macro-declarations? prepare-macro-forms condition-key prepared-forms prepared-definitions prepared-attach)
 (struct prepared (forms definitions attach))
 
 (define keyword (string->symbol "define-syntax"))
 ;; A test may expand to a variable spelled else. Only a marker present
 ;; before expansion can close the cond. Source cannot create this key.
 (define condition-key (gensym 'condition))
-(define (rebuild original parts) (datum->syntax original parts original))
+(define (rebuild original parts) (datum->syntax original parts original original))
 
 ;; Each lexical binder receives its own scope. References use the resolved
 ;; binder's context but retain their own spelling and location. This lets the
 ;; ordinary dependency walker and the host expander agree on shadowing.
 (define (reference id scope)
   (define target (binding-of scope id))
-  (if (syntax? target) (datum->syntax target (syntax-e id) id) id))
+  (if (syntax? target) (datum->syntax target (syntax-e id) id id) id))
 
 ;; Written types use symbols as context keys. Give a bound variable a
 ;; distinct identity with the same spelling, even under nested quantifiers.
@@ -64,12 +64,27 @@
             (syntax-property stx 'attalambda-interaction)
             (syntax-property stx 'attalambda-recursion)
             (syntax-property stx 'attalambda-duplicate)
+            (syntax-property stx location-key)
+            (syntax-property stx 'attalambda-macro-error)
+            (syntax-property stx 'attalambda-macro-context)
             (syntax-property stx condition-key))
     (error 'static-source "unexpected metadata on macro input"))
   (define items (syntax->list stx))
   (when items (for-each reject-properties items)))
 
-(define (prepare-macro-forms forms definitions definition? definition-parts sugar syntax-bindings)
+;; Leave ordinary files on the original path, including forward references
+;; to a value named define-syntax.
+(define (declaration-head? form)
+  (define parts (syntax-e form))
+  (and (pair? parts) (eq? (syntax-e (car parts)) keyword)))
+
+(define (macro-declarations? forms definitions definition-parts)
+  (and (ormap declaration-head? forms)
+       (not (for/or ([form (in-list definitions)])
+              (eq? keyword (syntax-e (car (definition-parts form))))))))
+
+(define (prepare-macro-forms forms definitions definition? definition-parts sugar syntax-bindings
+                             [analysis #f])
   (for-each reject-properties forms)
   (define values-by-form
     (for/hasheq ([form (in-list definitions)])
@@ -77,16 +92,12 @@
   (define base
     (for/fold ([scope empty-scope]) ([id (in-hash-values values-by-form)])
       (bind-name scope id id)))
-  (define (macro? form)
-    (define parts (syntax-e form))
-    (and (pair? parts) (eq? (syntax-e (car parts)) keyword)
-         (not (binding-of base (car parts)))))
-  (define declarations (filter macro? forms))
+  (define declarations (filter declaration-head? forms))
   (define seen (make-hasheq))
   (for ([form (in-list forms)])
     (define parts (syntax->list form))
     (define id (or (hash-ref values-by-form form #f)
-                   (and (macro? form) parts (pair? (cdr parts)) (cadr parts))))
+                   (and (declaration-head? form) parts (pair? (cdr parts)) (cadr parts))))
     (when (and id (identifier? id))
       (when (hash-has-key? seen (syntax-e id))
         (raise-syntax-error #f "duplicate definition"
@@ -96,12 +107,38 @@
   (define home (macro-unit-scope unit))
   (define count 0)
   (define uses '())
-  (define (record call name rule parent)
+  ;; One serial per emitted syntax occurrence, including intermediate
+  ;; replacements. A copy points back to its input, never to a spelling.
+  (define serial 0)
+  (define emitted '())
+  (define (record call name rule parent pieces)
     (define id count)
     (set! count (add1 count))
-    (set! uses (cons (macro-use id parent (syntax-e name) (location call)
-                                (location name) (location rule)) uses))
-    id)
+    (define copies (make-hasheq))
+    (for ([piece (in-list pieces)]) (hash-set! copies (cdr piece) '()))
+    (define (finish)
+      (macro-use id parent (syntax-e name) (location call) (location name) (location rule)
+                 (for/list ([piece (in-list pieces)])
+                   (define input (cdr piece))
+                   (macro-capture (car piece) (location input) (reverse (hash-ref copies input))))))
+    (set! uses (cons finish uses))
+    (define (mark original output copied?)
+      (define at (location original))
+      (define previous
+        (and copied? (if (expansion-site? at) (expansion-site-serial at) 'source)))
+      (define items (syntax->list output))
+      (define site
+        (expansion-site (source-location-source at) (source-location-line at)
+                        (source-location-column at) (source-location-position at)
+                        (source-location-span at) serial id previous
+                        (and items (map (lambda (item) (expansion-site-serial (location item)))
+                                        items))))
+      (when (hash-has-key? copies original)
+        (hash-set! copies original (cons serial (hash-ref copies original))))
+      (set! serial (add1 serial))
+      (set! emitted (cons site emitted))
+      (syntax-property output location-key site))
+    (values id mark))
   (define (special? id scope kind)
     (and (identifier? id) (not (binding-of scope id))
          (free-identifier=? id (cdr (assq kind syntax-bindings)))))
@@ -125,7 +162,7 @@
            (define target (binding-of scope item))
            ;; A keyword hiding an insertion marker is inert in the datum.
            (if (and target (not (syntax? target)))
-               (datum->syntax #f (syntax-e item) item)
+               (datum->syntax #f (syntax-e item) item item)
                (reference item scope)))
          (define (sequence item parts)
            (rebuild item (map (lambda (part) (if (splice? part) (splice-value part) part)) parts)))
@@ -180,13 +217,13 @@
          (rebuild stx (list head (descend (cadr items)) (resolve-type (caddr items) types)))]
         [else (rebuild stx (map descend items))])))
   (define (expand-term stx scope)
-    (expand-macros unit stx (visitor empty-scope) scope #:on-use record))
+    (expand-macros unit stx (visitor empty-scope) scope #:on-use (and analysis record)))
   ;; Only original definitions can enter the graph. A later value called
   ;; def or rec cannot retroactively change a top-level declaration head.
   (define preceding '())
   (define expanded-definitions '())
   (define expanded
-    (for/list ([form (in-list forms)] #:unless (macro? form))
+    (for/list ([form (in-list forms)] #:unless (declaration-head? form))
       (cond
         [(hash-has-key? values-by-form form)
          (define parts (syntax->list form))
@@ -211,4 +248,13 @@
       (macro-declaration (syntax-e name) (location name)
                          (map location (cddr (syntax->list (caddr parts)))))))
   (prepared expanded (reverse expanded-definitions)
-            (lambda (view) (macro-view view metadata (reverse uses) count))))
+            (lambda (view)
+              (define retained '())
+              (define (visit piece)
+                (define site (syntax-property piece location-key))
+                (when site (set! retained (cons (expansion-site-serial site) retained)))
+                (define items (syntax->list piece))
+                (when items (for-each visit items)))
+              (for-each visit expanded)
+              (macro-view view metadata (map (lambda (finish) (finish)) (reverse uses))
+                          count (reverse emitted) (reverse retained)))))

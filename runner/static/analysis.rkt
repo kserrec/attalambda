@@ -1,14 +1,20 @@
 #lang racket/base
 
 ;; Dependency order is for analysis only. No runtime module is reordered or run.
-(require racket/list "../../lang/static-data.rkt" "inference.rkt" "proof.rkt"
-         "types.rkt" "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt"
-         "system-f.rkt")
+(require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
+         "inference.rkt" "proof.rkt" "types.rkt" "substitution.rkt" "unification.rkt"
+         "contracts.rkt" "systems.rkt" "system-f.rkt")
 (provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
-         analyze-f-view system-f-analysis?)
+         analyze-f-view system-f-analysis? analysis-macros)
 (struct definition-result (binding signature proof) #:transparent)
 (struct analysis (view definitions expressions nodes) #:transparent)
 (struct system-f-analysis analysis () #:transparent)
+(struct expanded-analysis analysis (trace) #:transparent)
+(struct expanded-f-analysis system-f-analysis (trace) #:transparent)
+(define (analysis-macros result)
+  (cond [(expanded-analysis? result) (expanded-analysis-trace result)]
+        [(expanded-f-analysis? result) (expanded-f-analysis-trace result)]
+        [else #f]))
 (define (analysis-proof result)
   (apply proof-join
          (append (map definition-result-proof (analysis-definitions result))
@@ -17,14 +23,21 @@
 (define (analyze-view original #:system [system hm-system])
   (cond [(equal? system system-f) (analyze-f-view original)]
         [(or (equal? system hm-system) (equal? system simple-system))
-         (analyze (erase-source-view original) system #f)]
+         (analyze original system #f)]
         [else (error 'static-analysis "unknown checking system")]))
 
-(define (analyze-f-view view)
-  (when (erased-view? view) (error 'static-analysis "missing typed source"))
-  (analyze view #f #t))
+(define (analyze-f-view view) (analyze view #f #t))
 
-(define (analyze view system explicit?)
+(define (analyze original system explicit?)
+  (define trace (and (macro-view? original) original))
+  (define typed (if trace (macro-view-source trace) original))
+  (when (and explicit? (erased-view? typed)) (error 'static-analysis "missing typed source"))
+  (define view (if explicit? typed (erase-source-view typed)))
+  (when trace (validate-projection trace view))
+  (define (finish definitions expressions nodes)
+    (cond [trace ((if explicit? expanded-f-analysis expanded-analysis)
+                  view definitions expressions nodes trace)]
+          [else ((if explicit? system-f-analysis analysis) view definitions expressions nodes)]))
   (define generalize? (and system (type-system-generalize? system)))
   ;; Monomorphic bindings stay open, so a non-generalizing system threads one
   ;; solution through every binding and top-level expression in order. Under
@@ -159,8 +172,7 @@
     (define signature (definition-result-signature item))
     (struct-copy definition-result item [signature (and signature (apply-scheme running signature))]))
   (define definitions (map (lambda (source) (hash-ref results (source-binding-id source))) bindings))
-  (cond [explicit? (system-f-analysis view definitions expressions nodes)]
-        [generalize? (analysis view definitions expressions nodes)]
-        [else
-         (analysis view (map finalize-definition definitions) (map finalize-judgment expressions)
-                   (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))]))
+  (if (or explicit? generalize?)
+      (finish definitions expressions nodes)
+      (finish (map finalize-definition definitions) (map finalize-judgment expressions)
+              (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))))

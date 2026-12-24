@@ -1,8 +1,9 @@
 # Public API
 
-This reference covers AttaLambda 0.11.0 and marks the additions on
-`milestone-lisp-data`. [Symbols and quotation](#symbols-and-quotation)
-are available in the candidate source and local builds only.
+This reference covers AttaLambda 0.11.0 and marks additions available
+from source. [Symbols and quotation](#symbols-and-quotation) are on
+`main`. [Hygienic macros](#hygienic-macros) work in files on
+`milestone-lisp-macros`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -324,9 +325,36 @@ retain their UTF-8 byte encoding.
 contracts; they are not additional exported identifiers. Likewise, `value`
 and `function` denote parameters, not an Any or Function runtime type.
 
+## Hygienic macros
+
+**Files on `milestone-lisp-macros` only.** Use the [source setup](../README.md#run-it-from-source)
+with `--branch milestone-lisp-macros` in the clone command. The shell
+and `:load` do not yet accept macro declarations.
+
+```lisp
+#lang attalambda
+(define-syntax twice
+  (syntax-rules () ((_ x) (list x x))))
+(print (twice (add 1 2)))
+```
+
+The pattern `(_ x)` matches the macro name and one argument. The template
+`(list x x)` copies the argument into two places. The result is
+`[3, 3]`. A copied expression such as `(read-line UNIT)` can run twice.
+To share one read, use `(let ((t x)) (list t t))` as the template.
+The new name `t` cannot capture a name from the caller. This protection
+also applies to type variables.
+
+All three checkers examine both copies without running either one.
+The report counts each written expression once. Both copies must
+pass for the argument to count as checked. A discarded argument
+contributes nothing. A branch that survives expansion still gets
+checked even if execution skips it. See the [worked examples](design/hygienic-macros.md#discarding-copying-and-skipping)
+and the [rules for matching and repetition](design/hygienic-macros.md#patterns-and-templates).
+
 ## Symbols and quotation
 
-**Lisp data candidate only.** A symbol is a name you can store, compare
+**Available from source on `main`.** A symbol is a name you can store, compare
 and print. If `x` is bound to 2, then `x` gives 2, `'x` gives
 `SYMBOL("x")`, and `"x"` gives a String. A quoted name needs no binding.
 A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
@@ -489,7 +517,7 @@ require the named tagged type and use ordinary TypeMismatch and incoming-Error
 propagation, except that `error-to-string` deliberately consumes Error as data.
 `(error-to-string 5)` therefore returns a TypeMismatch expecting ERROR.
 The generic unary `value-to-string` also consumes Error as printable data.
-The released twelve renderers and the candidate’s `symbol-to-string` are
+The released twelve renderers and `symbol-to-string` on `main` are
 pure. Calling them alone produces no output.
 
 | Function | Display representation |
@@ -500,7 +528,7 @@ pure. Calling them alone produces no output.
 | `byte-to-string` | `BYTE(n)`, where n is decimal 0–255. |
 | `char-to-string` | Printable ASCII `#\A`; named `#\space`, `#\tab`, `#\newline`, `#\return`; otherwise decimal `CHAR(n)`. |
 | `string-to-string` | Double-quoted, byte-escaped text, such as `"hello"`. |
-| `symbol-to-string` (candidate) | A name displayed as `SYMBOL("x")`. |
+| `symbol-to-string` (on `main`) | A name displayed as `SYMBOL("x")`. |
 | `list-to-string` | `[]` or comma-separated recursive values, such as `[1, TRUE, "hello"]`. |
 | `option-to-string` | `NONE` or `SOME(value)`; NONE ignores its unused payload. |
 | `result-to-string` | `OK(value)` or `ERR(ERROR(...))`. |
@@ -674,7 +702,7 @@ These behaviors are released in 0.8.0. The full source suite and fresh public
 Linux download pass their tests; see [PLAN.md](../PLAN.md).
 The older 0.7.0 executable has no shell.
 
-On the [Lisp data candidate](#symbols-and-quotation), try `'x` before
+With [Lisp data on `main`](#symbols-and-quotation), try `'x` before
 and after entering `(def x = 4)`. Both entries display `=> SYMBOL("x")`.
 Then enter `` `(x ,x) `` to see `=> [SYMBOL("x"), 4]`. The same syntax
 works in files and at the prompt. Use `:reset` to clear any user

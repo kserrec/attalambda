@@ -1,8 +1,7 @@
 #lang lazy
 
 (require (for-syntax racket/base "static-data.rkt" "static-source.rkt"
-                     (only-in "macro-data.rkt" macro-request)
-                     (only-in "macro-source.rkt" prepare-macro-forms condition-key
+                     (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
                               prepared-forms prepared-definitions prepared-attach))
          (only-in racket/base
                   [void language-discard])
@@ -608,9 +607,11 @@
             [imports (if interaction (car interaction) '())]
             [imported (map (lambda (binding) (datum->syntax stx (car binding))) imports)]
             [original-definitions (language-collect-definitions original-forms imported)]
-            [preview? (eq? analysis macro-request)]
+            [macros? (and (not interaction)
+                          (macro-declarations? original-forms original-definitions
+                                               language-definition-parts))]
             [syntax-bindings
-             (and analysis
+             (and (or analysis macros?)
                   (list (cons 'def #'def) (cons 'module-begin #'language-module-begin)
                         (cons 'lambda #'language-lambda) (cons 'let #'language-let)
                         (cons 'type-lambda #'language-type-lambda)
@@ -623,18 +624,15 @@
                         (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
                         (cons 'cond #'language-cond) (cons 'rec #'language-rec)
                         (cons 'nil #'NIL) (cons 'cons #'language-cons) (cons 'if #'language-if)))]
-            [preview
-             (and preview?
-                  (let ()
-                    (when (or interaction (syntax-property stx analysis-result-key))
-                      (error 'static-source "invalid macro preview request"))
-                    (prepare-macro-forms
-                     original-forms original-definitions language-definition-form?
-                     language-definition-parts language-sugar-expression syntax-bindings)))]
-            [forms (if preview (prepared-forms preview) original-forms)]
+            [expansion
+             (and macros?
+                  (prepare-macro-forms
+                   original-forms original-definitions language-definition-form?
+                   language-definition-parts language-sugar-expression syntax-bindings analysis))]
+            [forms (if expansion (prepared-forms expansion) original-forms)]
             [definitions
              (language-check-definitions
-              (if preview (prepared-definitions preview) original-definitions) imported)]
+              (if expansion (prepared-definitions expansion) original-definitions) imported)]
             [names (map (lambda (form) (car (language-definition-parts form))) definitions)]
             [results (if interaction
                          (map (lambda (name) (datum->syntax stx name)) (cadr interaction))
@@ -673,13 +671,14 @@
          (let ([prepared #'(#%module-begin import-form ... export-form ... prepared-form ...)])
            (cond
              [analysis
-              (unless (and (or preview? (eq? analysis analysis-request)) (not interaction))
+              (unless (and (eq? analysis analysis-request) (not interaction)
+                           (not (syntax-property stx analysis-result-key)))
                 (error 'static-source "invalid analysis request"))
               ;; Validate the entire ordinary expansion first. Only then expose
               ;; source metadata; invalid source never becomes a partial view.
               (syntax-property
                (local-expand prepared 'module-begin '()) analysis-result-key
-               ((if preview (prepared-attach preview) values)
+               ((if expansion (prepared-attach expansion) values)
                 (make-source-view
                  forms definitions language-definition-parts language-bound-name
                  language-dependencies language-sugar-expression syntax-bindings

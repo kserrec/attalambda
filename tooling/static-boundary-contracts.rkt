@@ -210,7 +210,7 @@
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
      (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-              location walk-quotation (struct-out splice))
+              location location-key walk-quotation (struct-out splice))
      (:
       <=
       =
@@ -273,6 +273,7 @@
       eq?
       error
       exact?
+      expansion-location
       expression
       findf
       foldr
@@ -286,6 +287,7 @@
       free-identifier=?
       fresh-binding
       function
+      gensym
       globals
       group
       head
@@ -310,6 +312,7 @@
       live
       local
       location
+      location-key
       lower-let
       make-source-view
       make-symbol
@@ -327,6 +330,7 @@
       operand
       or
       origin
+      original-location
       pair?
       parameter-form?
       parameter-name
@@ -395,6 +399,7 @@
       syntax-e
       syntax-line
       syntax-position
+      syntax-property
       syntax-source
       syntax-span
       tail
@@ -418,21 +423,23 @@
     (macro-rules
      "lang/macro-rules.rkt"
      ((require (only-in racket/list drop last split-at-right)))
-     (provide compile-rule match-rule substitute-rule)
-     (- ... = => >= _ add1 and andmap append arg args atom axis binding build call
-      captures car cdr column column-parent columns compile-rule cond cons copy
-      count datum->syntax define define-values depth drivers drop else emit! env
-      eq? equal? extra fixed for for/fold for/list for/vector group group-columns
-      group-fixed group-repeated group-source group? hash-empty? hash-has-key?
-      hash-keys hash-ref hash-set hash-set! hasheq identifier? if in-list in-range
-      index input introduce item items key keys lambda last length let/ec list
-      literals make-hasheq map match match-rule memq mismatch name negative? next
-      not null? only-in origin owner pair? parent parse-piece part parts path
-      pattern pattern? piece pieces prefix provide quote racket/list
-      raise-syntax-error repeat? repeated require root? rows same-binding? selected
-      source split-at-right struct stx substitute-rule suffix syntax->list syntax-e
-      template unequal! unless values variable variable-name variable-owner
-      variable? variables vector-length vector-ref when))
+     (provide compile-rule match-rule substitute-rule macro-error)
+     (- ... = => >= _ add1 and andmap append arg args atom attalambda-macro-error
+      axis binding blamed build call capture captures car cdr children column
+      column-parent columns compile-rule cond cons copied? copy count datum->syntax
+      define define-values depth drivers drop else emit! env eq? equal? extra fixed
+      for for/fold for/list for/vector form group group-columns group-fixed
+      group-repeated group-source group? hash-empty? hash-has-key? hash-keys
+      hash-ref hash-set hash-set! hasheq identifier? if in-list in-range index
+      input introduce item items key keys lambda last length let/ec list literals
+      macro-error make-hasheq map mark match match-rule memq message mismatch name
+      negative? next not null? only-in or origin original owner pair? parent
+      parse-piece part parts path pattern pattern? piece pieces prefix provide
+      quote racket/list raise-syntax-error related repeat? repeated require result
+      root? rows same-binding? selected source split-at-right struct stx
+      substitute-rule suffix syntax->list syntax-e syntax-property template
+      unequal! unless values variable variable-name variable-owner variable?
+      variables vector-length vector-ref void when))
     (macro-expansion
      "lang/macro-expansion.rkt"
      ((require (only-in syntax/id-table make-immutable-bound-id-table
@@ -440,78 +447,101 @@
                "macro-rules.rkt"))
      (provide empty-scope bind-name binding-of
               prepare-macros macro-unit-scope expand-macros)
-     (+ - ... <= = => > >= _ actual add add1 and argument atom base bind-name
-      binding binding-of bound-id-table-ref bound-id-table-set caddr cadr call
-      candidate captures car cddr cdr char->integer char? charge! child
-      compile-declaration compile-rule compiled cond cons context cost define
-      define-values definition depth depth-limit else emit! empty-scope env eq?
-      equal? exact? expand-macros expected expression extended fail for for-each
-      for/fold for/list form forms fresh gensym hash-has-key? hash-ref hash-set!
-      head header home id identifier? identity ids if in-list initial inner
-      introduce introduced items key lambda length let list* literal literals
-      macro-unit macro-unit-output macro-unit-rules macro-unit-scope
-      macro-unit-work make-hasheq make-immutable-bound-id-table
-      make-syntax-introducer map match-rule measure member memq message name names
-      next not null? on-use only-in or output output-limit pair pair? parent
-      parents part parts pattern pattern-size piece prepare-macros provide quote
-      raise-syntax-error rational? remaining replacement require result rule
-      rule-fail rule-pattern rule-pattern-size rule-source rule-template
-      rule-template-size rules same-binding? scope seen set! set-macro-unit-output!
-      set-macro-unit-work! size source spelling string? struct stx sub1 substitute
-      substitute-rule symbol->string syntax->list syntax-e syntax/id-table template
-      template-size try unit unless values visit visitor void walk when work
-      work-limit zero?))
+     (+ - ... <= = => > >= _ actual add add1 and argument atom
+      attalambda-macro-context base bind-name binding binding-of bound-id-table-ref
+      bound-id-table-set caddr cadr call candidate capture captures car cddr cdr
+      char->integer char? charge! child compile-declaration compile-rule compiled
+      cond cons context copied? cost define define-values definition depth
+      depth-limit else emit! empty-scope env eq? equal? exact? expand-macros
+      expected expression extended fail for for-each for/fold for/list form format
+      forms fresh gensym hash-has-key? hash-ref hash-set! head header home id
+      identifier? identity ids if in-list initial inner introduce introduced item
+      items key lambda length let list* literal literals macro-error macro-unit
+      macro-unit-output macro-unit-rules macro-unit-scope macro-unit-work
+      make-hasheq make-immutable-bound-id-table make-syntax-introducer map mark
+      match-rule measure member memq message name names next not null? on-use
+      only-in or original output output-limit pair pair? parent parents part parts
+      pattern pattern-size piece pieces point prepare-macros provide quote
+      rational? remaining replacement require result reverse rule rule-fail
+      rule-pattern rule-pattern-size rule-source rule-template rule-template-size
+      rules same-binding? scope seen selected set! set-macro-unit-output!
+      set-macro-unit-work! size source spelling string-append string? struct stx
+      sub1 substitute substitute-rule symbol->string syntax->list syntax-column
+      syntax-e syntax-line syntax-property syntax/id-table template template-size
+      try unit unless values visit visitor void walk when where work work-limit
+      zero?))
     (macro-data
      "lang/macro-data.rkt"
-     ((require "static-data.rkt" (only-in "static-source.rkt" location parameter-name)))
-     (provide macro-request (struct-out macro-view) (struct-out macro-declaration)
-              (struct-out macro-use) validate-macro-view)
-     (- < = >= ancestors and attalambda-macro-preview binding bindings by-id
-      by-name caddr cadr call car cddr check condition cons count decl declaration?
-      declarations def define definition entry eq? equal? error filter for for-each
-      for/hasheqv form forms hash hash-has-key? hash-ref hash-set hash-set! id
-      identifier? if in-list in-naturals index keyword lambda length list? lists
-      location macro-declaration macro-declaration-location macro-declaration-rules
-      macro-request macro-use macro-use-call macro-use-definition macro-use-id
-      macro-use-name macro-use-parent macro-use-rule macro-use? macro-view
-      macro-view-count macro-view-declarations macro-view-source macro-view-uses
-      macro-view? make-hasheq map member memq memv name not null? only-in or
-      ordinary originals pair? parameter-name parent parts path provide quote raw
-      rec require result rule rules set! source source-binding-id
+     ((require (only-in "macro-rules.rkt" compile-rule match-rule)
+               "static-data.rkt" (only-in "static-source.rkt" location parameter-name)))
+     (provide (struct-out macro-view) (struct-out macro-declaration)
+              (struct-out macro-use) (struct-out macro-capture) (struct-out expansion-site)
+              plain-location validate-macro-view validate-projection)
+     (+ - < <= = >= _ a ancestors and andmap at b belongs? binding bindings by-id
+      by-name caddr cadr call calls captures car cddr cdr check child children
+      claim! compile-rule cond condition cons consume! consumed container copies
+      copy count decl declaration? declarations def define define-values definition
+      else emitted entry eq? equal? erased-view? error exact-nonnegative-integer?
+      expansion-site expansion-site-children expansion-site-previous
+      expansion-site-serial expansion-site-use expansion-site? expect filter for
+      for-each for/hasheq for/hasheqv for/list form forms hash hash-count
+      hash-has-key? hash-ref hash-set hash-set! id identifier? ids if in-list
+      in-naturals index input inside? keyword lambda length linked list->vector
+      list? literals live location lookup macro-capture macro-capture-copies
+      macro-capture-location macro-capture-name macro-capture? macro-declaration
+      macro-declaration-location macro-declaration-rules macro-use macro-use-call
+      macro-use-captures macro-use-definition macro-use-id macro-use-name
+      macro-use-parent macro-use-rule macro-use? macro-view macro-view-count
+      macro-view-declarations macro-view-emitted macro-view-retained
+      macro-view-source macro-view-uses macro-view? make-hasheq make-hasheqv map
+      match-rule member memq memv name not null? occupied only-in or ordinary
+      origin original originals originals-by-location pair pair? parameter-name
+      parent parts path pattern patterns pending piece plain-location pos previous
+      provide quote raw rec registry require result retained reverse rule rules
+      same-spelling? serial set! site sites source source-binding-id
       source-binding-location source-binding-name source-binding-recursive?
-      source-view-bindings source-view-forms static-source string->symbol struct
-      struct-out stx syntax->list syntax-e unless use uses validate-macro-view
-      validate-source-view values values-bound view when))
+      source-location source-location-position source-location-span
+      source-location? source-view-bindings source-view-forms source-view-registry
+      start static-source string->symbol struct struct-copy struct-out stx
+      syntax->list syntax-e template terms trace type-apply type-lambda unless use
+      uses validate-expansions validate-macro-view validate-projection
+      validate-source-view values values-bound vector-length vector-ref view when))
     (macro-source
      "lang/macro-source.rkt"
      ((require (only-in racket/list last drop-right)
                "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
-               (only-in "static-data.rkt" analysis-request-key analysis-result-key)))
-     (provide prepare-macro-forms condition-key
+               "static-data.rkt"))
+     (provide macro-declarations? prepare-macro-forms condition-key
               prepared-forms prepared-definitions prepared-attach)
-     (= add add1 analysis-request-key analysis-result-key and append arg args assq
-      atom attach attalambda-duplicate attalambda-interaction attalambda-recursion
-      base bind-name bind-parameter bind-parameters binder binding binding-of
-      bindings body cadddr caddr cadr call car cddr cdr clause cond condition
-      condition-key cons count datum datum->syntax declarations def define
-      define-values definition-parts definition? definitions descend drop-right
-      else empty-scope env eq? error expand-macros expand-term expanded
-      expanded-definitions filter for for-each for/fold for/hasheq for/list for/or
-      forall form form? forms free-identifier=? gensym hash-has-key? hash-ref
-      hash-set! head home id identifier? if in-hash-values in-list init inner
-      invalid item items key keyword kind lambda last length let list location
-      macro-declaration macro-unit-scope macro-use macro-view macro? make-hasheq
-      make-syntax-introducer map marker metadata module-begin name next not only-in
-      or original pair pair? param parameter-name params parent part parts
+     (= add add1 analysis analysis-request-key analysis-result-key and append arg
+      args assq at atom attach attalambda-duplicate attalambda-interaction
+      attalambda-macro-context attalambda-macro-error attalambda-recursion base
+      bind-name bind-parameter bind-parameters binder binding binding-of bindings
+      body cadddr caddr cadr call car cddr cdr clause cond condition condition-key
+      cons copied? copies count datum datum->syntax declaration-head? declarations
+      def define define-values definition-parts definition? definitions descend
+      drop-right else emitted empty-scope env eq? error expand-macros expand-term
+      expanded expanded-definitions expansion-site expansion-site-serial
+      expansion-site? filter finish for for-each for/fold for/hasheq for/list
+      for/or forall form form? forms free-identifier=? gensym hash-has-key?
+      hash-ref hash-set! head home id identifier? if in-hash-values in-list init
+      inner input invalid item items key keyword kind lambda last length let list
+      location location-key macro-capture macro-declaration macro-declarations?
+      macro-unit-scope macro-use macro-view make-hasheq make-syntax-introducer map
+      mark marker metadata module-begin name next not only-in or original ormap
+      output pair pair? param parameter-name params parent part parts piece pieces
       preceding prepare-macro-forms prepare-macros prepared prepared-attach
-      prepared-definitions prepared-forms provide quasiquote quote racket/list
-      raise-syntax-error read-type read-type-binder rebuild rec record reference
-      reject-properties require resolve-type result reverse rule scope seen
-      sequence set! special? splice-value splice? static-source string->symbol
-      string->uninterned-symbol struct stx sugar symbol->string syntax->list
-      syntax-bindings syntax-e syntax-property syntax? target test type type-apply
-      type-binder type-lambda types unit unless unquote unquote-splicing uses value
-      values values-by-form view visitor walk walk-quotation when))
+      prepared-definitions prepared-forms previous provide quasiquote quote
+      racket/list raise-syntax-error read-type read-type-binder rebuild rec record
+      reference reject-properties require resolve-type result retained reverse rule
+      scope seen sequence serial set! site source source-location-column
+      source-location-line source-location-position source-location-source
+      source-location-span special? splice-value splice? static-source
+      string->symbol string->uninterned-symbol struct stx sugar symbol->string
+      syntax->list syntax-bindings syntax-e syntax-property syntax? target test
+      type type-apply type-binder type-lambda types unit unless unquote
+      unquote-splicing uses value values values-by-form view visit visitor walk
+      walk-quotation when))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))
@@ -1401,6 +1431,7 @@
      "runner/static/analysis.rkt"
      ((require racket/list
                "../../lang/static-data.rkt"
+               "../../lang/macro-data.rkt"
                "inference.rkt"
                "proof.rkt"
                "types.rkt"
@@ -1409,12 +1440,8 @@
                "contracts.rkt"
                "systems.rkt"
                "system-f.rkt"))
-     (provide (struct-out definition-result)
-              (struct-out analysis)
-              analyze-view
-              analysis-proof
-              analyze-f-view
-              system-f-analysis?)
+     (provide (struct-out definition-result) (struct-out analysis)
+              analyze-view analysis-proof analyze-f-view system-f-analysis? analysis-macros)
      (<
       =
       actual
@@ -1422,6 +1449,7 @@
       analysis
       analysis-definitions
       analysis-expressions
+      analysis-macros
       analysis-proof
       analyze
       analyze-f-view
@@ -1475,6 +1503,12 @@
       established
       established-proof
       evidence
+      expanded-analysis
+      expanded-analysis-trace
+      expanded-analysis?
+      expanded-f-analysis
+      expanded-f-analysis-trace
+      expanded-f-analysis?
       explicit?
       expressions
       filter
@@ -1483,6 +1517,7 @@
       final-state
       finalize-definition
       finalize-judgment
+      finish
       for
       for/hasheqv
       for/list
@@ -1516,6 +1551,8 @@
       let
       let-values
       list
+      macro-view-source
+      macro-view?
       make-fresh
       map
       memv
@@ -1573,13 +1610,16 @@
       system-f
       system-f-analysis
       system-f-analysis?
+      trace
       type
       type-system-generalize?
+      typed
       unify
       unless
       unsatisfied-problems
       unsatisfied?
       validate-catalog
+      validate-projection
       validate-source-view
       values
       view
@@ -1590,6 +1630,7 @@
      "runner/static/coverage.rkt"
      ((require racket/list
                "../../lang/static-data.rkt"
+               "../../lang/macro-data.rkt"
                "analysis.rkt"
                "inference.rkt"
                "proof.rkt"
@@ -1607,6 +1648,7 @@
       analysis
       analysis-definitions
       analysis-expressions
+      analysis-macros
       analysis-nodes
       analysis-view
       analysis?
@@ -1614,12 +1656,15 @@
       andmap
       append
       apply
+      at
       by-id
+      caddr
       car
       catalog
       check
       check-summary
       checked
+      checked?
       children
       children-complete?
       complete?
@@ -1627,9 +1672,11 @@
       condition
       cons
       count
+      counts
       coverage-percentage
       dc
       define
+      define-values
       definition-result-binding
       definition-result-proof
       definition-result-signature
@@ -1640,12 +1687,17 @@
       dependencies
       ec
       else
+      entry
       eq?
       equal?
       error
       established
       established?
       exact-nonnegative-integer?
+      expansion-site-previous
+      expansion-site-serial
+      expansion-site-use
+      expansion-site?
       explain
       explicit?
       expressions
@@ -1653,15 +1705,20 @@
       expressions-total
       f-type?
       fail
+      failed
       for
       for/hasheqv
       format
       full
+      hash
+      hash-count
       hash-has-key?
       hash-keys
       hash-ref
       hash-remove!
+      hash-set
       hash-set!
+      hash-values
       hash?
       id
       ids
@@ -1673,23 +1730,31 @@
       judgment-proof
       judgment-type
       judgment?
+      key
       lambda
       length
       let
       list
       list?
+      macro-use-call
+      macro-use-id
+      macro-view-emitted
+      macro-view-uses
       make-hasheqv
       map
       monotype?
       node
       nodes
       not
+      ok?
       or
       ormap
       pair?
       partial
       path
       paths
+      plain-location
+      previous
       problem-actual
       problem-code
       problem-expected
@@ -1706,14 +1771,19 @@
       quotient
       racket/list
       reason
+      record
       reference
       remainder
       remove-duplicates
       require
       result
+      reverse
       scheme?
+      set!
       signature?
+      site
       sort
+      source
       source-binding-id
       source-binding-value
       source-location-position
@@ -1736,10 +1806,13 @@
       tails
       tenths
       total
+      trace
       type?
       unless
+      use
       validate-catalog
       validate-judgment
+      validate-projection
       validate-proof
       validate-source-view
       values
@@ -1749,12 +1822,15 @@
       walk
       well-scoped?
       when
+      written
+      written-counts
       zero?))
     (static-report
      "runner/static/report.rkt"
      ((require racket/list
                racket/string
                "../../lang/static-data.rkt"
+               "../../lang/macro-data.rkt"
                "analysis.rkt"
                "coverage.rkt"
                "inference.rkt"
@@ -1770,21 +1846,27 @@
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
       actual
+      add1
       analysis-definitions
       analysis-expressions
+      analysis-macros
       analysis-view
       and
       apply
       argmin
+      at
       binding-name
       by-id
       caddr
       cadr
       candidates
+      capture-text
+      captures
       car
       case
       cc
       cf
+      chain
       char->integer
       char-general-category
       character
@@ -1798,15 +1880,19 @@
       check-summary-verdict
       checked
       cond
+      copies
       count
       count-line
       coverage-percentage
+      decl
+      declarations
       define
       definition-result-binding
       definition-result-proof
       definition-result-signature
       definitions
       diagnostic
+      discarded
       else
       enclosing-lambda
       entry
@@ -1815,34 +1901,69 @@
       erased-view?
       error
       established
+      exact-nonnegative-integer?
+      expansion-site-children
+      expansion-site-previous
+      expansion-site-serial
+      expansion-site-use
+      expansion-site?
+      expansion-text
       expected
       explanation
       explicit?
       f-types->strings
       fail
       filter
+      for
+      for/hasheq
       for/hasheqv
       for/list
       format
       full
+      hash-has-key?
       hash-ref
+      hash-set!
       hm-system
       id
       if
       in-list
       in-string
       incomplete
+      index-of
       inferred
       issue
       item
       judgment-proof
+      kind
       label
       lambda
       lambdas
       last
+      length
       list
+      list->vector
+      live
+      live!
       location
       location-text
+      macro-capture-copies
+      macro-capture-location
+      macro-capture-name
+      macro-declaration-name
+      macro-declaration-rules
+      macro-report
+      macro-use-call
+      macro-use-captures
+      macro-use-definition
+      macro-use-id
+      macro-use-name
+      macro-use-parent
+      macro-use-rule
+      macro-view-declarations
+      macro-view-emitted
+      macro-view-retained
+      macro-view-uses
+      make-hasheqv
       map
       memq
       name
@@ -1851,15 +1972,20 @@
       node
       not
       null?
+      number
       number->string
       or
       origin
+      other
       pair?
+      parent
       partial
       path
       path-text
+      piece
       position
       prefix
+      previous
       primary
       problem-actual
       problem-code
@@ -1879,10 +2005,18 @@
       render-report
       require
       result
+      reverse
+      role
+      roles
+      rules
       safe
       scheme->string
+      selected!
+      serial
       signature
       signature-text
+      site
+      sites
       sort
       source-binding-id
       source-binding-name
@@ -1908,12 +2042,18 @@
       text
       top-level-dependencies
       total
+      trace
       type-system-name
       types
       types->strings
       unless
+      use
+      use-text
+      uses
       values
+      vector-ref
       view
+      when
       zero?
       zl
       zp))

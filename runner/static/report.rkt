@@ -2,7 +2,8 @@
 
 ;; Pure string construction over a validated whole-file summary. Source text is
 ;; never evaluated or rendered by an object-language operation.
-(require racket/list racket/string "../../lang/static-data.rkt" "analysis.rkt"
+(require racket/list racket/string "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
+         "analysis.rkt"
          "coverage.rkt" "inference.rkt" "proof.rkt" "type-display.rkt" "systems.rkt"
          "system-f-types.rkt")
 (provide render-report)
@@ -16,6 +17,65 @@
 (define (location-text location)
   (format "~a:~a:~a" (safe (or (source-location-source location) "source"))
           (or (source-location-line location) "?") (or (source-location-column location) "?")))
+;; Follow forwarded copies backwards. A live use wins over an inert use
+;; of the same copy. An intermediate output may disappear altogether.
+(define (macro-report trace view)
+  (define declarations (macro-view-declarations trace))
+  (define uses (macro-view-uses trace))
+  (define rules
+    (for/hasheq ([decl (in-list declarations)])
+      (values (macro-declaration-name decl) (macro-declaration-rules decl))))
+  (define roles (make-hasheqv))
+  (define (live! at)
+    (when (expansion-site? at) (hash-set! roles (expansion-site-serial at) 'live)))
+  (for ([serial (in-list (macro-view-retained trace))]) (hash-set! roles serial 'other))
+  (for ([entry (in-list (source-view-registry view))]) (live! (caddr entry)))
+  ;; A nested call consumes its keyword, structural lists and literals
+  ;; to select a rule. Only the matched captures can be discarded.
+  (define sites (list->vector (macro-view-emitted trace)))
+  (for ([use (in-list uses)] #:when (macro-use-parent use))
+    (define captures
+      (for/hasheqv ([piece (in-list (macro-use-captures use))])
+        (values (expansion-site-serial (macro-capture-location piece)) #t)))
+    (define (selected! at)
+      (for ([id (in-list (or (expansion-site-children at) '()))]
+            #:unless (hash-has-key? captures id))
+        (hash-set! roles id 'other)
+        (selected! (vector-ref sites id))))
+    (live! (macro-use-call use))
+    (selected! (macro-use-call use)))
+  (for ([site (in-list (reverse (macro-view-emitted trace)))])
+    (define previous (expansion-site-previous site))
+    (define role (hash-ref roles (expansion-site-serial site) #f))
+    (when (and role (exact-nonnegative-integer? previous)
+               (not (eq? (hash-ref roles previous #f) 'live)))
+      (hash-set! roles previous role)))
+  (define (capture-text piece)
+    (define at (macro-capture-location piece))
+    (define copies (macro-capture-copies piece))
+    (define (number kind)
+      (count (lambda (id) (eq? kind (hash-ref roles id 'discarded))) copies))
+    (format "    ~a at ~a (span ~a), copies ~a~a\n"
+            (name-text (macro-capture-name piece)) (location-text at)
+            (source-location-span at) (length copies)
+            (if (null? copies) " (discarded)"
+                (format " (live terms ~a, other roles ~a, later discarded ~a)"
+                        (number 'live) (number 'other) (number 'discarded)))))
+  (define (use-text use)
+    (define name (macro-use-name use))
+    (define parent (macro-use-parent use))
+    (string-append
+     (format "  #~a ~a~a at ~a, definition ~a, rule ~a at ~a\n"
+             (add1 (macro-use-id use)) (name-text name)
+             (if parent (format " (parent #~a)" (add1 parent)) "")
+             (location-text (macro-use-call use)) (location-text (macro-use-definition use))
+             (add1 (index-of (hash-ref rules name) (macro-use-rule use)))
+             (location-text (macro-use-rule use)))
+     (apply string-append (map capture-text (macro-use-captures use)))))
+  (string-append
+   (format "Macro declarations: ~a\nExpansions: ~a\n" (length declarations) (length uses))
+   (if (null? uses) "No expansion was checked.\n" (apply string-append (map use-text uses)))))
+
 (define (render-report summary source-name [system hm-system])
   (define result (check-summary-analysis summary))
   (define explicit? (system-f-analysis? result))
@@ -24,6 +84,16 @@
   (define (signature-text signature)
     (if explicit? (car (f-types->strings (list signature))) (scheme->string signature)))
   (define view (analysis-view result))
+  (define trace (analysis-macros result))
+  (define uses (and trace (list->vector (macro-view-uses trace))))
+  (define (expansion-text at)
+    (define (chain id)
+      (define parent (macro-use-parent (vector-ref uses id)))
+      (string-append (if parent (string-append (chain parent) " -> ") "")
+                     (format "#~a" (add1 id))))
+    (if (and trace (expansion-site? at))
+        (format "  expansion ~a, occurrence ~a\n" (chain (expansion-site-use at))
+                (add1 (expansion-site-serial at))) ""))
   (define definitions (analysis-definitions result))
   (define by-id
     (for/hasheqv ([item (in-list definitions)])
@@ -66,6 +136,7 @@
     (string-append
      (format "~a [~a]~a\n" (location-text location) (problem-code issue)
              (if (problem-owner issue) (string-append " in " (binding-name (problem-owner issue))) ""))
+     (expansion-text location)
      (if nested
          (format "  anonymous lambda at ~a (source span ~a characters)\n"
                  (location-text nested) (source-location-span nested)) "")
@@ -91,16 +162,19 @@
   (string-append
    "Static type check: " (case (check-summary-verdict summary) [(full) "FULL PASS"] [(fail) "FAIL"] [(partial) "PARTIAL"]
                           [else (error 'static-report "invalid verdict")]) "\n"
-   "Scope: " (safe source-name) "; all source definitions and expressions\n"
+   "Scope: " (safe source-name)
+   (if trace "; surviving expanded program\n" "; all source definitions and expressions\n")
    "System: " (type-system-name system) "\n"
    (if (erased-view? view) "Input: erased\n" "")
    (count-line "Definitions" (check-summary-definitions-checked summary) (check-summary-definitions-total summary))
    (count-line "Expressions" (check-summary-expressions-checked summary) (check-summary-expressions-total summary))
+   (if trace (macro-report trace view) "")
    (format "Unproved regions: ~a\nType conflicts: ~a\n"
            (count (lambda (item) (not (eq? (problem-code item) 'TYPE_CONFLICT))) problems)
            (count (lambda (item) (eq? (problem-code item) 'TYPE_CONFLICT)) problems))
    (if (and (zero? (check-summary-definitions-total summary)) (zero? (check-summary-expressions-total summary)))
-       "This source contains no definitions or expressions; the pass is vacuous.\n" "")
+       (if trace "No term definitions or expressions. The pass is vacuous.\n"
+           "This source contains no definitions or expressions; the pass is vacuous.\n") "")
    (if (null? inferred) ""
        (string-append "\nInferred definitions:\n"
                       (apply string-append
