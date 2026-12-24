@@ -7,6 +7,23 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Lisp data candidate
+
+The [data rules](design/lisp-data.md) apply on `milestone-lisp-data`.
+The released command remains 0.11.0.
+
+| Behavior | Executable evidence |
+| --- | --- |
+| Tag 12, shared name bytes, comparison, display and Error propagation | [Pure operations](../tests/symbols-test.rkt) and [public language](../tests/symbol-language-test.rkt) |
+| Quotation, lexical shadowing and inert type forms | [Quotation](../tests/quotation-test.rkt) |
+| Template depth, splices, dependencies, lazy input and checker counts | [Templates](../tests/templates-test.rkt) |
+| Mixed and flat walkers from the guide, hand-built trees and inert effects | [Public examples](../tests/lisp-data-test.rkt) |
+| Both installation paths, including invalid source and the shell | [Linux consumer](../tooling/test-linux-distribution.sh) |
+
+Keep these cases for the macro and module milestones. Compare the same
+source before adding expansion or imports, then repeat under shadowing
+and across the new boundaries.
+
 ## Published 0.11.0 — explicit System F
 
 The [comparison](releases/0.11.0.md) passes a polymorphic function to

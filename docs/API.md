@@ -1,8 +1,9 @@
 # Public API
 
-This reference covers AttaLambda 0.11.0, its three optional static
-checkers and the interactive shell, including `read-line`. Version 0.10.0
-introduced checker selection and `list-case`. Version 0.11.0 adds
+This reference covers AttaLambda 0.11.0 and marks the additions on
+`milestone-lisp-data`. [Symbols and quotation](#symbols-and-quotation)
+are available in the candidate source and local builds only.
+Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
 Older 0.6.0 binaries lack
@@ -123,7 +124,7 @@ gaps. A possible Error return cannot become a verified success signature through
 an alias, callback, partial application, nested function, or caller. Restricted
 generic rendering cannot establish arbitrary function or direct Error overloads;
 use the explicit `error-to-string` contract for Error rendering. The complete
-[130-binding inventory](static-checking-contracts.md) records all supported and
+[binding inventory](static-checking-contracts.md) records all supported and
 partial contracts and their reasons.
 
 Coverage has two exact denominators: every source `def`/`rec` binding, and every
@@ -323,6 +324,70 @@ retain their UTF-8 byte encoding.
 contracts; they are not additional exported identifiers. Likewise, `value`
 and `function` denote parameters, not an Any or Function runtime type.
 
+## Symbols and quotation
+
+**Lisp data candidate only.** A symbol is a name you can store, compare
+and print. If `x` is bound to 2, then `x` gives 2, `'x` gives
+`SYMBOL("x")`, and `"x"` gives a String. A quoted name needs no binding.
+A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
+2 without writing anything.
+
+| Long form | Short form | Meaning |
+| --- | --- | --- |
+| `(quote x)` | `'x` | Keep all contents as data, including commas and type forms. |
+| `(quasiquote (x 2))` | `` `(x 2) `` | Build data with places to insert values. |
+| `(unquote e)` | `,e` | Insert the value of one expression, even as the entire template. |
+| `(unquote-splicing xs)` | `,@xs` | Insert the elements of a List, only in a template List. |
+
+```lisp
+#lang attalambda
+(def n = 2)
+(print `(1 ,n ,@(list 3 4)))
+```
+
+This prints `[1, 2, 3, 4]`. It runs like
+`(print (cons 1 (cons n (append (list 3 4) NIL))))`. The template
+passes all three checks. The hand-written `NIL` needs
+`(type-apply NIL Rat)` for a full System F pass. A splice always uses
+`append`, even in the last position. A non-List such as `1` there
+fails all checks and produces an `append` Error if run.
+
+Each form takes one operand. A nested backquote adds one level. Each
+comma or comma-at removes one level. Only an escape at the outermost
+template level makes its operand live. Inner markers are preserved as
+data. Inside a template, `quote` is an ordinary name. Outside templates
+a live escape is invalid. Bindings take precedence, including earlier
+shell definitions, parameters, sequential lets and later definitions in
+the same file. If you define `quote`, `'4` calls your function on 4.
+A shadowed marker inside a template stays data.
+
+Quoted numbers, Strings and ASCII Chars retain their values. Identifiers,
+including `TRUE` and `NIL`, become symbols. An empty List is written
+`'()`. The usual reader restrictions apply. Improper Lists, vectors,
+host Booleans and inexact numbers are invalid.
+
+| Call | Result |
+| --- | --- |
+| `(make-symbol "x")` | A Symbol with the given String's bytes. |
+| `(symbol-name 'x)` | The String `"x"`. |
+| `(symbol-eq 'x 'X)` | `FALSE`. Equality compares bytes and is case-sensitive. |
+| `(symbol-to-string 'x)` | The String containing `SYMBOL("x")`, with the usual String escapes. |
+| `(is-symbol 'x)` | `TRUE`. A String gives `FALSE`. |
+| `(is-list '())` | `TRUE`. A String gives `FALSE`. |
+
+The predicates inspect the outer tag of a data value and pass an Error
+through. Untagged functions are outside their contract. The other four
+operations enforce their argument tags with the ordinary curried checker.
+Write `(Symbol)` in type position, for example `(List (Symbol))`.
+Bare `Symbol` remains available as a type variable.
+
+Each quotation or template counts as one source expression, plus its
+active operands counted normally. The checkers require one element
+type per List. The [expression walker](design/lisp-data.md#walking-a-mixed-tree)
+shows a program that runs but fails that rule, followed by one that
+passes. See [the worked cases](design/lisp-data.md#what-the-checkers-see)
+for nested data, empty Lists and type erasure.
+
 ## Bool and List
 
 | Application | Result |
@@ -419,12 +484,13 @@ another tagged answer produces TypeMismatch attributed to the Map operation.
 
 ## Value Rendering and Printing
 
-The eleven unary type-specific renderers return a language String. They
+The unary type-specific renderers return a language String. They
 require the named tagged type and use ordinary TypeMismatch and incoming-Error
 propagation, except that `error-to-string` deliberately consumes Error as data.
 `(error-to-string 5)` therefore returns a TypeMismatch expecting ERROR.
 The generic unary `value-to-string` also consumes Error as printable data.
-All twelve functions are pure; calling them alone produces no output.
+The released twelve renderers and the candidate’s `symbol-to-string` are
+pure. Calling them alone produces no output.
 
 | Function | Display representation |
 | --- | --- |
@@ -434,6 +500,7 @@ All twelve functions are pure; calling them alone produces no output.
 | `byte-to-string` | `BYTE(n)`, where n is decimal 0–255. |
 | `char-to-string` | Printable ASCII `#\A`; named `#\space`, `#\tab`, `#\newline`, `#\return`; otherwise decimal `CHAR(n)`. |
 | `string-to-string` | Double-quoted, byte-escaped text, such as `"hello"`. |
+| `symbol-to-string` (candidate) | A name displayed as `SYMBOL("x")`. |
 | `list-to-string` | `[]` or comma-separated recursive values, such as `[1, TRUE, "hello"]`. |
 | `option-to-string` | `NONE` or `SOME(value)`; NONE ignores its unused payload. |
 | `result-to-string` | `OK(value)` or `ERR(ERROR(...))`. |
@@ -606,6 +673,12 @@ The existing HTTP grammar, request-size cap, and cleanup rules are unchanged.
 These behaviors are released in 0.8.0. The full source suite and fresh public
 Linux download pass their tests; see [PLAN.md](../PLAN.md).
 The older 0.7.0 executable has no shell.
+
+On the [Lisp data candidate](#symbols-and-quotation), try `'x` before
+and after entering `(def x = 4)`. Both entries display `=> SYMBOL("x")`.
+Then enter `` `(x ,x) `` to see `=> [SYMBOL("x"), 4]`. The same syntax
+works in files and at the prompt. Use `:reset` to clear any user
+definitions shadowing the quotation forms.
 
 Tab completion includes public language names and successfully committed user
 definitions, including loaded names. Redefinition updates the visible bindings;

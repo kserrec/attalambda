@@ -211,6 +211,60 @@ transcript Ctrl+C is 130. Explicit `(exit 0)` or `(exit 1)` overrides that statu
 Ordinary language Error/Result Err values do not count as native failures.
 Interactive EOF or `:quit` after recovered errors is 0.
 
+## Lisp data candidate
+
+This build includes symbols and quotation. The published @VERSION@ download
+does not include them. This local build keeps the same version number.
+Use the source commit in `BUILD-MANIFEST.txt` to identify it.
+
+A symbol stores a name. In the shell, try `'x` to see `=> SYMBOL("x")`.
+Enter `'(stdout "quiet")` to see `=> [SYMBOL("stdout"), "quiet"]`.
+The name and the String are data. The shell never calls `stdout` here.
+
+Save the following as `walk.attl`. It replaces each symbol named `x`
+in a nested List. The String `"x"` keeps its original value.
+
+```lisp
+#lang attalambda
+(rec replace node =
+  (if (is-list node)
+      (map replace node)
+      (if (is-symbol node)
+          (if (symbol-eq node 'x) 'y node)
+          node)))
+(def original = '(add x (mult x 2) "x" ()))
+(print (replace original))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ walk.attl
+```
+
+```text
+[SYMBOL("add"), SYMBOL("y"), [SYMBOL("mult"), SYMBOL("y"), 2], "x", []]
+```
+
+Try `--check=simple`, `--check=hm` and `--check=system-f` before the
+filename. All three report a conflict and exit 1. Each List needs a single
+element type. The inner List alone contains symbols and a number. The
+predicates guide execution, but the checkers cannot use them to narrow
+the type of `node`. The following version passes all three and prints
+`[SYMBOL("y"), SYMBOL("z")]`.
+
+```lisp
+#lang attalambda
+(def replace (: name (Symbol)) =
+  (if (symbol-eq name 'x) 'y name))
+(print (map replace '(x z)))
+```
+
+Use `(quote x)` or `'x` for a symbol. Use a backquote to start a template,
+a comma to insert a value and `,@` to insert the elements of a List.
+For example, enter `` `(1 ,(add 1 1) ,@(list 3 4)) `` in the shell to
+see `=> [1, 2, 3, 4]`. A nested backquote needs another comma to reach
+live code. If you define `quote`, even `'x` calls your function with the
+value of `x`. The same rule applies to the other punctuation names.
+
 ## Small Lisp sugar
 
 Version 0.7.0 adds four source conveniences. This program prints

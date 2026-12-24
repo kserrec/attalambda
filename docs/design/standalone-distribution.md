@@ -13,6 +13,28 @@ and TCP address reuse. The [API reference](../API.md) describes the complete
 public surface. The [release ledger](#public-release-ledger) records the
 published artifacts.
 
+## Lisp data candidate builds
+
+Build from the `milestone-lisp-data` checkout using the same isolated
+[corrected Racket](../../tooling/patches/README.md) as the suite. Run
+these commands at the project root on Linux x86-64 with Docker available.
+
+```sh
+candidate=$(mktemp -d)
+tooling/build-linux-distribution.sh "$candidate"
+(cd "$candidate" && sha256sum -c SHA256SUMS)
+tooling/test-linux-distribution.sh "$candidate"
+```
+
+Keep this output separate from release downloads. The builder retains
+the 0.11.0 filename, version and standard artifact label. Identify
+the local build by the source commit and clean tree in
+`BUILD-MANIFEST.txt` and by its own checksum. It is unpublished.
+The five example files stay the same. The guide includes a
+[walker](lisp-data.md#walking-a-mixed-tree) and a flat alternative.
+The isolated consumer runs both at each installation path, alongside
+quotation, template, binding, shell and static checking cases.
+
 ## Current public support
 
 Linux x86-64 is the sole supported public binary target. The supported

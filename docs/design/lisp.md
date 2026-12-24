@@ -3,7 +3,7 @@
 The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
 [symbols and quotation](lisp-data.md). The [specifications](../specifications/README.md)
 cover this first milestone. Macros and modules remain proposals.
-The [API](../API.md) describes what 0.11.0 actually supports.
+The [API](../API.md) distinguishes 0.11.0 from the Lisp data candidate.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone
@@ -14,7 +14,7 @@ execution and what a checker still has to establish.
 
 ### 1. Look at an expression without running it
 
-**Specified for L4.** Imagine that `if-zero` chooses its second argument when the
+**Available on the candidate branch.** Imagine that `if-zero` chooses its second argument when the
 first is zero. We can talk about that call before anyone defines it.
 
 ```lisp
@@ -29,7 +29,7 @@ from the String `"if-zero"`. The list contains both names and numbers.
 All three checkers must reject it because they require every List element
 to have the same type.
 
-**Specified for L5.** Insert a value for `tmp` and the elements of a List
+**Templates.** Insert a value for `tmp` and the elements of a List
 for the last slot.
 
 ```lisp
@@ -41,7 +41,7 @@ for the last slot.
 (print (len call))
 ```
 
-The intended data has four elements again, this time the symbol
+The resulting List has four elements again, this time the symbol
 `if-zero` and the numbers `0`, `7` and `9`. Test the actual elements as well
 as the length. A nested List containing `9` would give the same length but
 the wrong last element. Rebuild the tree with ordinary List operations
@@ -211,12 +211,12 @@ display `=> 5`. Both sessions also exit 0.
 **Intentional changes.** The [data amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
 admit previously rejected source.
 
-- In q01, `(print (quote x))` will print `SYMBOL("x")` and pass all
-  three checks. A fresh shell will display `=> SYMBOL("x")` for `'x`.
+- In q01, `(print (quote x))` prints `SYMBOL("x")` and passes all
+  three checks. A fresh shell displays `=> SYMBOL("x")` for `'x`.
   In 0.11.0 that entry reports an unknown `quote`.
-- In q08, `(Symbol)` at 2:12 will be a valid type. Execution will print
-  `4` and both inference systems will pass on the erasure. System F
-  will reject the Rat argument.
+- In q08, `(Symbol)` at 2:12 is a valid type. Execution prints
+  `4` and both inference systems pass on the erasure. System F
+  rejects the Rat argument.
 
 Keep the old rejection for unsupported shapes. Never reinterpret an
 existing conflict or a missing annotation as new syntax.

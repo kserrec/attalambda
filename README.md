@@ -33,6 +33,10 @@ This is a complete AttaLambda program:
 (stdout "Hello from AttaLambda.\n")
 ```
 
+**On the Lisp data branch**, you can also
+[inspect a call without running it](#treat-a-program-as-data).
+The public Linux download remains 0.11.0.
+
 ## Try it on Linux
 
 The AttaLambda 0.11.0 archive for Linux x86-64
@@ -226,6 +230,31 @@ To run the complete test and structural-purity suite:
 ```sh
 ./run-all-tests.sh
 ```
+
+## Treat a program as data
+
+Use the [source setup](#run-it-from-source) with
+`--branch milestone-lisp-data` in the clone command for this candidate.
+At the shell, `(add 1 2)` computes 3. Put an apostrophe in front of the
+call and `'(add 1 2)` gives `[SYMBOL("add"), 1, 2]`. Now you can inspect
+the name and the arguments without adding anything.
+
+A backquote lets you choose which pieces to compute. A comma inserts
+one value and `,@` inserts the elements of a List.
+
+```lisp
+#lang attalambda
+(def n = 2)
+(print `(1 ,n ,@(list 3 4)))
+```
+
+This prints `[1, 2, 3, 4]` and passes all three checks. Putting the name
+`add` into the same List would mix a Symbol with numbers. That List still
+runs, but each checker requires a single element type. Try the
+[recursive expression walker](docs/design/lisp-data.md#walking-a-mixed-tree)
+to see how to replace a name in a nested call, then compare it with
+a version all three checkers accept. The [reference](docs/API.md#symbols-and-quotation)
+covers quoting, templates and the six new operations on data.
 
 ## What makes AttaLambda unusual?
 

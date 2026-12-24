@@ -509,7 +509,7 @@ SOURCE
   check_interactive_and_input
 
   check_static_typing() {
-    # Only the delivered command and synthetic source enter these checks.
+    # Only the delivered command, guide and synthetic source enter these checks.
     # The same acceptance runs again after the entire artifact is relocated.
     python3 -I -B - "$attalambda" "$scratch_root" <<'STATIC_CHECK_ACCEPTANCE'
 import json
@@ -584,6 +584,36 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     check(poly + '((type-apply identity (forall (b) (-> b b))) identity)', 0, flag=f)
     check('(type-lambda (a) (stdout "unexecuted"))', 0, flag=f)
     assert invoke([f, source('(lambda ((: x (-> Rat))) x)')], 65).stdout == b""
+
+    # Exercise both examples from the delivered guide, in the original
+    # installation and after relocation. Use only ordinary public source.
+    guide = (Path(executable).parent.parent / "GETTING_STARTED.md").read_text(encoding="utf-8")
+    section = guide.split("## Lisp data candidate\n", 1)[1].split("\n## ", 1)[0]
+    walker, flat = [source(block.split("\n```", 1)[0])
+                    for block in section.split("```lisp\n#lang attalambda\n")[1:]]
+    assert invoke([walker], 0).stdout == (
+        b'[SYMBOL("add"), SYMBOL("y"), [SYMBOL("mult"), SYMBOL("y"), 2], "x", []]')
+    assert invoke([flat], 0).stdout == b'[SYMBOL("y"), SYMBOL("z")]'
+    inert = source("(print '(type-apply id Missing))")
+    live = source("(print `(,(type-apply (type-lambda (a) 1) Rat) ,@(list 2)))")
+    assert invoke([inert], 0).stdout == b'[SYMBOL("type-apply"), SYMBOL("id"), SYMBOL("Missing")]'
+    assert invoke([live], 0).stdout == b"[1, 2]"
+    collision = source("(def out = '4) (def quote (: n Rat) = (add n 1)) (print out)")
+    assert invoke([collision], 0).stdout == b"5"
+    invalid = source('(stdout "unreachable") `,@(list 1)')
+    assert invoke([invalid], 65).stdout == b""
+    for flag in ("--check=simple", "--check=hm", f):
+        check_file(walker, 1, b":8:32 [TYPE_CONFLICT]", flag=flag)
+        check_file(flat, 0, flag=flag)
+        check_file(collision, 0, flag=flag)
+        assert b"Input: erased" not in check_file(inert, 0, flag=flag).stdout
+        assert (b"Input: erased" in check_file(live, 0, flag=flag).stdout) == (flag != f)
+        assert invoke([flag, invalid], 65).stdout == b""
+    transcript = invoke(["--repl", "--no-history"], 0, input=b"``,x\n`(1 ,@(list 2))\n:quit\n")
+    assert transcript.stdout == (
+        b'=> [SYMBOL("quasiquote"), [SYMBOL("unquote"), SYMBOL("x")]]\n=> [1, 2]\n')
+    assert not transcript.stderr
+    print("packaged_lisp_data=passed")
 
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'

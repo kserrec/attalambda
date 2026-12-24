@@ -1,9 +1,9 @@
 # Symbols and quotation
 
-This is the [L1 design](../../PLAN.md#phase-l1--specify-data-and-binding-rules)
-for the next Lisp milestone. The [amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
-define the rules. The examples with new forms are acceptance cases for
-L2–L6. Version 0.11.0 has the [earlier behavior](lisp.md#compatibility-across-versions).
+This guide describes the `milestone-lisp-data` candidate. The
+[amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
+define the rules. The published 0.11.0 command has the
+[earlier behavior](lisp.md#compatibility-across-versions).
 
 `(add 1 2)` computes 3. `(quote (add 1 2))` builds a List containing a
 name and two numbers. `(quasiquote (add 1 (unquote (add 1 1))))` builds
@@ -257,8 +257,10 @@ every mode. No checker runs an insertion.
 
 ## Walking a mixed tree
 
-This is the target program for L6. Before L4, use `make-symbol` and
-`list` in place of quotation, as shown below.
+Save this as `walk.attl`. Start with the outer List. For each nested
+List, `map` calls `replace` on its elements. For a symbol, compare its
+name with `x`. Return `y` on a match and preserve everything else,
+including the String `"x"`.
 
 ```lisp
 #lang attalambda
@@ -276,8 +278,18 @@ This is the target program for L6. Before L4, use `make-symbol` and
 [SYMBOL("add"), SYMBOL("y"), [SYMBOL("mult"), SYMBOL("y"), 2], "x", []]
 ```
 
-For the hand expansion use `(make-symbol "x")` and `(make-symbol "y")`
-in the body and the following initializer.
+From a [prepared source checkout](../../README.md#run-it-from-source),
+run the file and compare the reports. Each check exits 1.
+
+```sh
+racket runner/attalambda.rkt walk.attl
+racket runner/attalambda.rkt --check=simple walk.attl
+racket runner/attalambda.rkt --check=hm walk.attl
+racket runner/attalambda.rkt --check=system-f walk.attl
+```
+
+To build the same input by hand, replace the initializer of `original`
+with this expression. Keep the walker exactly as written.
 
 ```lisp
 (list (make-symbol "add") (make-symbol "x")
@@ -290,12 +302,20 @@ original again to check it still contains both `x` symbols. Also try
 `'x`, a tree with no matches and `'(stdout "quiet")`. Only the first
 changes. The last must never write `quiet` as a side effect.
 
-All three checkers fail the complete program. The inner List alone
-requires Symbol and Rat to agree. The predicates don't refine `node`
-to a new static type in either branch. Missing annotations in System F
-cannot hide the independent List conflict. There is no universal tree
-type or implicit union. For a version all three can check, keep the
-transformation and give it a flat List of Symbols.
+All three report **FAIL** at line 8, column 32 (counting from zero).
+The inner List starts with two Symbols and ends with the Rat `2`.
+A List needs one element type.
+
+- **Simple** also sees `node` used as a List by `map` and as a Symbol
+  by `symbol-eq`. The predicates select a branch at runtime. They do
+  not change the parameter's type within a branch.
+- **Hindley–Milner** can give different uses of a definition different
+  types. Inside this recursive function, the parameter still has one type.
+- **System F** lacks annotations for the recursive name and its parameter.
+  Those gaps do not hide the conflict it can establish in `original`.
+
+For a version all three can check, give the transformation a flat List
+of Symbols.
 
 ```lisp
 #lang attalambda

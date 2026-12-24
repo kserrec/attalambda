@@ -4,7 +4,8 @@
 
 The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
 then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
-is specified. The Symbol representation is private through L2.
+is implemented on `milestone-lisp-data`, including file and interactive
+execution and all three optional checkers.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -14,9 +15,9 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L6](#phase-l6--prepare-the-data-candidate).**
-Prepare the walker and reference for the Lisp data candidate. The
-released language remains [0.11.0](docs/releases/0.11.0.md).
+**Next when work resumes — [Phase L7](#phase-l7--verify-the-data-candidate).**
+Verify the clean L6 checkout and relocated Linux build. The released
+language remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -249,12 +250,26 @@ check on corrected Racket CS 9.3 in 28m26s.
 
 #### Phase L6 — Prepare the data candidate
 
-- [ ] 1. Write a public-language expression walker that finds and
+- [x] 1. Write a public-language expression walker that finds and
   replaces a symbol in nested data. Demonstrate that inspecting a call
   leaves its apparent effects inert. Explain the three verdicts.
-- [ ] 2. Follow [candidate preparation](#candidate-preparation) with the
+- [x] 2. Follow [candidate preparation](#candidate-preparation) with the
   walker, name collisions and a nested template. Compare quoted and
   explicitly constructed trees using the same walker.
+
+**L6 verification.** Both documented walkers ran from the guide. The
+mixed tree and its explicit construction produced identical output,
+including the unchanged original. All checkers found the Rat conflict
+at 8:32 in the quoted tree. They passed the flat Symbol example. All
+230 focused example and distribution checks passed. Nine documented
+programs matched their output and all 27 expected checker verdicts.
+The packaged data checks passed against the source launcher. Verified
+963 local links, including 178 anchors, and all specification hashes.
+The archive and relocation checks follow in L7.
+
+`./run-all-tests.sh` passed all 115 files (27,631 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 28m28s.
 
 #### Phase L7 — Verify the data candidate
 

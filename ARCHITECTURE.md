@@ -180,9 +180,10 @@ in 0.11.0.
 
 ## Pure value rendering and printing
 
-Milestone 6 adds the twelve pure public renderers in
-[`core/to-string.rkt`](core/to-string.rkt). This source implementation is not
-part of the published 0.5.0 binary. The value dispatcher in
+Milestone 6 introduced twelve pure public renderers in
+[`core/to-string.rkt`](core/to-string.rkt). The Lisp data candidate adds
+`symbol-to-string`, which wraps the existing escaped String display in
+`SYMBOL(...)`. The value dispatcher in
 [`core/render-value.rkt`](core/render-value.rkt) constructs one fixed-point
 engine using the existing `raw-fix`. Container helpers receive its recursive
 argument explicitly, keeping all top-level dependencies acyclic. They produce
@@ -281,6 +282,28 @@ The two files in
 [`macros/`](macros) provide the smaller expansion machinery used by production
 modules. Their different lexical contexts are deliberate.
 
+### Quotation on the Lisp data branch
+
+The reader already supplies the long forms for apostrophe, backquote,
+comma and comma-at. The expander checks bindings before interpreting
+them. [`walk-quotation`](lang/static-source.rkt) visits that syntax once
+per consumer. It tracks template depth and whether the current position
+accepts a splice. Only active operands return to ordinary term processing.
+
+- Dependency analysis follows those operands under the surrounding
+  binders. A quoted name creates no edge, even to its own definition.
+- Lowering constructs pure values with the original library bindings of
+  `make-symbol`, `cons`, `append` and `NIL`. Each active operand occurs
+  once. Lazy demand, sharing and Error frames come from those operations.
+- The source view registers the outer quotation and the live expressions.
+  Nonempty data Lists retain element and splice locations without
+  inventing source IDs. Both inference modes constrain each against
+  one List contract. System F checks the written operands independently,
+  using the resulting element type only for generated constructors.
+  Type erasure visits active terms. Quoted type syntax is ordinary data.
+
+See the [examples and checker counts](docs/design/lisp-data.md#what-the-checkers-see).
+
 [`runner/attalambda.rkt`](runner/attalambda.rkt) selects file mode, interactive
 mode, explicit transcript mode, or optional checking. The shared `runner/source-file.rkt` validates
 source paths, regular-file status, the exact first line, and UTF-8. File mode
@@ -360,6 +383,7 @@ The runtime type tags use Church numerals:
 | 9 | Byte |
 | 10 | Option |
 | 11 | Map |
+| 12 | Symbol (Lisp data candidate) |
 
 Tags are closed discriminants, not public arithmetic values. Structured Error
 kinds and argument positions also reuse tiny Church values as explicitly
@@ -606,6 +630,16 @@ without automatically propagating it; asking for the variant a Result does not
 hold is a contract failure and returns the WrongResultVariant Error with a
 result frame. This is the semantic boundary: a Result Err is an ordinary valid
 Result until a caller explicitly unwraps and uses its Error payload.
+
+### Symbols
+
+[`core/symbols.rkt`](core/symbols.rkt) gives a name the Symbol tag and
+shares the String's List of Chars. `symbol-name` restores the String
+tag. `symbol-eq` compares the underlying bytes using pure String equality.
+No name table or host lookup participates. The two predicates inspect
+only the tag and preserve incoming Errors. The static constructor
+`(Symbol)` has no parameters. Bare `Symbol` keeps its older meaning as a
+type variable, including inside a type that also mentions `(Symbol)`.
 
 ### Characters and strings
 
