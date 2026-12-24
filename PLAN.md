@@ -705,12 +705,22 @@ in 31m23s. P3 will exercise sharing through actual evaluation.
 
 #### Phase P3 — Share definitions across modules
 
-- [ ] 1. Link definitions by identity. Test hidden helpers, re-export
+- [x] 1. Link definitions by identity. Test hidden helpers, re-export
   policy, macro hygiene across modules and colliding private names.
-- [ ] 2. Exercise the linked graph privately. Compare with the
+- [x] 2. Exercise the linked graph privately. Compare with the
   [single-file input test](docs/design/lisp.md#sharing-at-runtime).
   Check no eager initialization and one read for a shared value forced
   by two clients. Isolate independent runs.
+
+**P3 verification, 2026-12-24 UTC.** The linked program uses the
+existing expansion, lazy definitions and demand order. Private helpers
+stay available to exported macros through private binding identities.
+The four-file example printed `[7, 8]`. Shared, separate and unused reads
+matched the single-file reference, including a fresh second run. The
+focused tests also cover literal renaming, shadowing, recursion, partial
+application, failed expansion and session isolation. All 125 test files
+passed (27,781 reported tests), plus 50 terminal tests, purity over 41
+files and the boundary check in 30m38s. P4 adds checking and commands.
 
 #### Phase P4 — Check and run a complete program
 

@@ -6,8 +6,8 @@
          "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
          "static-data.rkt")
 (provide macro-declarations? prepare-macro-forms condition-key prepared-forms
-         prepared-definitions prepared-attach prepared-macros prepared-imports)
-(struct prepared (forms definitions macros imports attach))
+         prepared-definitions prepared-attach prepared-macros prepared-imports prepared-exports)
+(struct prepared (forms definitions macros imports exports attach))
 
 (define keyword (string->symbol "define-syntax"))
 ;; A test may expand to a variable spelled else. Only a marker present
@@ -98,7 +98,7 @@
   (define base
     (for/fold ([scope inherited]) ([id (in-hash-values values-by-form)])
       (define name (syntax-e id))
-      (bind-name scope id (if interaction (list name (caddr interaction) name) id))))
+      (bind-name scope id (if (and interaction (not program)) (list name (caddr interaction) name) id))))
   (define seen empty-scope)
   (for ([form (in-list forms)])
     (define parts (syntax->list form))
@@ -281,9 +281,24 @@
       (define name (cadr parts))
       (macro-declaration (syntax-e name) (location name)
                          (map location (cddr (syntax->list (caddr parts)))))))
+  ;; Private terms needed by an exported macro receive an uninterned
+  ;; export name. Only the saved macro links can refer to it later.
+  (define (visible? id)
+    (or (not program)
+        (and (equal? (syntax-source id) (car program)) (memq (syntax-e id) (cadr program)))))
+  (define exports
+    (and program interaction
+         (for/hasheq ([(form id) (in-hash values-by-form)])
+           (values id (if (visible? id) (syntax-e id) (gensym (syntax-e id)))))))
+  (define (saved-link id target)
+    (if (and exports (syntax? target))
+        (list (syntax-e id) (caddr interaction) (hash-ref exports target))
+        target))
   (prepared expanded (reverse expanded-definitions)
-            (if interaction (save-macros unit declarations) '())
+            (if interaction (save-macros unit declarations saved-link visible?) '())
             (for/list ([(binding alias) (in-hash aliases)]) (cons alias (cdr binding)))
+            (and exports (map (lambda (form) (hash-ref exports (hash-ref values-by-form form)))
+                              definitions))
             (lambda (view)
               (define retained '())
               (define (visit piece)

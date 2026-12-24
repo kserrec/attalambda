@@ -466,7 +466,7 @@
       parts pattern pattern-size piece pieces point prepare-macros provide quote
       rational? remaining replacement require result reverse rule rule-fail
       rule-pattern rule-pattern-size rule-source rule-template rule-template-size
-      rules same-binding? save-macros saved saved-bindings saved-definition saved?
+      rules same-binding? save-macros saved-link visible? saved saved-bindings saved-definition saved?
       scope seen selected set! set-macro-unit-output! set-macro-unit-work! size
       source spelling string-append string? struct stx sub1 substitute
       substitute-rule symbol->string syntax->list syntax-column syntax-e
@@ -516,7 +516,7 @@
                "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
                "static-data.rkt"))
      (provide macro-declarations? prepare-macro-forms condition-key
-              prepared-forms prepared-definitions prepared-attach prepared-macros prepared-imports)
+              prepared-forms prepared-definitions prepared-attach prepared-macros prepared-imports prepared-exports)
      (= add add1 alias aliases analysis analysis-request-key analysis-result-key
       and append arg args assq at atom attach attalambda-duplicate
       attalambda-interaction attalambda-macro-call attalambda-macro-context
@@ -538,6 +538,7 @@
       make-syntax-introducer map mark marker metadata module-begin name next not
       only-in or original ormap output pair pair? param parameter-name params
       parent part parts piece pieces preceding prepare-macro-forms prepare-macros
+      exports memq saved-link visible? prepared-exports
       prepared prepared-attach prepared-definitions prepared-forms prepared-imports
       prepared-macros previous provide quasiquote quote racket/list
       raise-syntax-error read-type read-type-binder rebuild rec record reference

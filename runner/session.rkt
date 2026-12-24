@@ -2,6 +2,7 @@
 
 ;; Private checked module execution. Source carries no runner lexical context.
 (require racket/promise racket/runtime-path "source-reader.rkt" "source-file.rkt"
+         (only-in "program.rkt" program? program-body program-syntax-problem)
          "../readers/string.rkt")
 
 (provide (struct-out session) (struct-out checked-entry) (struct-out session-exit)
@@ -85,14 +86,21 @@
   (define name (gensym 'repl))
   (define result-names (map (lambda (_) (gensym 'result)) forms))
   (define body
-    (syntax-property (datum->syntax #f (cons '#%module-begin forms))
-                     'attalambda-interaction (list imports result-names name)))
+    (syntax-property (program-body parsed (datum->syntax #f (cons '#%module-begin forms)))
+                     'attalambda-interaction
+                     (list (if (program? parsed) '() imports) result-names name)))
   (define module-source
     (datum->syntax #f `(module ,name ,language-reference ,body)))
   (parameterize ([current-namespace (session-namespace current)])
     ;; Expand the whole entry before instantiation or any result demand.
     (on-phase 'expand)
-    (define expanded (expand module-source))
+    (define expanded
+      (with-handlers ([exn:fail:syntax?
+                       (lambda (failure)
+                         (if (program? parsed)
+                             (raise (program-syntax-problem parsed failure))
+                             (raise failure)))])
+        (expand module-source)))
     (define macros (or (syntax-property (cadddr (syntax->list expanded)) 'attalambda-macros) '()))
     (on-phase 'evaluate)
     (eval expanded)
@@ -102,7 +110,8 @@
     (define names (if phase-zero (map car (cdr phase-zero)) '()))
     (dynamic-require path #f)
     (checked-entry name
-                   (filter (lambda (name) (not (memq name result-names))) names)
+                   (filter (lambda (name) (and (symbol-interned? name)
+                                               (not (memq name result-names)))) names)
                    (filter (lambda (name) (memq name names)) result-names)
                    macros)))
 

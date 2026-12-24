@@ -103,7 +103,7 @@
 ;; Build the whole group before linking it, including forward and mutual
 ;; references. Retain only names mentioned in the declaration, never
 ;; another entry's budget or the session's visible-name table.
-(define (save-macros unit forms)
+(define (save-macros unit forms saved-link visible?)
   (define scope (macro-unit-scope unit))
   (define group (make-hasheq))
   (define entries
@@ -118,10 +118,11 @@
     (define (link stx)
       (define key (binding-of scope stx))
       (cond [key
-             (hash-set! bindings (syntax-e stx) (cons stx (hash-ref group key key)))]
+             (hash-set! bindings (syntax-e stx) (cons stx (saved-link stx (hash-ref group key key))))]
             [(syntax->list stx) => (lambda (items) (for-each link items))]))
     (link (caddr (syntax->list form))))
-  entries)
+  (for/list ([form (in-list forms)] [entry (in-list entries)] #:when (visible? (header form)))
+    entry))
 
 (define (substitute unit definition saved-bindings call scope fail selected)
   (define (home id)

@@ -358,7 +358,7 @@
                  "static-data.rkt" "static-source.rkt"
                  (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
                           prepared-forms prepared-definitions prepared-attach
-                          prepared-macros prepared-imports))
+                          prepared-macros prepared-imports prepared-exports))
      (only-in racket/base (void language-discard))
      (only-in "../macros/macros.rkt" def (lambda-let language-unary-let))
      (only-in "../core/fix.rkt" (raw-fix language-fix))
@@ -676,7 +676,7 @@
       language-dependencies language-collect-definitions language-check-definitions imported retained
       macro-declarations? prepare-macro-forms condition-key original-forms macros? expansion syntax-bindings
       prepared-forms prepared-definitions prepared-attach original-definitions
-      prepared-macros prepared-imports prior declaring? published for/list in-list syntax? pair?
+      prepared-macros prepared-imports prepared-exports exports id external prior declaring? published for/list in-list syntax? pair?
       attalambda-macros
       interaction attalambda-interaction imports binding datum->syntax let*
       import-form export-form unsyntax-splicing results result result-names values
@@ -1984,7 +1984,8 @@
 ;; Pin module construction/expansion as a whole: symbols alone cannot establish
 ;; that user syntax lost native lexical context or was checked before execution.
 (define session-vocabulary
-  '(#%module-begin _ and assoc attalambda-interaction body car cdr checked-entry
+  '(only-in program? program-body program-syntax-problem exn:fail:syntax? symbol-interned?
+    #%module-begin _ and assoc attalambda-interaction body car cdr checked-entry
     checked-entry-module-name checked-entry-result-names close-session complete cons
     macros or cadddr syntax->list attalambda-macros with-macros binding checked-entry-macros
     contextual word string->symbol
@@ -2080,13 +2081,20 @@
      (define name (gensym 'repl))
      (define result-names (map (lambda (_) (gensym 'result)) forms))
      (define body
-       (syntax-property (datum->syntax #f (cons '#%module-begin forms))
-                        'attalambda-interaction (list imports result-names name)))
+       (syntax-property (program-body parsed (datum->syntax #f (cons '#%module-begin forms)))
+                        'attalambda-interaction
+                        (list (if (program? parsed) '() imports) result-names name)))
      (define module-source
        (datum->syntax #f `(module ,name ,language-reference ,body)))
      (parameterize ([current-namespace (session-namespace current)])
        (on-phase 'expand)
-       (define expanded (expand module-source))
+       (define expanded
+         (with-handlers ([exn:fail:syntax?
+                          (lambda (failure)
+                            (if (program? parsed)
+                                (raise (program-syntax-problem parsed failure))
+                                (raise failure)))])
+           (expand module-source)))
        (define macros (or (syntax-property (cadddr (syntax->list expanded)) 'attalambda-macros) '()))
        (on-phase 'evaluate)
        (eval expanded)
@@ -2096,7 +2104,8 @@
        (define names (if phase-zero (map car (cdr phase-zero)) '()))
        (dynamic-require path #f)
        (checked-entry name
-                      (filter (lambda (name) (not (memq name result-names))) names)
+                      (filter (lambda (name) (and (symbol-interned? name)
+                                                  (not (memq name result-names)))) names)
                       (filter (lambda (name) (memq name names)) result-names)
                       macros))))
 
@@ -2153,6 +2162,7 @@
    (exact-language-violations path info 'racket/base 'unexpected-session-language)
    (exact-require-violations
     path info '((require racket/promise racket/runtime-path "source-reader.rkt" "source-file.rkt"
+                          (only-in "program.rkt" program? program-body program-syntax-problem)
                           "../readers/string.rkt"))
     'invalid-session-imports)
    (exact-provide-violations

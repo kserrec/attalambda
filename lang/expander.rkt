@@ -4,7 +4,7 @@
                      "static-data.rkt" "static-source.rkt"
                      (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
                               prepared-forms prepared-definitions prepared-attach
-                              prepared-macros prepared-imports))
+                              prepared-macros prepared-imports prepared-exports))
          (only-in racket/base
                   [void language-discard])
          (only-in "../macros/macros.rkt"
@@ -663,7 +663,14 @@
                            imports)
                    (if expansion (prepared-imports expansion) '())))]
             [(export-form ...)
-             (if interaction (list #`(provide #,@names #,@result-names)) '())]
+             (cond [(not interaction) '()]
+                   [program
+                    (define exports
+                      (map (lambda (id external)
+                             #`(rename-out [#,id #,(datum->syntax stx external)]))
+                           names (prepared-exports expansion)))
+                    (list #`(provide #,@exports #,@result-names))]
+                   [else (list #`(provide #,@names #,@result-names))])]
             [(prepared-form ...)
              (map (lambda (form result)
                     (cond [(memq form definitions)

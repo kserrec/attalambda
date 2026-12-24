@@ -1,7 +1,7 @@
 #lang racket/base
 
 (require racket/file "../../runner/program.rkt" "../../runner/source-reader.rkt")
-(provide with-files write-module load-program example-files)
+(provide with-files write-module load-program example-files read-files)
 
 (define (write-module path body)
   (call-with-output-file path #:exists 'truncate
@@ -35,3 +35,13 @@
                        (define-syntax if-zero
                          (syntax-rules ()
                            ((_ test yes no) (let ((tmp test)) (if (zero? tmp) yes no))))))")))
+
+(define (read-files demand? independent?)
+  (list
+   (list "main.attl" (format "(module main (import (a left) (b right)) (export)
+                                ~a (print (read-line UNIT)))"
+                             (if demand? "(print left) (print right)" "")))
+   (list "a.attl" "(module a (import (lib shared)) (export left) (def left = shared))")
+   (list "b.attl" (format "(module b (import (lib shared)) (export right) (def right = ~a))"
+                          (if independent? "(read-line UNIT)" "shared")))
+   (list "lib.attl" "(module lib (import) (export shared) (def shared = (read-line UNIT)))")))
