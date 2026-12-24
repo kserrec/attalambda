@@ -6,7 +6,7 @@ The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
 then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
 is implemented on `main`, including file and interactive execution and
 all three optional checkers. The [macro design](docs/design/hygienic-macros.md)
-covers the next milestone on `milestone-lisp-macros`.
+is implemented and verified on `milestone-lisp-macros`.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -23,11 +23,13 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M6](#phase-m6--verify-the-macro-candidate).**
-Follow [candidate verification](#candidate-verification) on a clean checkout
-of the M5 commit. Test the installed command before and after relocation,
-including the worked macro and caller-supplied binder in files and at the
-prompt. Record the evidence separately.
+**[M6](#phase-m6--verify-the-macro-candidate) verified the unpublished
+macro candidate.** Next, review both Lisp milestones for correctness,
+runtime purity, security, efficiency and test quality. Rebuild and
+[verify the candidate](#candidate-verification) again if inputs change.
+Merging requires Kyle's approval. Start
+[Phase P1](#phase-p1--specify-how-a-program-gets-its-sources) only after
+the macro milestone lands on `main`.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -502,10 +504,48 @@ check on corrected Racket CS 9.3 in 31m1s.
 
 #### Phase M6 — Verify the macro candidate
 
-- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+- [x] 1. Run the [clean build and installation checks](#candidate-verification)
   on the M5 commit. Exercise both macros in files and the shell.
-- [ ] 2. Record the tested commit and results. Keep these examples for
+- [x] 2. Record the tested commit and results. Keep these examples for
   cross-module tests of private helpers and imported macros.
+
+**M6 verification, 2026-12-24 UTC.** Built the Linux x86-64 candidate
+with corrected Racket CS 9.3 from a clean checkout of M5. The manifest
+identified `0f66e6f8689d2ff48c694aeaa324d0487ab124cb` and a clean tree.
+The 20,313,009-byte archive passed `sha256sum -c SHA256SUMS` with digest
+`2ef33b0cba5ec51e705aa1b2975aeb7fe3019c5b3384ace140d2800d64300146`.
+This unpublished archive keeps the 0.11.0 label and filename. Its
+checksum is separate from the [public release](docs/releases/0.11.0.md).
+
+The [Linux installation tests](tooling/test-linux-distribution.sh) ran
+in isolated Ubuntu 24.04 with neither Racket nor raco on the system.
+The original and relocated installations each passed 26 terminal tests,
+the guide examples, input and redefinition transcripts, all three file
+checkers and the depth, work and output limits.
+
+Compared 1,211 invocations across 257 cases on **each** of three paths.
+The source launcher and both installation paths agreed byte for byte
+on stdout, stderr and exit status, including 150 source rejections
+and 17 shell transcripts per path. All 751 L7, 282 M1 and 156 M4
+invocations matched the results recorded on M5. This comparison keeps
+the [L7 exclusions](#phase-l7--verify-the-data-candidate). The other
+22 invocations covered three guide programs in five modes and seven
+shell transcripts, including failed replacements and reloads.
+
+Keep the [worked macro](docs/design/lisp.md#2-give-a-call-a-meaning)
+and [caller-supplied binder](README.md#define-a-new-form) for
+[cross-module testing](#phase-p3--share-definitions-across-modules).
+`if-zero` gave `7` and `bind-one` gave `23` in files, when defined at
+the prompt and after `:load`. Both files passed every checker.
+`guard` printed `7` without evaluating its second argument. All three
+checkers rejected the caller's `TRUE` at `4:21`. Test these cases again with
+the macro imported and the helper private to its defining library.
+
+Two runs of `./run-all-tests.sh` each passed all 123 files (27,762
+reported tests), 50 terminal tests, purity over 41 production files
+and the boundary check. Including setup, the runs took 52m06s and
+50m25s on corrected Racket CS 9.3. This verification commit changes
+only the plan. No merge, release or website update is included.
 
 ### Lisp milestone 3 — Modules and libraries
 
