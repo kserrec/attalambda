@@ -25,7 +25,7 @@ either attempt, so both Mac installation checks were skipped.
 
 **[M6](#phase-m6--verify-the-macro-candidate) and the
 [Lisp review](#review-of-lisp-data-and-macros) are complete.**
-Next, [rebuild and verify](#candidate-verification) the reviewed commit.
+The reviewed macro candidate is verified on `milestone-lisp-macros`.
 Merging requires Kyle's approval. Start
 [Phase P1](#phase-p1--specify-how-a-program-gets-its-sources) only after
 the macro milestone lands on `main`.
@@ -554,7 +554,7 @@ only the plan. No merge, release or website update is included.
   assertions with isolated mutations.
 - [x] 2. Correct verified findings, compare behavior, check the expanded
   terms and run the full suite. Independently review the changes.
-- [ ] 3. Repeat [candidate verification](#candidate-verification) on the
+- [x] 3. Repeat [candidate verification](#candidate-verification) on the
   reviewed commit, including long lists and inserted values.
 
 **Review, 2026-12-24 UTC.** Inventoried all 83 files changed from
@@ -626,6 +626,28 @@ at each split, shared and separate reads, failed splices and skipped
 output. `./run-all-tests.sh` passed all 123 files (27,772 reported
 tests), 50 terminal tests, purity over 41 production files and the
 boundary check on corrected Racket CS 9.3 in 31m47s including setup.
+
+**Reviewed candidate, 2026-12-24 UTC.** Built from a clean checkout of
+`7980f74bb7734a0ac9592fe31f84494f5bfae2c3` with corrected
+Racket CS 9.3. The Linux x86-64 manifest identified that commit and a
+clean tree. The 20,318,345-byte archive passed `sha256sum -c SHA256SUMS`
+with digest
+`d995a81b04bebb09dcf85c256f08202157243d1c26826070ca541419271ebc31`.
+It supersedes the M6 candidate for testing. The filename still uses
+0.11.0. The [published release](docs/releases/0.11.0.md) is unchanged.
+
+In isolated Ubuntu 24.04 without system Racket or raco, the original
+and relocated installations each passed 26 terminal tests, the guide,
+macro limits, input and redefinition transcripts and all three checkers.
+Each matched the source command byte for byte on stdout, stderr and
+status across all 288 cases (1,366 invocations per path, including 160
+source rejections). The [L7 exclusions](#phase-l7--verify-the-data-candidate)
+still apply.
+
+A second `./run-all-tests.sh` run on the reviewed commit passed all
+123 files (27,772 reported tests), 50 terminal tests, purity over 41
+production files and the boundary check in 42m10s including setup.
+This verification commit changes only the plan.
 
 ### Lisp milestone 3 — Modules and libraries
 
