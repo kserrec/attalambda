@@ -1,7 +1,8 @@
 #lang racket/base
 
 (require "source-file.rkt" racket/runtime-path
-         (only-in "diagnostics.rkt" diagnostic-fragment)
+         (only-in "diagnostics.rkt" diagnostic-fragment format-source-problem)
+         (only-in "program.rkt" read-program program-problem? program-problem-path)
          (only-in "static/systems.rkt" system-ref)
          (for-syntax racket/base
                      (only-in racket/path path-only)))
@@ -12,6 +13,7 @@
 (define unexpected-failure-status 70)
 (define-runtime-module-path-index repl-index "repl.rkt")
 (define-runtime-module-path-index check-index "static/command.rkt")
+(define-runtime-module-path-index session-index "session.rkt")
 
 (define help-text
   (string-append
@@ -21,6 +23,8 @@
    "  attalambda FILE.attl\n"
    "  attalambda --check FILE.attl\n"
    "  attalambda --check=SYSTEM FILE.attl\n"
+   "  attalambda --program ENTRY.attl [LIB.attl ...]\n"
+   "  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n"
    "  attalambda --help\n"
    "  attalambda --version\n"))
 
@@ -128,7 +132,7 @@
                           (load/use-compiled path name)))])
       (dynamic-require source-path #f))))
 
-;; `--check` means `--check=hm`; any other `--check=` token is command misuse.
+;; `--check` selects the same system as `--check=hm`.
 (define (check-system argument)
   (define matched (regexp-match #px"^--check(?:=(.*))?$" argument))
   (and matched (system-ref (or (cadr matched) "hm"))))
@@ -136,6 +140,12 @@
 (define (main)
   (define arguments
     (vector->list (current-command-line-arguments)))
+  (define selected-checker (and (pair? arguments) (check-system (car arguments))))
+  (define files (if selected-checker (cdr arguments) arguments))
+  (define (source-argument? path) (not (regexp-match? #px"^-" path)))
+  (define program-paths
+    (and (pair? files) (equal? (car files) "--program")
+         (pair? (cdr files)) (andmap source-argument? (cdr files)) (cdr files)))
   (cond
     [(equal? arguments '("--help"))
      (display help-text)]
@@ -144,17 +154,30 @@
      (display "AttaLambda ")
      (display product-version)
      (newline)]
-    [(and (= (length arguments) 2) (check-system (car arguments))
-          (not (regexp-match? #px"^-" (cadr arguments))))
+    [(and selected-checker (or program-paths (and (= (length files) 1) (source-argument? (car files)))))
      (with-handlers ([exn:break? (lambda (_)
                                  (stop 130 #f "static checking interrupted"))]
                      [exn:fail? (lambda (_)
                                  (stop unexpected-failure-status #f
                                        "unexpected static checking failure; verify the AttaLambda installation"))])
        (define run-check (dynamic-require check-index 'run-check))
-       (exit (run-check (cadr arguments) (check-system (car arguments)))))]
-    [(and (= (length arguments) 1)
-          (not (regexp-match? #px"^-" (car arguments))))
+       (exit (run-check (or program-paths (car files)) selected-checker)))]
+    [program-paths
+     (with-handlers
+         ([exn:break? (lambda (_) (stop 130 #f "interrupted"))]
+          [program-problem?
+           (lambda (issue)
+             (with-handlers ([exn:fail? void])
+               (display (format-source-problem (program-problem-path issue) issue) (current-error-port)))
+             (exit (if (eq? (source-problem-kind issue) 'invalid)
+                       invalid-source-status unavailable-source-status)))]
+          [exn:fail? (lambda (_)
+                       (stop unexpected-failure-status #f
+                             "unexpected launcher failure; verify the AttaLambda installation"))])
+       (define parsed (read-program program-paths))
+       (define run-program (dynamic-require session-index 'run-program))
+       (exit (run-program parsed)))]
+    [(and (= (length arguments) 1) (source-argument? (car arguments)))
      (run-source (car arguments))]
     [(member arguments '(() ("--no-history") ("--repl")
                             ("--repl" "--no-history") ("--no-history" "--repl")))
@@ -171,6 +194,6 @@
                        #:history? (not (member "--no-history" arguments)))))]
     [else
      (stop command-misuse-status #f
-           "expected attalambda [--repl] [--no-history], attalambda FILE.attl, attalambda --check FILE.attl, attalambda --check=SYSTEM FILE.attl, attalambda --help, or attalambda --version")]))
+           "expected attalambda [--repl] [--no-history], attalambda FILE.attl, attalambda --check FILE.attl, attalambda --check=SYSTEM FILE.attl, attalambda [--check[=SYSTEM]] --program ENTRY.attl [LIB.attl ...], attalambda --help, or attalambda --version")]))
 
 (main)

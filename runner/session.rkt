@@ -7,7 +7,7 @@
 
 (provide (struct-out session) (struct-out checked-entry) (struct-out session-exit)
          open-session close-session prepare-entry demand-entry render-result evaluate-entry
-         session-names session-completion-names reset-session! load-source-file)
+         session-names session-completion-names reset-session! load-source-file run-program)
 
 (define-runtime-module-path-index language-index "../lang/expander.rkt")
 (define language-origin (variable-reference->namespace (#%variable-reference)))
@@ -160,6 +160,16 @@
          (set-session-bindings! current candidate)
          (set! successful? #t))))
    (lambda () (unless successful? (custodian-shutdown-all child)))))
+
+(define (run-program parsed)
+  (define current (open-session))
+  (dynamic-wind
+   void
+   (lambda ()
+     (with-handlers ([session-exit? session-exit-status])
+       (evaluate-entry current parsed)
+       0))
+   (lambda () (close-session current))))
 
 (define (session-names current)
   (sort (hash-keys (session-bindings current)) symbol<?))

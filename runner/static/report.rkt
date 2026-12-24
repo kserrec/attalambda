@@ -23,8 +23,8 @@
   (define declarations (macro-view-declarations trace))
   (define uses (macro-view-uses trace))
   (define rules
-    (for/hasheq ([decl (in-list declarations)])
-      (values (macro-declaration-name decl) (macro-declaration-rules decl))))
+    (for/hash ([decl (in-list declarations)])
+      (values (macro-declaration-location decl) (macro-declaration-rules decl))))
   (define roles (make-hasheqv))
   (define (live! at)
     (when (expansion-site? at) (hash-set! roles (expansion-site-serial at) 'live)))
@@ -69,14 +69,14 @@
              (add1 (macro-use-id use)) (name-text name)
              (if parent (format " (parent #~a)" (add1 parent)) "")
              (location-text (macro-use-call use)) (location-text (macro-use-definition use))
-             (add1 (index-of (hash-ref rules name) (macro-use-rule use)))
+             (add1 (index-of (hash-ref rules (macro-use-definition use)) (macro-use-rule use)))
              (location-text (macro-use-rule use)))
      (apply string-append (map capture-text (macro-use-captures use)))))
   (string-append
    (format "Macro declarations: ~a\nExpansions: ~a\n" (length declarations) (length uses))
    (if (null? uses) "No expansion was checked.\n" (apply string-append (map use-text uses)))))
 
-(define (render-report summary source-name [system hm-system])
+(define (render-report summary source-name [system hm-system] [modules '()])
   (define result (check-summary-analysis summary))
   (define explicit? (system-f-analysis? result))
   (unless (eq? explicit? (equal? system system-f))
@@ -99,7 +99,10 @@
     (for/hasheqv ([item (in-list definitions)])
       (values (source-binding-id (definition-result-binding item)) item)))
   (define (binding-name id)
-    (name-text (source-binding-name (definition-result-binding (hash-ref by-id id)))))
+    (define binding (definition-result-binding (hash-ref by-id id)))
+    (define name (name-text (source-binding-name binding)))
+    (if (null? modules) name
+        (format "~a:~a" (safe (source-location-source (source-binding-location binding))) name)))
   (define (path-text path) (string-join (map binding-name path) " -> "))
   (define (problem-text issue)
     (define prefix (safe (problem-detail issue)))
@@ -127,7 +130,8 @@
                 (define origin (caddr entry))
                 (define start (source-location-position origin))
                 (define span (source-location-span origin))
-                (and position start span (<= start position) (< position (+ start span)))) lambdas))
+                (and position start span (<= start position) (< position (+ start span))
+                     (equal? (source-location-source origin) (source-location-source location)))) lambdas))
     (and (pair? candidates)
          (caddr (argmin (lambda (entry) (source-location-span (caddr entry))) candidates))))
   (define (diagnostic issue)
@@ -164,6 +168,15 @@
                           [else (error 'static-report "invalid verdict")]) "\n"
    "Scope: " (safe source-name)
    (if trace "; surviving expanded program\n" "; all source definitions and expressions\n")
+   (if (null? modules) ""
+       (string-append
+        "Modules:\n"
+        (apply string-append
+               (for/list ([item (in-list modules)])
+                 (define imports (caddr item))
+                 (format "  ~a (~a)~a\n" (name-text (cadr item)) (safe (car item))
+                         (if (null? imports) ""
+                             (string-append " -> " (string-join (map name-text imports) ", "))))))))
    "System: " (type-system-name system) "\n"
    (if (erased-view? view) "Input: erased\n" "")
    (count-line "Definitions" (check-summary-definitions-checked summary) (check-summary-definitions-total summary))
@@ -180,7 +193,7 @@
                       (apply string-append
                              (map (lambda (item)
                                     (format "  ~a : ~a\n"
-                                            (name-text (source-binding-name (definition-result-binding item)))
+                                            (binding-name (source-binding-id (definition-result-binding item)))
                                             (signature-text (definition-result-signature item)))) inferred))))
    (if (null? problems) "" (string-append "\nDiagnostics:\n"
                                           (apply string-append (map diagnostic problems))))

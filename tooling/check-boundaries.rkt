@@ -119,17 +119,19 @@
     racket/runtime-path repl-index run-repl terminal-port? check-index run-check exn:break?
     diagnostic-fragment text void complete-path load/use-compiled current-load/use-compiled
     current-load parameterize path name source-syntax attributed exn:fail:syntax-exprs
-    system-ref check-system argument))
+    system-ref check-system argument selected-checker files program-paths andmap cdr source-argument?
+    read-program program-problem? program-problem-path format-source-problem issue parsed run-program session-index))
 
 (define expected-runner-requires
   '((require "source-file.rkt" racket/runtime-path
-             (only-in "diagnostics.rkt" diagnostic-fragment)
+             (only-in "diagnostics.rkt" diagnostic-fragment format-source-problem)
+             (only-in "program.rkt" read-program program-problem? program-problem-path)
              (only-in "static/systems.rkt" system-ref)
              (for-syntax racket/base (only-in racket/path path-only)))))
 
 (define expected-runner-definitions
   '(command-misuse-status invalid-source-status unavailable-source-status
-    unexpected-failure-status repl-index check-index help-text embedded-product-version stop validate-source
+    unexpected-failure-status repl-index check-index session-index help-text embedded-product-version stop validate-source
     requested-source-missing? run-source run-validated-source check-system main))
 
 (define expected-runner-status-definitions
@@ -1688,7 +1690,7 @@
             (= (count (lambda (name)
                         (eq? name 'dynamic-require))
                       symbols)
-               3)
+               4)
             (= (datum-occurrence-count
                 '(dynamic-require source-path #f)
                 (module-info-forms info))
@@ -1696,6 +1698,10 @@
             (= (datum-occurrence-count '(dynamic-require repl-index 'run-repl)
                                         (module-info-forms info)) 1)
             (= (datum-occurrence-count '(define-runtime-module-path-index repl-index "repl.rkt")
+                                        (module-info-forms info)) 1)
+            (= (datum-occurrence-count '(dynamic-require session-index 'run-program)
+                                        (module-info-forms info)) 1)
+            (= (datum-occurrence-count '(define-runtime-module-path-index session-index "session.rkt")
                                         (module-info-forms info)) 1)
             (= (datum-occurrence-count '(dynamic-require check-index 'run-check)
                                         (module-info-forms info)) 1)
@@ -1984,7 +1990,7 @@
 ;; Pin module construction/expansion as a whole: symbols alone cannot establish
 ;; that user syntax lost native lexical context or was checked before execution.
 (define session-vocabulary
-  '(only-in program? program-body program-syntax-problem exn:fail:syntax? symbol-interned?
+  '(run-program session-exit? session-exit-status only-in program? program-body program-syntax-problem exn:fail:syntax? symbol-interned?
     #%module-begin _ and assoc attalambda-interaction body car cdr checked-entry
     checked-entry-module-name checked-entry-result-names close-session complete cons
     macros or cadddr syntax->list attalambda-macros with-macros binding checked-entry-macros
@@ -2168,11 +2174,11 @@
    (exact-provide-violations
     path info '(provide (struct-out session) (struct-out checked-entry) (struct-out session-exit)
                          open-session close-session prepare-entry demand-entry render-result evaluate-entry
-                         session-names session-completion-names reset-session! load-source-file)
+                         session-names session-completion-names reset-session! load-source-file run-program)
     'invalid-session-exports)
    (if (and (equal? (filter-map top-level-binding-name forms)
                     '(language-index language-origin language-name language-reference initialize-session open-session close-session reset-session! prepare-entry
-                                    demand-entry render-result evaluate-entry session-names session-completion-names load-source-file))
+                                    demand-entry render-result evaluate-entry run-program session-names session-completion-names load-source-file))
             (= (datum-occurrence-count
                 '(define-runtime-module-path-index language-index "../lang/expander.rkt") forms) 1)
             (= (datum-occurrence-count
@@ -2198,6 +2204,16 @@
             (= (datum-occurrence-count expected-session-preparation forms) 1)
             (= (datum-occurrence-count expected-session-publication forms) 1)
             (= (datum-occurrence-count expected-session-reset forms) 1)
+            (= (datum-occurrence-count
+                '(define (run-program parsed)
+                   (define current (open-session))
+                   (dynamic-wind
+                    void
+                    (lambda ()
+                      (with-handlers ([session-exit? session-exit-status])
+                        (evaluate-entry current parsed)
+                        0))
+                    (lambda () (close-session current)))) forms) 1)
             (= (datum-occurrence-count expected-session-load forms) 1))
        '() (list (violation path 'invalid-session-scaffolding 'module)))
    (for/list ([operation '(eval expand datum->syntax syntax-property module->exports
@@ -2744,6 +2760,7 @@
     variable-reference->namespace void when with-handlers
     analysis? analysis-request-key analysis-request analysis-result-key
     only-in result macro-view? validate-macro-view
+    program? program-body program-links program-syntax-problem hash
     syntax-property syntax->list cadddr length let expanded validate-source-view
     source-syntax value syntax? or equal? syntax-source origin syntax-e pair? car cdr
     attributed exn:fail:syntax-exprs raise source-problem?))
@@ -2754,6 +2771,7 @@
    (exact-language-violations path info 'racket/base 'invalid-static-language)
    (exact-require-violations
     path info '((require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+                         (only-in "../program.rkt" program? program-body program-links program-syntax-problem)
                          "../../lang/static-data.rkt"
                          (only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view)))
     'invalid-static-frontend-imports)
@@ -2778,9 +2796,10 @@
                  (if analysis? (syntax-property body analysis-request-key analysis-request) body)
                  (define result (syntax-property (cadddr (syntax->list expanded)) analysis-result-key))
                  (if (macro-view? result)
-                     (validate-macro-view result (source-buffer-forms parsed))
+                     (validate-macro-view result (source-buffer-forms parsed)
+                                          (if (program? parsed) (program-links parsed) (hash)))
                      (validate-source-view result (length (source-buffer-forms parsed))))
-                 (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed)))
+                 (program-body parsed (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed))))
                  (datum->syntax #f `(module ,(gensym 'static-source) ,language-reference ,body))
                  (expand module-source)
                  (custodian-shutdown-all owner))]

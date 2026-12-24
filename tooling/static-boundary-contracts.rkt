@@ -482,6 +482,7 @@
               plain-location record-macro-view validate-macro-view validate-projection)
      (+ - < <= = >= _ a ancestors and andmap at b belongs? binding bindings by-id
       datum item macro-view-snapshot reader-snapshot record-macro-view snapshot syntax->datum syntax? walk
+      binding-key canonical for/hash key links source-location-source
       by-name caddr cadr call calls captures car cddr cdr check child children
       claim! compile-rule cond condition cons consume! consumed container copies
       copy count decl declaration? declarations def define define-values definition
@@ -1876,7 +1877,8 @@
                "systems.rkt"
                "system-f-types.rkt"))
      (provide render-report)
-     (+
+     (for/hash macro-declaration-location modules binding source-binding-location imports
+      +
       <
       <=
       RECURSIVE_TYPE_REQUIRED
@@ -2098,13 +2100,15 @@
      "runner/static/command.rkt"
      ((require "../source-file.rkt"
                "../diagnostics.rkt"
+               (only-in "../program.rkt" read-program program? program-modules program-problem? program-problem-path)
                "frontend.rkt"
                "analysis.rkt"
                "coverage.rkt"
                "report.rkt"
                "systems.rkt"))
      (provide run-check current-check-prepare current-check-analyze)
-     (analyze-view
+     (only-in read-program program? program-modules program-problem? program-problem-path
+      input list? car path values analyze-view
       break-enabled
       case
       check-summary-verdict

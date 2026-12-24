@@ -33,16 +33,22 @@
              (prepare-source source #:analysis? (analysis? #t)))
             ((if analysis? (syntax-property body analysis-request-key analysis-request) body)
              (syntax-property body analysis-request-key analysis-request))
-            ((validate-macro-view result (source-buffer-forms parsed)) result)
+            ((validate-macro-view result (source-buffer-forms parsed)
+                                  (if (program? parsed) (program-links parsed) (hash))) result)
+            ((program-links parsed) (hash))
+            ((program-body parsed (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed))))
+             (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed))))
             ((macro-view? result) #f)
             ((only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view)
              "../../lang/macro-data.rkt")
             ((only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view)
              "../session.rkt")
             ((require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+                      (only-in "../program.rkt" program? program-body program-links program-syntax-problem)
                       "../../lang/static-data.rkt"
                       (only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view))
              (require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+                      (only-in "../program.rkt" program? program-body program-links program-syntax-problem)
                       "../../lang/static-data.rkt"
                       (only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view)
                       "../session.rkt"))

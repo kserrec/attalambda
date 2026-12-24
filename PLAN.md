@@ -724,13 +724,25 @@ files and the boundary check in 30m38s. P4 adds checking and commands.
 
 #### Phase P4 — Check and run a complete program
 
-- [ ] 1. Check the same graph in each mode, including unused code.
+- [x] 1. Check the same graph in each mode, including unused code.
   Use [one definition across two clients](docs/design/lisp.md#sharing-during-checking)
   to detect separate inference runs that miss a conflict. Check source
   locations, complete coverage, no program input and no instantiation.
-- [ ] 2. Expose the specified public commands. Repeat graph failures,
+- [x] 2. Expose the specified public commands. Repeat graph failures,
   checking and execution from an unrelated working directory through a
   fresh install. Confirm single-file command behavior and error statuses.
+
+**P4 verification, 2026-12-24 UTC.** One expansion and one analysis
+cover the complete graph, including unused library definitions.
+Simple, HM and System F matched the three identity rows in both import
+orders. The four-file macro example passed all three modes, including
+5/5 definitions, 23/23 expressions and both callers' rule locations.
+Checking left program input untouched. An isolated copy installation
+ran the new commands outside the checkout and exercised failures,
+exit, demand and the single-file cases. The 126-file suite passed
+(27,790 reported tests), plus 50 terminal tests, purity over 41 files
+and the boundary check in 33m43s. P5 adds interactive loading and the
+distribution examples.
 
 #### Phase P5 — Reuse libraries and prepare the candidate
 

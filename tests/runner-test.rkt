@@ -5,7 +5,8 @@
          racket/path
          racket/runtime-path
          racket/string
-         "helpers/fresh-language.rkt")
+         "helpers/fresh-language.rkt"
+         "helpers/program.rkt")
 
 (define-runtime-path project-root-path "..")
 
@@ -13,7 +14,7 @@
   (simplify-path project-root-path #f))
 
 (define expected-help
-  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --help\n  attalambda --version\n")
+  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --program ENTRY.attl [LIB.attl ...]\n  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n  attalambda --help\n  attalambda --version\n")
 
 (define (check-runner-failure result expected-status expected-stderr)
   (check-false (command-result-timed-out? result)
@@ -131,6 +132,50 @@
        (verify result 65)
        (check-equal? (command-result-stdout result) #"")))
 
+   (test-case "explicit programs in a separate working directory through the installed launcher"
+     (define (installed args status [input #""])
+       (define result
+         (run-command environment racket-executable
+                      (append '("-l" "attalambda/runner/attalambda" "--") args)
+                      20 #:current-directory working-directory #:input input))
+       (check-false (command-result-timed-out? result) (result-diagnostic result))
+       (check-equal? (command-result-status result) status (result-diagnostic result))
+       (if (>= status 64)
+           (begin (check-equal? (command-result-stdout result) #"") (command-result-stderr result))
+           (begin (check-equal? (command-result-stderr result) #"") (command-result-stdout result))))
+     (define (stage files)
+       (parameterize ([current-directory working-directory])
+         (for ([file (in-list files)]) (apply write-module file)))
+       (cons "--program" (map car files)))
+     (define args (stage example-files))
+     (check-equal? (installed args 0) #"[7, 8]")
+     (define default (installed (cons "--check" args) 0))
+     (check-equal? (installed (cons "--check=hm" args) 0) default)
+     (for ([flag '("--check=simple" "--check=system-f")])
+       (check-regexp-match #rx#"Definitions: 5/5" (installed (cons flag args) 0)))
+     (for ([bad '(("--program") ("--check" "--program") ("--program" "-a.attl")
+                  ("--check=other" "--program" "main.attl") ("--program" "main.attl" "--check"))])
+       (check-regexp-match #rx#"expected attalambda" (installed bad 64)))
+     (for ([prefix '(() ("--check"))])
+       (define (failure args status) (installed (append prefix args) status))
+       (check-regexp-match #rx#"main.attl:2:.*missing module"
+                           (failure '("--program" "main.attl") 65))
+       (check-regexp-match #rx#"duplicate source" (failure (append args '("./main.attl")) 65))
+       (check-regexp-match #rx#"absent.attl" (failure (append args '("absent.attl")) 66)))
+     (check-equal? (installed (stage (read-files #t #f)) 0 #"first\nsecond\nthird\n")
+                   #"OK(SOME(\"first\"))OK(SOME(\"first\"))OK(SOME(\"second\"))")
+     (define (entry body)
+       (stage (list (list "one file.attl" (format "(module one (import) (export) ~a)" body)))))
+     (check-equal? (installed (entry "(stdout \"before\") (exit 1) (stdout \"after\")") 1) #"before")
+     (define invalid (entry "(stdout \"never\") unknown"))
+     (for ([prefix '(() ("--check"))])
+       (check-regexp-match #rx#"one file.attl:2:.*unknown" (installed (append prefix invalid) 65)))
+     (define unused (entry "(def bad = (add 1 FALSE)) (print 7)"))
+     (check-equal? (installed unused 0) #"7")
+     (check-regexp-match #rx#"TYPE_CONFLICT" (installed (cons "--check" unused) 1))
+     (check-regexp-match #rx#"PARTIAL"
+                         (installed (cons "--check=system-f" (entry "(lambda (x) x)")) 2)))
+
    ;; File/help/version retain their contracts alongside interactive selection.
    (check-command-success (run '("--help")) expected-help)
    (check-command-success
@@ -151,7 +196,7 @@
       (command-diagnostic
        (if (null? arguments)
            "a terminal is required; use attalambda --repl for redirected source"
-           "expected attalambda [--repl] [--no-history], attalambda FILE.attl, attalambda --check FILE.attl, attalambda --check=SYSTEM FILE.attl, attalambda --help, or attalambda --version"))))
+           "expected attalambda [--repl] [--no-history], attalambda FILE.attl, attalambda --check FILE.attl, attalambda --check=SYSTEM FILE.attl, attalambda [--check[=SYSTEM]] --program ENTRY.attl [LIB.attl ...], attalambda --help, or attalambda --version"))))
 
    ;; The retired subcommand is treated as a supplied filename, not retained
    ;; as a compatibility alias.

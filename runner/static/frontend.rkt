@@ -1,8 +1,9 @@
 #lang racket/base
 
-;; Private expansion of one already validated snapshot. Never declare, evaluate,
+;; Private expansion of already validated snapshots. Never declare, evaluate,
 ;; instantiate, or demand the resulting user module. No session is imported.
 (require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+         (only-in "../program.rkt" program? program-body program-links program-syntax-problem)
          "../../lang/static-data.rkt"
          (only-in "../../lang/macro-data.rkt" macro-view? validate-macro-view))
 (provide prepare-source)
@@ -23,14 +24,15 @@
     (dynamic-require language-reference #f)))
 
 (define (prepare-source source #:analysis? [analysis? #f])
-  (unless (validated-source? source)
-    (raise-argument-error 'prepare-source "validated-source?" source))
+  (unless (or (program? source) (validated-source? source))
+    (raise-argument-error 'prepare-source "validated source or program" source))
   (define parsed
-    (parse-source-buffer (validated-source-path source)
-                         (validated-source-text source)
-                         #:line (validated-source-line source)
-                         #:column (validated-source-column source)
-                         #:position (validated-source-position source)))
+    (if (program? source) source
+        (parse-source-buffer (validated-source-path source)
+                             (validated-source-text source)
+                             #:line (validated-source-line source)
+                             #:column (validated-source-column source)
+                             #:position (validated-source-position source))))
   (cond
     [(not (memq (source-buffer-status parsed) '(empty complete)))
      (source-problem 'invalid (source-buffer-message parsed)
@@ -47,13 +49,16 @@
               (namespace-attach-module-declaration language-origin language-reference)
               (namespace-attach-module-declaration language-origin 'racket/runtime-config))
             (define body
-              (let ([body (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed)))])
+              (let ([body (program-body parsed
+                                        (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed))))])
                 (if analysis? (syntax-property body analysis-request-key analysis-request) body)))
             (define module-source
               (datum->syntax #f `(module ,(gensym 'static-source) ,language-reference ,body)))
             (define expanded
               (with-handlers
-                ([exn:fail:syntax?
+                ([(lambda (failure) (and (program? parsed) (exn:fail:syntax? failure)))
+                  (lambda (failure) (program-syntax-problem parsed failure))]
+                 [exn:fail:syntax?
                   (lambda (failure)
                     ;; A trusted failure with no user provenance must escape to
                     ;; the command's safe internal error.
@@ -72,7 +77,8 @@
                   [analysis?
                    (define result (syntax-property (cadddr (syntax->list expanded)) analysis-result-key))
                    (if (macro-view? result)
-                       (validate-macro-view result (source-buffer-forms parsed))
+                       (validate-macro-view result (source-buffer-forms parsed)
+                                            (if (program? parsed) (program-links parsed) (hash)))
                        (validate-source-view result (length (source-buffer-forms parsed))))]
                   [else expanded]))))
       (lambda () (custodian-shutdown-all owner)))]))

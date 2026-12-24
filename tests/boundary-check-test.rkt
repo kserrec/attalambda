@@ -1429,6 +1429,16 @@
              (file-boundary-violations runner-file 'runner root))))
    (write-datum runner-file clean-runner-datum)
 
+   (write-datum
+    runner-file
+    (replace-datum '(dynamic-require session-index 'run-program)
+                   '(dynamic-require source-path 'run-program)
+                   clean-runner-datum))
+   (check-not-false
+    (member 'invalid-runner-entry-or-loader
+            (kinds (file-boundary-violations runner-file 'runner root))))
+   (write-datum runner-file clean-runner-datum)
+
    (define extra-runner
      (build-path root "runner" "alternate.rkt"))
    (write-datum
