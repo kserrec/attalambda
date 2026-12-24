@@ -2872,3 +2872,21 @@ in its own environment, including generated terms, duplicated operands,
 unused bodies and unselected branches. A discarded fragment imposes no
 term judgment. No macro contributes a term contract. Existing verdict
 precedence and ordinary execution on the erased program remain in force.
+
+---
+
+# Modules and Libraries Amendment (2026-12-24)
+
+Apply the [module design](../design/modules.md) to explicitly selected
+programs. It governs the grammar, graph, scopes, demand, diagnostics
+and checking for this mode. Each file supplies one named module with
+explicit imports and exports. Import bindings by identity. Respect
+private definitions, hygienic template references and local shadowing.
+Reject cycles and all invalid modules before any program effects.
+
+Use one lazy definition per binding per invocation and one complete
+analysis per requested check. Preserve source locations and ownership,
+including macro expansion chains across files. Check all reachable
+definitions, even unused private ones. Keep shared monomorphic
+constraints, HM generalization and explicit System F specialization.
+All computation still erases to variables, unary lambda and application.

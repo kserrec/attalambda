@@ -8,10 +8,11 @@ symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-mileston
 They are implemented on `main` and verified in the [Linux candidate](../../PLAN.md#phase-l7--verify-the-data-candidate).
 The [Hygienic Macros amendments](#hygienic-macros-amendments-2026-12-24)
 specify the [second milestone](../design/hygienic-macros.md).
-On `milestone-lisp-macros`, file execution, all three file checkers and
+On `main`, file execution, all three file checkers and
 [interactive entries](../API.md#hygienic-macros), including `:load`,
 use the [same expander](../../ARCHITECTURE.md#private-macro-expansion).
-Modules remain a proposal.
+The [module amendments](#modules-and-libraries-amendments-2026-12-24)
+specify the [next milestone](../design/modules.md).
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -78,9 +79,9 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `57483f18b343e5fe92d09dd2a488e4e6d602882a2a36abc423e1569154e4b618` |
-| `02-type-tags-and-absolute-lambda-purity.md` | `bdf1f98e3b306b1e6be0719111913d76522f77f9d7b70c4467e2142674c1eb5b` |
-| `03-canonical-public-naming-and-host-isolation.md` | `74988683f946a87a829c761878e75c1fbf82a17e725c596d7d7f1feec925af95` |
+| `01-greenfield-core-language.md` | `0ed02d2e65f80318c97f863d157918c3c17984d1c87585e58256ef927ac808b9` |
+| `02-type-tags-and-absolute-lambda-purity.md` | `542f0a5c24edbe68cc6479fdcea3d638a2e623a078ae5554ea9114fdc7c0b76b` |
+| `03-canonical-public-naming-and-host-isolation.md` | `5dcd81a1549116eccffac748410d4267b3f795b0d3215ff864efa03faec6dafc` |
 
 If a specification copy changes intentionally, update its hash here in the
 same commit and explain why.
@@ -265,3 +266,16 @@ or release authorization.
 | [Core language](01-greenfield-core-language.md#hygienic-macros-amendment-2026-12-24) | Rules, repetition, lexical scope and judgments | `3264351dc799b7b877aa75503f4eb54511a59bb3ea58f48571275d00e7372b98` |
 | [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#hygienic-macros-amendment-2026-12-24) | Mechanical expansion, limits, demand and trust | `a472aba3be6c2bd967f369426764ea65cce4fe02ac364bf68cae34bd1d6007b6` |
 | [Canonical naming](03-canonical-public-naming-and-host-isolation.md#hygienic-macros-amendment-2026-12-24) | Source forms, visibility, diagnostics and the shell | `43a2c503bbf3c036495c4bf29c0fc97b4adc0410b9e43923914545883834104f` |
+
+## Modules and Libraries amendments (2026-12-24)
+
+[Phase P1](../../PLAN.md#phase-p1--specify-how-a-program-gets-its-sources)
+specifies [closed programs](../design/modules.md). These amendments
+supersede the earlier single-file limits only for explicit programs.
+They preserve all earlier bytes and authorize no runtime primitive.
+
+| Amendment | Scope | SHA-256 before amendment at `a86fdd7` |
+| --- | --- | --- |
+| [Core language](01-greenfield-core-language.md#modules-and-libraries-amendment-2026-12-24) | Bindings, demand and checking | `57483f18b343e5fe92d09dd2a488e4e6d602882a2a36abc423e1569154e4b618` |
+| [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#modules-and-libraries-amendment-2026-12-24) | Source authority and isolation | `bdf1f98e3b306b1e6be0719111913d76522f77f9d7b70c4467e2142674c1eb5b` |
+| [Canonical naming](03-canonical-public-naming-and-host-isolation.md#modules-and-libraries-amendment-2026-12-24) | Names, commands and publication | `74988683f946a87a829c761878e75c1fbf82a17e725c596d7d7f1feec925af95` |

@@ -845,3 +845,20 @@ may run. Apply the [shell snapshot rules](../design/hygienic-macros.md#demand-an
 to successful definitions, redefinition, completion, help, `:names`,
 `:load` and `:reset`. Failed entries do not replace committed bindings.
 Retain the existing file, shell and host isolation boundaries.
+
+---
+
+# Modules and Libraries Amendment (2026-12-24)
+
+Use exactly the [module declarations](../design/modules.md#declarations-and-scope)
+and [commands](../design/modules.md#choosing-sources) defined for
+explicit programs. The header clauses `import` and `export` and import
+item `(rename original local)` are contextual. Preserve all earlier
+single-file and prompt bindings. All source syntax remains Lisp syntax.
+
+Use the specified [reports and statuses](../design/modules.md#checking-and-diagnostics).
+Keep paths and names safely escaped. The new
+[interactive command](../design/modules.md#interactive-loading)
+publishes only entry exports in a single transaction. Earlier closures
+and macros retain their original references. Ordinary `:load` is
+unchanged. These rules authorize no host binding or release.

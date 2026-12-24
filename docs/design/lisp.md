@@ -5,8 +5,8 @@ The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
 cover this first milestone and the [macro design](hygienic-macros.md).
 The [API](../API.md) distinguishes the released 0.11.0 command from
 Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
-works in files, at the prompt and in `:load` on `milestone-lisp-macros`.
-Modules remain a proposal.
+works in files, at the prompt and in `:load` on `main`.
+The [module design](modules.md) specifies the third milestone.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone
@@ -110,7 +110,7 @@ must lead to the right piece of source in each case.
 
 ### 3. Share the form
 
-**Proposed.** Use four files. The library exports `if-zero` and keeps
+**[Specified in P1](modules.md#four-files).** Use four files. The library exports `if-zero` and keeps
 `zero?` private. Each client imports the library and exports a result.
 The entry file imports both clients and prints the results. Only the
 entry file contains top-level program expressions.
@@ -124,8 +124,7 @@ Run each client with its own entry file too. Remove the local `zero?`
 and try calling the private helper directly. That reference must fail
 even though the macro can still use the helper. Repeat with a shared
 [input value](#sharing-at-runtime) and [identity function](#sharing-during-checking).
-The [module decisions](#module-decisions) come before choosing syntax or
-accepting any new source path.
+See [module decisions](#module-decisions) for source selection.
 
 ## What 0.11.0 already accepts
 
@@ -328,7 +327,8 @@ shadowed hand-written variant must keep failing for the same reason.
 
 ## Module decisions
 
-The [current checker boundary](../specifications/02-type-tags-and-absolute-lambda-purity.md#optional-static-checking-amendment-2026-09-17)
+The [P1 specification](modules.md) resolves the design questions below.
+The [single-file checker boundary](../specifications/02-type-tags-and-absolute-lambda-purity.md#optional-static-checking-amendment-2026-09-17)
 forbids following a source-supplied import path. The
 [interactive shell](../API.md#interactive-shell) already has a different
 operation, `:load`, which evaluates a file and publishes its definitions.

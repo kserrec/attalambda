@@ -6,7 +6,8 @@ The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
 then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
 is implemented on `main`, including file and interactive execution and
 all three optional checkers. The [macro design](docs/design/hygienic-macros.md)
-is implemented and verified on `milestone-lisp-macros`.
+is also implemented on `main`. The [module design](docs/design/modules.md)
+tracks the third milestone.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -23,12 +24,10 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**[M6](#phase-m6--verify-the-macro-candidate) and the
-[Lisp review](#review-of-lisp-data-and-macros) are complete.**
-The reviewed macro candidate is verified on `milestone-lisp-macros`.
-Merging requires Kyle's approval. Start
-[Phase P1](#phase-p1--specify-how-a-program-gets-its-sources) only after
-the macro milestone lands on `main`.
+**Macros merged at `a86fdd7` after [M6](#phase-m6--verify-the-macro-candidate)
+and the [Lisp review](#review-of-lisp-data-and-macros).**
+[Milestone P](#lisp-milestone-3--modules-and-libraries) is underway on
+`milestone-lisp-modules`. Merging requires Kyle's approval.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -653,14 +652,29 @@ This verification commit changes only the plan.
 
 #### Phase P1 — Specify how a program gets its sources
 
-- [ ] 1. Settle [module identity, exports and source authority](docs/design/lisp.md#module-decisions).
+- [x] 1. Settle [module identity, exports and source authority](docs/design/lisp.md#module-decisions).
   Demonstrate how a caller selects a closed set of sources. Enumerate
   what the runner may read, how checks count modules and what the shell
   may retain. Preserve the one-file interface and restrictions.
-- [ ] 2. Specify the import graph, value and macro scopes, private
+- [x] 2. Specify the import graph, value and macro scopes, private
   helpers, errors and locations. Trace a diamond dependency and a
   rejected cycle. Resolve the existing single-snapshot restriction in
   the relevant specifications before adding a multi-file path.
+
+**P1 verification, 2026-12-24 UTC.** The [module contract](docs/design/modules.md)
+specifies the caller-selected source set, declaration grammar, private
+and renamed bindings, diamond and cycle, demand, checking and shell
+publication. It is a design at this commit. Verified the appended
+specification bytes and hashes and local documentation links. The
+restricted reader recognized the four proposed modules as single forms.
+
+On `a86fdd7` all 80 reference invocations matched the expected outcomes.
+Tested each of `module`, `import`, `export` and `rename` as a function,
+local binding and macro, plus sharing, implicit and explicit identity
+and the single-file equivalent of the diamond. `./run-all-tests.sh`
+passed all 123 files (27,772 reported tests), 50 terminal tests,
+purity over 41 production files and the boundary check in 33m54s on
+corrected Racket CS 9.3 including setup. P2 starts the private loader.
 
 #### Phase P2 — Validate and link a closed set of modules
 

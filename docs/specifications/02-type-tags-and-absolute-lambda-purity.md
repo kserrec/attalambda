@@ -902,3 +902,24 @@ as an internal failure. No checker runs user code or consults a live
 session. Only the existing interactive tooling may retain an entry's
 macro bindings and definition context, subject to the same transactional
 publication, reset and isolation rules as term bindings.
+
+---
+
+# Modules and Libraries Amendment (2026-12-24)
+
+For [explicit programs](../design/modules.md#choosing-sources) only,
+the single-snapshot rule applies to one closed program snapshot made
+of the caller's explicitly supplied files. This is the only extension
+to source authority. Inspect each file with the restricted source path,
+read it once, and retain its validated contents. Resolve logical names
+only within that snapshot. Source code cannot supply paths, initiate
+search, or import Racket. Interactive program loading follows the same
+selection rules. Existing single-file commands keep their boundaries.
+
+Private tooling may validate the graph and prepare scoped syntax and
+inert link data. Resolve all imports mechanically before expansion.
+Only normal execution may instantiate a program. Checking uses its
+isolated frontend, with no live session, history access or program
+I/O. The existing macro limits cover the entire linked program.
+Keep the source inventory, exact capability checks and the sole host.
+No additional object-language operation, value or effect is authorized.
