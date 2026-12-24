@@ -8,7 +8,8 @@
   (dynamic-wind
    void
    (lambda ()
-     (for ([entry '((macro-rules "macro-rules.rkt")
+     (for ([entry '((program "program.rkt")
+                    (macro-rules "macro-rules.rkt")
                     (macro-expansion "macro-expansion.rkt")
                     (macro-data "macro-data.rkt")
                     (macro-source "macro-source.rkt")
@@ -29,7 +30,9 @@
        (define class (car entry))
        (define name (cadr entry))
        (define base
-         (if (memq class '(macro-rules macro-expansion macro-data macro-source)) language checker))
+         (cond [(eq? class 'program) (build-path checker 'up)]
+               [(memq class '(macro-rules macro-expansion macro-data macro-source)) language]
+               [else checker]))
        (define original
          (call-with-input-file (build-path base name)
            (lambda (input) (parameterize ([read-accept-reader #t]) (read input)))))

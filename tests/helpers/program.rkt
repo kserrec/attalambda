@@ -1,0 +1,37 @@
+#lang racket/base
+
+(require racket/file "../../runner/program.rkt" "../../runner/source-reader.rkt")
+(provide with-files write-module load-program example-files)
+
+(define (write-module path body)
+  (call-with-output-file path #:exists 'truncate
+    (lambda (out) (displayln "#lang attalambda" out) (displayln body out))))
+
+(define (with-files files run)
+  (define dir (make-temporary-file "attalambda-program-~a" 'directory))
+  (dynamic-wind
+   void
+   (lambda ()
+     (parameterize ([current-directory dir])
+       (for ([entry (in-list files)]) (write-module (car entry) (cadr entry)))
+       (run)))
+   (lambda () (delete-directory/files dir))))
+
+(define (load-program files)
+  (with-files files (lambda () (read-program (map car files)))))
+
+;; Two clients share a private helper through a macro. Keep a private
+;; definition with the same name in a different file.
+(define example-files
+  '(("main.attl" "(module main (import (left first) (right second)) (export answers)
+                    (def answers = (list first second)) (print answers))")
+    ("left.attl" "(module left (import (numbers if-zero)) (export first)
+                    (def first = (let ((tmp 7) (zero? (lambda ((: n Rat)) FALSE)))
+                                   (if-zero 0 tmp 9))))")
+    ("right.attl" "(module right (import (numbers (rename if-zero choose))) (export second)
+                     (def zero? (: n Rat) = TRUE) (def second = (choose 1 4 8)))")
+    ("numbers.attl" "(module numbers (import) (export if-zero)
+                       (def zero? (: n Rat) = (eq n 0))
+                       (define-syntax if-zero
+                         (syntax-rules ()
+                           ((_ test yes no) (let ((tmp test)) (if (zero? tmp) yes no))))))")))

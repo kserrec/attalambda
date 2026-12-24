@@ -521,6 +521,7 @@
       and append arg args assq at atom attach attalambda-duplicate
       attalambda-interaction attalambda-macro-call attalambda-macro-context
       attalambda-macro-error attalambda-macros attalambda-recursion base bind-name
+      attalambda-program program link contexts for/hash syntax-source local remote null?
       bind-parameter bind-parameters binder binding binding-of bindings body cadddr
       caddr cadr call car cddr cdr clause cond condition condition-key cons context
       copied? copies count datum datum->syntax declaration-head? declaration?
@@ -549,6 +550,34 @@
       target term-id test type type-apply type-binder type-lambda types unit unless
       unquote unquote-splicing uses value values values-by-form view visit visitor
       walk walk-quotation when))
+    (program
+     "runner/program.rkt"
+     ((require "source-file.rkt" "source-reader.rkt"))
+     (provide read-program program? program-entry program-modules program-links
+              program-body program-problem? program-problem-path program-syntax-problem)
+     (#%app #%datum #%module-begin #%top : = >= add
+      and append apply assoc at attalambda-program bind! binding
+      body by-name cadddr caddr cadr car case cddddr
+      cdr claim! clause complete cond cons declaration-heads def
+      define defined dependencies dependency dependency-items dependency-name done duplicate?
+      edge else entry entry? eq? exn:fail:syntax-exprs export exported
+      exports exprs failure files first for for/list for/or
+      form format forms group hash hash-has-key? hash-ref hash-set
+      hash-set! head id identifier identifier? if import imports
+      in-list in-naturals index inspect-source-file invalid item items known?
+      lambda length links list local macro-keyword make-hasheq make-hasheqv
+      make-syntax-introducer map memq message modules name names not
+      or ordered pair? parse-source-buffer parsed parts path paths
+      program program-body program-entry program-links program-modules program-problem program-problem-path program-problem?
+      program-syntax-problem program? provide quote raise raw read-program read-unit
+      rec reject remote rename require reverse root scope
+      selected selection selection-local selection-remote set! sorted source source-buffer
+      source-buffer-column source-buffer-forms source-buffer-line source-buffer-message source-buffer-status source-problem source-problem-column source-problem-kind
+      source-problem-line source-problem-reason source-problem? source-syntax state string->symbol struct stx
+      syntax->list syntax-column syntax-e syntax-failure-expression syntax-failure-reason syntax-line syntax-property syntax-source
+      table target terms typed unit unit-body unit-exports unit-imports
+      unit-name unit-path units unless validated-source-column validated-source-line validated-source-position validated-source-text
+      visit visiting void when zero?))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))

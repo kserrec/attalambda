@@ -16,7 +16,7 @@
 (define (dotenv-component? part)
   (and (path? part)
        (regexp-match?
-        #px"^\\.env($|\\.)"
+        #px"\\.env($|\\.)"
         (string-downcase (path->string part)))))
 
 (define (dotenv-path? path)
@@ -79,7 +79,7 @@
       file-type-bits)
      regular-file-type-bits))
 
-(define (inspect-source-file source-name)
+(define (inspect-source-file source-name [duplicate? #f])
   (with-handlers ([source-problem? values]
                   [exn:fail? (lambda (_)
                                (source-problem 'unavailable
@@ -104,6 +104,9 @@
       (reject 'unavailable "source file was not found"))
     (unless (regular-file? resolved-source)
       (reject 'unavailable "source path is not a regular file"))
+    ;; Check the regular file's identity before reading a second copy.
+    (when (and duplicate? (duplicate? (file-or-directory-identity resolved-source)))
+      (reject 'invalid "duplicate source file"))
     (define preflight-result
       (with-handlers ([exn:fail? (lambda (_)
                                   (reject 'unavailable "source file could not be read"))])

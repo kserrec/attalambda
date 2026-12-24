@@ -85,16 +85,16 @@
 
 ;; The caller supplies the unit's ordinary bindings and classified declarations.
 ;; Collect all keywords first so forward and recursive references resolve.
-(define (prepare-macros forms [base empty-scope])
+(define (prepare-macros forms [base empty-scope] [link values])
   (define names (map header forms))
-  (define seen (make-hasheq))
+  (define seen empty-scope)
   (define scope
     (for/fold ([env base]) ([name (in-list names)])
-      (when (hash-has-key? seen (syntax-e name))
+      (when (binding-of seen name)
         (macro-error "duplicate macro name" name))
-      (hash-set! seen (syntax-e name) #t)
+      (set! seen (bind-name seen name #t))
       (bind-name env name)))
-  (define unit (macro-unit scope (make-hasheq) work-limit output-limit))
+  (define unit (macro-unit (link scope) (make-hasheq) work-limit output-limit))
   (for ([name (in-list names)] [form (in-list forms)])
     (hash-set! (macro-unit-rules unit) (binding-of scope name)
                (cons name (compile-declaration unit form name))))

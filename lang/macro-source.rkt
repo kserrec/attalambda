@@ -56,6 +56,7 @@
   (when (or (syntax-property stx analysis-request-key)
             (syntax-property stx analysis-result-key)
             (syntax-property stx 'attalambda-interaction)
+            (syntax-property stx 'attalambda-program)
             (syntax-property stx 'attalambda-macros)
             (syntax-property stx 'attalambda-recursion)
             (syntax-property stx 'attalambda-duplicate)
@@ -81,7 +82,7 @@
 
 (define (prepare-macro-forms forms definitions definition? definition-parts sugar syntax-bindings
                              [analysis #f] [interaction #f] [context #f] [declaring? #t]
-                             [imported '()])
+                             [imported '()] [program #f])
   (for-each reject-properties forms)
   (define values-by-form
     (for/hasheq ([form (in-list definitions)])
@@ -98,17 +99,29 @@
     (for/fold ([scope inherited]) ([id (in-hash-values values-by-form)])
       (define name (syntax-e id))
       (bind-name scope id (if interaction (list name (caddr interaction) name) id))))
-  (define seen (make-hasheq))
+  (define seen empty-scope)
   (for ([form (in-list forms)])
     (define parts (syntax->list form))
     (define id (or (hash-ref values-by-form form #f)
                    (and (declaration? form) parts (pair? (cdr parts)) (cadr parts))))
     (when (and id (identifier? id))
-      (when (hash-has-key? seen (syntax-e id))
+      (when (binding-of seen id)
         (raise-syntax-error #f "duplicate definition"
                             (syntax-property id 'attalambda-duplicate #t)))
-      (hash-set! seen (syntax-e id) #t)))
-  (define unit (prepare-macros declarations base))
+      (set! seen (bind-name seen id #t))))
+  ;; The runner gave each file a distinct scope before the language
+  ;; module added its own. Reconstruct both ends inside those scopes.
+  ;; An empty importer has no references to resolve.
+  (define (link scope)
+    (define contexts
+      (for/hash ([form (in-list forms)]) (values (syntax-source form) form)))
+    (for/fold ([env scope]) ([(local remote) (in-hash (caddr program))]
+                             #:when (hash-has-key? contexts (car local)))
+      (define (id key) (datum->syntax (hash-ref contexts (car key)) (cdr key)))
+      (define target (binding-of scope (id remote)))
+      (unless target (error 'static-source "missing module binding"))
+      (bind-name env (id local) target)))
+  (define unit (prepare-macros declarations base (if program link values)))
   (define home (macro-unit-scope unit))
   ;; A template may refer to a term superseded since its declaration.
   ;; Import that exact export in a fresh scope, invisible to user syntax.
@@ -124,7 +137,7 @@
   (define (reference id scope)
     (define target (binding-of scope id))
     (cond [(pair? target) (datum->syntax (term-id target) (syntax-e id) id id)]
-          [(syntax? target) (datum->syntax target (syntax-e id) id id)]
+          [(syntax? target) (datum->syntax target (syntax-e target) id id)]
           [else id]))
   (define count 0)
   (define uses '())
@@ -182,7 +195,7 @@
          (define (atom item)
            (define target (binding-of scope item))
            ;; A keyword hiding an insertion marker is inert in the datum.
-           (if (and target (not (syntax? target)) (not (pair? target)))
+           (if (and target (or program (and (not (syntax? target)) (not (pair? target)))))
                (datum->syntax #f (syntax-e item) item item)
                (reference item scope)))
          (define (sequence item parts)
@@ -279,6 +292,7 @@
                 (define items (syntax->list piece))
                 (when items (for-each visit items)))
               (for-each visit expanded)
-              (record-macro-view forms view metadata
-                                 (map (lambda (finish) (finish)) (reverse uses))
-                                 count (reverse emitted) (reverse retained)))))
+              (if (null? metadata) view
+                  (record-macro-view forms view metadata
+                                     (map (lambda (finish) (finish)) (reverse uses))
+                                     count (reverse emitted) (reverse retained))))))

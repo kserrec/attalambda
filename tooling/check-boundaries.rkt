@@ -670,6 +670,7 @@
       parameter-form? parameter-name read-type read-type-binder binder type
       language-analysis-builtins analysis analysis-request-key analysis-result-key
       analysis-request prepared local-expand module-begin make-source-view
+      attalambda-program program
       unary-let nil static-source error unless application
       language-curried-lambdas language-bound-name language-definition-parts
       language-dependencies language-collect-definitions language-check-definitions imported retained
@@ -1746,7 +1747,7 @@
     #:mode 'binary)))
 
 (define expected-source-file-inspection
-  '(define (inspect-source-file source-name)
+  '(define (inspect-source-file source-name [duplicate? #f])
   (with-handlers ([source-problem? values]
                   [exn:fail? (lambda (_)
                                (source-problem 'unavailable
@@ -1771,6 +1772,8 @@
       (reject 'unavailable "source file was not found"))
     (unless (regular-file? resolved-source)
       (reject 'unavailable "source path is not a regular file"))
+    (when (and duplicate? (duplicate? (file-or-directory-identity resolved-source)))
+      (reject 'invalid "duplicate source file"))
     (define preflight-result
       (with-handlers ([exn:fail? (lambda (_)
                                   (reject 'unavailable "source file could not be read"))])
@@ -1783,7 +1786,7 @@
     (struct-copy validated-source preflight-result [path supplied-path]))))
 
 (define source-file-vocabulary
-  '(#%datum #%module-begin = _ and append attalambda-recursion binary bitwise-and
+  '(duplicate? file-or-directory-identity #%datum #%module-begin = _ and append attalambda-recursion binary bitwise-and
     build-path bytes->string/utf-8 bytes-length call-with-input-file car cdr column
     complete-path cond cons cycle datum-failure-expression? declaration define
     define-values directory-exists? directory? dotenv-component? dotenv-path? else

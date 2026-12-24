@@ -678,15 +678,30 @@ corrected Racket CS 9.3 including setup. P2 starts the private loader.
 
 #### Phase P2 — Validate and link a closed set of modules
 
-- [ ] 1. Extend trusted source preparation only as specified. Capture
+- [x] 1. Extend trusted source preparation only as specified. Capture
   each approved source once. Identify explicit module declarations,
   resolve the graph and its exported names, then expand expressions in
   dependency order. Keep loading independent of analysis.
-- [ ] 2. Reject missing, duplicate, cyclic, conflicting, private and
+- [x] 2. Reject missing, duplicate, cyclic, conflicting, private and
   out-of-set names. Test path aliases, replacement after capture and
   inaccessible files. Reject generated imports while preserving ordinary
   calls to shadowing names. Any graph or expansion error must precede
   all program effects.
+
+**P2 verification, 2026-12-24 UTC.** The private [loader](runner/program.rkt)
+captures only supplied sources, resolves the complete graph and hands
+scoped forms and inert links to the expander. Its [tests](tests/program-test.rkt)
+exercise the four-file example in both file orders, replacement after
+capture, duplicate and inaccessible files, malformed headers, cycles,
+private and ambiguous names, generated imports and shadowing. A separate
+hard-link probe also rejected the second name before reading it. The
+shared preflight now recognizes dotenv suffixes in path components.
+
+All 190 focused checks passed after including the new loader in the
+boundary test's independent inventory. On corrected Racket CS 9.3,
+`./run-all-tests.sh` passed all 124 files (27,776 reported tests), 50
+terminal tests, purity over 41 production files and the boundary check
+in 31m23s. P3 will exercise sharing through actual evaluation.
 
 #### Phase P3 — Share definitions across modules
 

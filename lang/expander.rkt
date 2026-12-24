@@ -606,13 +606,14 @@
             ;; reading cannot create syntax properties or native module forms.
             [interaction (syntax-property stx 'attalambda-interaction)]
             [analysis (syntax-property stx analysis-request-key)]
+            [program (syntax-property stx 'attalambda-program)]
             [prior (if interaction (car interaction) '())]
             [imports (filter cadr prior)]
             [imported (map (lambda (binding) (datum->syntax stx (car binding))) imports)]
             [original-definitions (language-collect-definitions original-forms imported)]
             [declaring? (macro-declarations? original-forms original-definitions
                                               language-definition-parts imports)]
-            [macros? (or declaring? (ormap (lambda (binding) (not (cadr binding))) prior))]
+            [macros? (or program declaring? (ormap (lambda (binding) (not (cadr binding))) prior))]
             [syntax-bindings
              (and (or analysis macros?)
                   (list (cons 'def #'def) (cons 'module-begin #'language-module-begin)
@@ -632,7 +633,7 @@
                   (prepare-macro-forms
                    original-forms original-definitions language-definition-form?
                    language-definition-parts language-sugar-expression syntax-bindings
-                   analysis interaction stx declaring? imported))]
+                   analysis interaction stx declaring? imported program))]
             [published (if expansion (prepared-macros expansion) '())]
             [forms (if expansion (prepared-forms expansion) original-forms)]
             [definitions

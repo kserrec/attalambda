@@ -150,6 +150,7 @@
     (macro-expansion "lang/macro-expansion.rkt")
     (macro-data "lang/macro-data.rkt")
     (macro-source "lang/macro-source.rkt")
+    (program "runner/program.rkt")
     (static-types "runner/static/types.rkt")
     (static-proof "runner/static/proof.rkt")
     (static-substitution "runner/static/substitution.rkt")
