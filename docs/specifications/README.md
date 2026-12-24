@@ -5,7 +5,10 @@ shipped in [0.11.0](../releases/0.11.0.md). The [released API](../API.md)
 supports `simple`, `hm` (the default) and `system-f`.
 The [Lisp Data amendments](#lisp-data-amendments-2026-12-23) specify
 symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-milestone-1--symbols-and-quotation).
-Implementation is pending. Later roadmap examples remain proposals.
+They are implemented on `main` and verified in the [Linux candidate](../../PLAN.md#phase-l7--verify-the-data-candidate).
+The [Hygienic Macros amendments](#hygienic-macros-amendments-2026-12-24)
+specify the [second milestone](../design/hygienic-macros.md).
+User-defined macros await implementation. Modules remain a proposal.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -72,9 +75,9 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `3264351dc799b7b877aa75503f4eb54511a59bb3ea58f48571275d00e7372b98` |
-| `02-type-tags-and-absolute-lambda-purity.md` | `a472aba3be6c2bd967f369426764ea65cce4fe02ac364bf68cae34bd1d6007b6` |
-| `03-canonical-public-naming-and-host-isolation.md` | `43a2c503bbf3c036495c4bf29c0fc97b4adc0410b9e43923914545883834104f` |
+| `01-greenfield-core-language.md` | `57483f18b343e5fe92d09dd2a488e4e6d602882a2a36abc423e1569154e4b618` |
+| `02-type-tags-and-absolute-lambda-purity.md` | `bdf1f98e3b306b1e6be0719111913d76522f77f9d7b70c4467e2142674c1eb5b` |
+| `03-canonical-public-naming-and-host-isolation.md` | `74988683f946a87a829c761878e75c1fbf82a17e725c596d7d7f1feec925af95` |
 
 If a specification copy changes intentionally, update its hash here in the
 same commit and explain why.
@@ -245,3 +248,17 @@ release authority.
 | [Core language](01-greenfield-core-language.md#lisp-data-amendment-2026-12-23) | Symbol contracts, data, template depth and static checking | `2bec20bafacea3c8c2b0fd13af49be14ced50942f8ed113e5af26a20252b401a` |
 | [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#lisp-data-amendment-2026-12-23) | Tag 12, byte names, pure construction, sharing and erasure | `c15a2639a6f78491a28c0824a9c6a32bae47a0b18893386477e850b972da5089` |
 | [Canonical naming](03-canonical-public-naming-and-host-isolation.md#lisp-data-amendment-2026-12-23) | Type spelling, public names, scope and source counts | `aaad45dc39a93afb29c0038964d160ffb0bc1d09664151c1d6e762745bd8c172` |
+
+## Hygienic Macros amendments (2026-12-24)
+
+[Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
+specifies [hygienic expression macros](../design/hygienic-macros.md).
+The amendments incorporate the linked rules for the new forms only.
+All earlier bytes are preserved. This design adds no runtime operation
+or release authorization.
+
+| Amendment | Scope | SHA-256 before amendment at `2e96ba4` |
+| --- | --- | --- |
+| [Core language](01-greenfield-core-language.md#hygienic-macros-amendment-2026-12-24) | Rules, repetition, lexical scope and judgments | `3264351dc799b7b877aa75503f4eb54511a59bb3ea58f48571275d00e7372b98` |
+| [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#hygienic-macros-amendment-2026-12-24) | Mechanical expansion, limits, demand and trust | `a472aba3be6c2bd967f369426764ea65cce4fe02ac364bf68cae34bd1d6007b6` |
+| [Canonical naming](03-canonical-public-naming-and-host-isolation.md#hygienic-macros-amendment-2026-12-24) | Source forms, visibility, diagnostics and the shell | `43a2c503bbf3c036495c4bf29c0fc97b4adc0410b9e43923914545883834104f` |

@@ -2826,3 +2826,49 @@ silently widen mixed data, or infer an unproved operand from a result.
 Keep gaps, report every independent conflict and preserve verdict
 precedence. An active root insertion has the type of its operand.
 No static result changes what runs.
+
+---
+
+# Hygienic Macros Amendment (2026-12-24)
+
+This amendment adds a declarative, expression-producing subset of
+`syntax-rules`. It incorporates the [matching and substitution
+rules](../design/hygienic-macros.md#patterns-and-templates) and
+[scope examples](../design/hygienic-macros.md#scope-through-expansion).
+Earlier contracts continue to apply outside these forms.
+
+Match an active call before expanding its arguments. Try the declared
+rules in order. The first complete match determines the sole template.
+A wildcard discards one piece. A pattern variable captures one piece
+at each of its repetition indices. A literal identifier compares by
+binding, with equal spelling for two unbound names. Literal values
+compare only as reader syntax. Lists match structurally. Allow at most
+one final repeated piece per list, with nesting, zero occurrences and
+equal lengths for variables driving the same repetition. Reject
+duplicate pattern variables, ambiguous placement, missing repetition
+dimensions and repetitions without a length source. Never fall back to
+another rule after substitution fails.
+
+Substitute syntax into one expression. Retain the lexical identities
+of caller syntax and the definition context of introduced syntax.
+Fresh introduced binders cannot capture caller references. A binder
+supplied by the caller can bind corresponding caller syntax within its
+ordinary scope. Apply these rules separately to terms and types,
+including `type-lambda` and `forall`. Preserve free references and
+the distinction between the type variable `Symbol` and `(Symbol)`.
+No name comparison or textual renaming may replace scope resolution.
+
+Substitution also operates inside quoted template pieces. Subsequent
+expansion observes the existing data rules. Only live terms can invoke
+macros. Never expand a type, binder or inert datum as a call. Keep
+declarations explicit. A replacement must be one expression and may
+never become a declaration or a contextual clause marker by expansion
+or erasure.
+
+Use the [expansion order](../design/hygienic-macros.md#expansion-order)
+before collecting term dependencies and erasing types. Preserve every
+existing check on the resulting program. Check every retained occurrence
+in its own environment, including generated terms, duplicated operands,
+unused bodies and unselected branches. A discarded fragment imposes no
+term judgment. No macro contributes a term contract. Existing verdict
+precedence and ordinary execution on the erased program remain in force.

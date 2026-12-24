@@ -4,8 +4,9 @@
 
 The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
 then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
-is implemented on `milestone-lisp-data`, including file and interactive
-execution and all three optional checkers.
+is implemented on `main`, including file and interactive execution and
+all three optional checkers. The [macro design](docs/design/hygienic-macros.md)
+covers the next milestone on `milestone-lisp-macros`.
 The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
@@ -15,13 +16,17 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Lisp data candidate verified through [L7](#phase-l7--verify-the-data-candidate).**
-The seven phases are complete on `milestone-lisp-data`. The released
-language remains [0.11.0](docs/releases/0.11.0.md).
+**Lisp data merged at `2e96ba4` after [L7](#phase-l7--verify-the-data-candidate).**
+The released language remains [0.11.0](docs/releases/0.11.0.md).
+The [main workflow](https://github.com/kserrec/attalambda/actions/runs/51486716778)
+passed the source suite, Linux and Windows installation checks and
+Intel Mac build. GitHub could not assign an Apple Silicon runner on
+either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M1](#phase-m1--specify-a-small-macro-language).**
-Start the macro design on a separate branch after Kyle approves merging
-the data milestone and it lands on `main`.
+**Next when work resumes — [Phase M2](#phase-m2--match-patterns-and-expand-templates).**
+Implement [pattern matching and template substitution](docs/design/hygienic-macros.md#patterns-and-templates)
+privately on `milestone-lisp-macros`. Keep macro syntax private until
+execution and checking share the same validated expansion.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -326,14 +331,35 @@ check on corrected Racket CS 9.3 in 40m10s.
 
 #### Phase M1 — Specify a small macro language
 
-- [ ] 1. Settle [the macro cases](docs/design/lisp.md#macro-decisions).
+- [x] 1. Settle [the macro cases](docs/design/lisp.md#macro-decisions).
   Specify the exact pattern and template subset, literal matching,
   repetition, term and type scopes, visibility, ordering and expansion limits.
   Decide how generated expressions map back to a user's source.
-- [ ] 2. Specify expansion before dependency checking and type erasure,
+- [x] 2. Specify expansion before dependency checking and type erasure,
   including failure precedence, shell redefinition and how an inert
   template differs from an invalid expansion. Amend the specifications
   before implementing the transformer.
+
+**M1 verification, 2026-12-24 UTC.** The [macro design](docs/design/hygienic-macros.md)
+and [dated amendments](docs/specifications/README.md#hygienic-macros-amendments-2026-12-24)
+specify a subset of `syntax-rules`. Verified the previous bytes and
+both sets of hashes for all three specifications. The restricted
+reader accepted 10 example blocks and 84 inline expressions. The 193
+focused assertions also checked declaration structure, diagnostic
+locations and the arithmetic for work and output limits.
+
+All 751 L7 commands on 157 fixtures matched the recorded source
+results. Source and the installed L6 candidate also agreed on stdout,
+stderr and exit status for [58 more fixtures](docs/design/hygienic-macros.md#baseline-for-implementation)
+(282 invocations per path). Hand expansions distinguish capture of a
+value or helper by output, and capture under `type-lambda` or `forall`
+by the System F verdict. The macro declaration itself still fails with
+status 65 in all five file modes. This phase changes documentation
+only. Matching and expansion are the next work in M2.
+
+`./run-all-tests.sh` passed all 115 files (27,631 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 28m9s.
 
 #### Phase M2 — Match patterns and expand templates
 

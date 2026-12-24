@@ -862,3 +862,43 @@ Use only the existing restricted reader and mechanical syntax expansion.
 All resulting computation still consists of variables, unary lambdas
 and applications. No additional reader authority, host capability, codec
 path, evaluation primitive or boundary exemption is granted.
+
+---
+
+# Hygienic Macros Amendment (2026-12-24)
+
+The trusted frontend may mechanically implement the
+[declarative rules](../design/hygienic-macros.md). Allow only restricted
+syntax inspection, matching, hygienic substitution, source accounting
+and validation. Preserve the single restricted snapshot, existing
+classification of every helper, closed trusted dependencies and one-way
+analysis boundary. No source-supplied transformer code, arbitrary Racket
+form, evaluation, generated declaration, reader extension, path lookup,
+import, or program effect is authorized by a rule. A runtime Symbol has
+no lexical authority. Never convert data back into code.
+
+Apply the [inclusive expansion limits](../design/hygienic-macros.md#limits-and-failures)
+to each unit. Allow 64 active invocations, 1,048,576 units of structural
+work and 65,536 emitted syntax nodes. Charge unsuccessful matches,
+intermediate output and duplicated pieces as specified there. Check
+before allocation and fail deterministically at the first excess.
+Do not introduce a limit on existing macro-free programs. Preserve
+interruption and cancellation.
+
+Expand the complete unit before evaluation. Use the same validated
+expansion for dependency analysis, execution and optional checking.
+The result has precisely the demand, sharing, effects, Error frames and
+divergence of the corresponding hand-written expression. Copying a term
+does not introduce a shared computation. Copying a reference keeps its
+binding. Ordinary computation still lowers to variables, unary lambdas
+and application. No new runtime type, operation, effect, evaluator,
+host capability, codec path or structural exemption is added.
+
+The trusted source view may retain inert declaration, call, rule,
+scope, occurrence and origin records. Validate coverage of the full
+input and the correspondence of every expansion to its source and
+judgments, including after erasure. Reject missing or forged metadata
+as an internal failure. No checker runs user code or consults a live
+session. Only the existing interactive tooling may retain an entry's
+macro bindings and definition context, subject to the same transactional
+publication, reset and isolation rules as term bindings.

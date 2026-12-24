@@ -806,3 +806,42 @@ markers and generated nodes add no counts. Retain offending subspans for
 diagnostics. Account for all obligations in the enclosing source judgment.
 Only live type syntax can trigger `Input: erased` in inference modes.
 Keep the existing file and shell protocols, statuses and isolation.
+
+---
+
+# Hygienic Macros Amendment (2026-12-24)
+
+Use [the declaration grammar](../design/hygienic-macros.md#declarations-and-visibility)
+for exactly `(define-syntax name (syntax-rules (literal ...) rule ...))`.
+This is a top-level source declaration with one or more rules. Each
+rule is `(pattern template)`. The pattern begins with `_` or the
+declared name. Use `_` for a wildcard and a trailing `...` for
+repetition. `syntax-rules` is contextual in this declaration. The
+existing value spellings remain available. No new runtime binding,
+alias, flag, shell command or non-Lisp syntax is introduced.
+
+Preserve the source-order recognition of `def` and `rec`. A visible
+value named `define-syntax`, including a forward module binding, keeps
+its ordinary calls. Collect macro declarations before expanding uses.
+Reject duplicate names within a unit. Recognize a macro only as a
+resolved expression head. Respect ordinary shadowing. Bare macro
+references in live code are invalid. Keep machinery and metadata
+private.
+
+Apply [the reporting rules](../design/hygienic-macros.md#what-gets-checked)
+to programs using these declarations. Count each surviving written
+expression once, including a written macro use. Require all its copies
+to be established. Every generated obligation belongs to its use.
+Keep `def` and `rec` as the definition denominator. Account separately
+for macro declarations, expansions, discarded pieces and multiple
+copies. Unused templates receive no term credit. Retain the call,
+definition and rule locations with the offending span. Preserve safe
+escaping and all earlier reports for programs without macros.
+
+Preserve the [failure order](../design/hygienic-macros.md#limits-and-failures)
+and existing status codes. An invalid rule, failed expansion or exhausted
+expansion limit is invalid source. No earlier expression in the unit
+may run. Apply the [shell snapshot rules](../design/hygienic-macros.md#demand-and-the-shell)
+to successful definitions, redefinition, completion, help, `:names`,
+`:load` and `:reset`. Failed entries do not replace committed bindings.
+Retain the existing file, shell and host isolation boundaries.
