@@ -4,25 +4,41 @@
 ;; its existing binding, declaration, dependency, and sugar operations. There
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
-(provide make-source-view parameter-form? parameter-name read-type read-type-binder walk-quotation)
+(provide make-source-view parameter-form? parameter-name read-type read-type-binder
+         walk-quotation (struct-out splice))
 
-;; Process reader results directly. An identifier anywhere in the datum
-;; is a name, even if it would be a binding or type form in live code.
-(define (walk-quotation stx atom sequence)
+;; All three consumers see the same active operands. Only a direct
+;; element can be a splice, never a whole template or a marker operand.
+(struct splice (value))
+(define (walk-quotation stx marker atom sequence live)
   (define form (syntax->list stx))
   (unless (and form (= (length form) 2))
-    (raise-syntax-error #f "expected (quote datum)" stx))
-  (define (walk item)
+    (raise-syntax-error #f (if marker "expected (quasiquote template)" "expected (quote datum)") stx))
+  (define (walk item depth element?)
     (define pieces (syntax->list item))
     (define value (syntax-e item))
+    (define kind (and marker (pair? pieces) (identifier? (car pieces)) (marker (car pieces))))
     (cond
-      [pieces (sequence item (map walk pieces))]
+      [kind
+       (unless (= (length pieces) 2)
+         (raise-syntax-error #f "expected one template operand" item))
+       (define operand (cadr pieces))
+       (cond
+         [(or (eq? kind 'quasiquote) (> depth 1))
+          (sequence item (list (atom (car pieces))
+                               (walk operand (if (eq? kind 'quasiquote) (add1 depth) (sub1 depth)) #f)))]
+         [(eq? kind 'unquote-splicing)
+          (unless element?
+            (raise-syntax-error #f "a splice must be a template List element" item))
+          (splice (live operand))]
+         [else (live operand)])]
+      [pieces (sequence item (map (lambda (part) (walk part depth #t)) pieces))]
       [(or (identifier? item) (string? value)
            (and (rational? value) (exact? value))
            (and (char? value) (<= (char->integer value) 127)))
        (atom item)]
       [else (raise-syntax-error #f "unsupported quoted datum" item)]))
-  (walk (cadr form)))
+  (walk (cadr form) 1 #f))
 
 (define (location stx)
   (define source (syntax-source stx))
@@ -128,14 +144,20 @@
   (define (list-node id stx elements)
     (define tail (builtin #f (cdr (assq 'nil syntax-bindings)) stx))
     (define (prepend element rest)
-      (define call
-        (applications #f stx (builtin #f (cdr (assq 'cons syntax-bindings)) stx)
-                      (list element rest)))
-      ;; Inference locates a mismatched tail at the tail expression.
-      ;; A synthetic suffix starts at its first datum. Keep the existing
-      ;; location for ordinary list syntax.
-      (if id call (struct-copy source-node call [location (source-node-location element)])))
+      (applications #f stx (builtin #f (cdr (assq 'cons syntax-bindings)) stx)
+                    (list element rest)))
     (node id 'group stx 'list (list (foldr prepend tail elements))))
+  ;; Preserve insertion boundaries for homogeneous List checking. An
+  ;; empty template has exactly the obligations of an unspecialized NIL.
+  (define (quoted-list item elements)
+    (if (null? elements)
+        (builtin #f (cdr (assq 'nil syntax-bindings)) item)
+        (node #f 'data-list item #f
+              (for/list ([element (in-list elements)])
+                (if (splice? element)
+                    (let ([value (splice-value element)])
+                      (source-node #f 'splice (source-node-location value) #f (list value)))
+                    element)))))
   (define (quoted-atom item)
     (if (identifier? item)
         (applications #f item (builtin #f (cdr (assq 'make-symbol syntax-bindings)) item)
@@ -164,10 +186,16 @@
       [(and (pair? pieces) (special? (car pieces) 'let environment))
        (node (register stx 'let) 'group stx 'let
              (list (lower-let (sugar-expression stx) environment stx)))]
-      [(and (pair? pieces) (special? (car pieces) 'quote environment))
-       (node (register stx 'quote) 'group stx 'quote
-             (list (walk-quotation stx quoted-atom
-                                   (lambda (item elements) (list-node #f item elements)))))]
+      [(and (pair? pieces) (or (special? (car pieces) 'quote environment)
+                               (special? (car pieces) 'quasiquote environment)))
+       (define template? (special? (car pieces) 'quasiquote environment))
+       (define kind (if template? 'quasiquote 'quote))
+       (define (marker head)
+         (findf (lambda (name) (special? head name environment))
+                '(quasiquote unquote unquote-splicing)))
+       (node (register stx kind) 'group stx kind
+             (list (walk-quotation stx (and template? marker) quoted-atom quoted-list
+                                   (lambda (operand) (translate operand environment)))))]
       [(and (pair? pieces) (special? (car pieces) 'list environment))
        (define id (register stx 'list))
        (sugar-expression stx)

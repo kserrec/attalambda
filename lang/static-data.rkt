@@ -60,7 +60,7 @@
   (for ([entry (in-list registry)])
     (check (and (list? entry) (= (length entry) 3)
                 (exact-nonnegative-integer? (car entry))
-                (memq (cadr entry) '(literal reference application lambda let list cond quote type-lambda type-apply))
+                (memq (cadr entry) '(literal reference application lambda let list cond quote quasiquote type-lambda type-apply))
                 (location? (caddr entry))) "malformed source registry entry")
     (check (not (hash-has-key? registered (car entry))) "duplicate source ID")
     (hash-set! registered (car entry) entry))
@@ -82,7 +82,7 @@
     (check (and (exact-nonnegative-integer? id) (not (hash-has-key? binder-ids id)))
            "duplicate lexical binder")
     (hash-set! binder-ids id #t))
-  (define (walk node bound)
+  (define (walk node bound [element? #f])
     (check (source-node? node) "malformed node")
     (check (not (hash-has-key? visited node)) "shared or cyclic node")
     (hash-set! visited node #t)
@@ -128,8 +128,14 @@
       [(application)
        (check (and (not data) (= (length children) 2)) "invalid application arity")
        (for ([child (in-list children)]) (walk child bound))]
+      [(data-list)
+       (check (and (not id) (not data) (pair? children)) "invalid data List")
+       (for ([child (in-list children)]) (walk child bound #t))]
+      [(splice)
+       (check (and element? (not id) (not data) (= (length children) 1)) "invalid splice")
+       (walk (car children) bound)]
       [(group)
-       (check (and (memq data '(let list cond quote)) (= (length children) 1)) "invalid sugar group")
+       (check (and (memq data '(let list cond quote quasiquote)) (= (length children) 1)) "invalid sugar group")
        (walk (car children) bound)]
       [else (check #f "unknown node kind")]))
   (for ([binding (in-list bindings)])

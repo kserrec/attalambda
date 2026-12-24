@@ -14,9 +14,9 @@ The [handoff](HANDOFF.md) records the published binary and verification.
 
 ## Lisp roadmap
 
-**Next when work resumes — [Phase L5](#phase-l5--build-expressions-from-templates).**
-Add templates with depth-sensitive escapes. The released language
-remains [0.11.0](docs/releases/0.11.0.md).
+**Next when work resumes — [Phase L6](#phase-l6--prepare-the-data-candidate).**
+Prepare the walker and reference for the Lisp data candidate. The
+released language remains [0.11.0](docs/releases/0.11.0.md).
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -224,16 +224,28 @@ check on corrected Racket CS 9.3 in 25m46s.
 
 #### Phase L5 — Build expressions from templates
 
-- [ ] 1. Implement `quasiquote`, `unquote` and `unquote-splicing`
+- [x] 1. Implement `quasiquote`, `unquote` and `unquote-splicing`
   using the specified nesting and position rules. Share the traversal
   for binding, dependencies, checking and lowering.
-- [ ] 2. Compare empty and multiple splices, nested templates, a
+- [x] 2. Compare empty and multiple splices, nested templates, a
   non-List splice and an Error with the explicit List construction.
   Show where an active insertion sees a local variable or a type form.
   Check wrong arity, misplaced escapes and a cycle through an insertion.
-- [ ] 3. Trace an unused insertion, one used twice through a shared
+- [x] 3. Trace an unused insertion, one used twice through a shared
   binding and two independent insertions. Compare effect order and
   demand with the hand-written program, including unselected branches.
+
+**L5 verification.** The file and shell frontends use one depth and
+position rule for template expansion, dependencies and source analysis.
+The 7 template tests and 14 quotation and catalog checks passed. They
+include the hand expansions, shared and separate input traces, skipped
+branches, nested escapes and splice errors. A live type insertion counts
+4 expressions after erasure and 6 in System F. The 113 comparisons with
+0.11.0 matched output, diagnostics and status.
+
+`./run-all-tests.sh` passed all 114 files (27,627 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 28m26s.
 
 #### Phase L6 — Prepare the data candidate
 

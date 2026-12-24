@@ -468,6 +468,9 @@
      (language-type-lambda type-lambda)
      (language-type-apply type-apply)
      (language-quote quote)
+     ,@'((language-quasiquote quasiquote)
+         (language-unquote unquote)
+         (language-unquote-splicing unquote-splicing))
      (language-rec rec)
      (language-let let)
      (language-list list)
@@ -590,6 +593,9 @@
     language-type-lambda
     language-type-apply
     language-quote
+    language-quasiquote
+    language-unquote
+    language-unquote-splicing
     language-let
     language-list
     language-cond
@@ -600,9 +606,11 @@
     language-curried-lambdas
     language-bound-name
     language-definition-parts
+    language-template-marker
     language-dependencies
     language-check-definitions
     language-sugar-expression
+    language-quotation-expression
     language-list-expression
     language-bit-expressions
     language-magnitude-expression
@@ -616,6 +624,9 @@
     language-direct-public-bindings
     '(HEAD TAIL IS-NIL LIST-CASE LEN TAKE DROP
       language-quote walk-quotation item elements symbol->string
+      language-quasiquote language-unquote language-unquote-splicing
+      language-quotation-expression language-template-marker marker
+      quasiquote unquote unquote-splicing splice? splice-value foldr element operand
       typed-make-symbol typed-symbol-name typed-symbol-eq typed-is-symbol typed-is-list
       typed-symbol-to-string make-symbol symbol-name symbol-eq symbol-to-string is-symbol is-list
       NOT AND OR XOR SUCC ADD

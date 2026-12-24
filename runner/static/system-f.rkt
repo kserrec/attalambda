@@ -137,8 +137,20 @@
                   (generated? (car (source-node-children (car parts))) 'builtin 'cons))
              (cons (cadr (source-node-children (car parts))) (elements (cadr parts)))]
             [else (error 'system-f "invalid list expansion")]))
-    (define items (elements node))
-    (define results (map child items))
+    (define items (if (eq? (source-node-kind node) 'data-list)
+                      (source-node-children node) (elements node)))
+    (define results
+      (for/list ([item (in-list items)])
+        (cond
+          [(eq? (source-node-kind item) 'splice)
+           (define value (child (car (source-node-children item))))
+           (define type (judgment-type value))
+           (cond [(not type) value]
+                 [(and (constructor? type) (eq? (constructor-name type) 'List))
+                  (finish (car (constructor-arguments type)))]
+                 [else (finish #f (issue 'TYPE_CONFLICT (source-node-location item)
+                                         "A splice requires a List."))])]
+          [else (child item)])))
     (define element (ormap judgment-type results))
     (define state
       (apply proof-join
@@ -180,6 +192,7 @@
          (define body (walk (cadr children) (hash-set terms data initial) types))
          (finish (judgment-type body) (proof-join (judgment-proof initial) (judgment-proof body))
                  (judgment-inputs body))]
+        [(data-list) (list-group node child)]
         [(group)
          (if (and (eq? data 'list) (eq? (source-node-kind (car children)) 'application))
              (list-group (car children) child)

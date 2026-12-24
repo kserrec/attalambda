@@ -165,6 +165,9 @@
                      [language-type-lambda type-lambda]
                      [language-type-apply type-apply]
                      [language-quote quote]
+                     [language-quasiquote quasiquote]
+                     [language-unquote unquote]
+                     [language-unquote-splicing unquote-splicing]
                      [language-rec rec]
                      [language-let let]
                      [language-list list]
@@ -463,6 +466,12 @@
      (list (parameter-name #'name) (map parameter-name (syntax->list #'(argument ...))) #'body)]
     [_ (raise-syntax-error #f "expected (def or rec name argument ... = body)" form)]))
 
+(define-for-syntax (language-template-marker head)
+  (cond [(free-identifier=? head #'language-quasiquote) 'quasiquote]
+        [(free-identifier=? head #'language-unquote) 'unquote]
+        [(free-identifier=? head #'language-unquote-splicing) 'unquote-splicing]
+        [else #f]))
+
 (define-for-syntax (language-dependencies expression names bound)
   (cond
     [(identifier? expression)
@@ -477,6 +486,20 @@
              (not (language-bound-name #'head (append bound names)))
              (free-identifier=? #'head #'language-quote))
         '()]
+       [(head . remaining)
+        (and (identifier? #'head)
+             (not (language-bound-name #'head (append bound names)))
+             (free-identifier=? #'head #'language-quasiquote))
+        (walk-quotation
+         expression
+         (lambda (candidate)
+           (and (not (language-bound-name candidate (append bound names)))
+                (language-template-marker candidate)))
+         (lambda (item) '())
+         (lambda (item elements)
+           (apply append (map (lambda (element) (if (splice? element) (splice-value element) element))
+                              elements)))
+         (lambda (operand) (language-dependencies operand names bound)))]
        [(head first second)
         (and (identifier? #'head)
              (not (language-bound-name #'head (append bound names)))
@@ -632,6 +655,9 @@
                       (cons 'type-lambda #'language-type-lambda)
                       (cons 'type-apply #'language-type-apply)
                       (cons 'quote #'language-quote) (cons 'make-symbol #'typed-make-symbol)
+                      (cons 'quasiquote #'language-quasiquote)
+                      (cons 'unquote #'language-unquote)
+                      (cons 'unquote-splicing #'language-unquote-splicing)
                       (cons 'application #'language-application) (cons 'datum #'language-datum)
                       (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
                       (cons 'cond #'language-cond) (cons 'rec #'language-rec)
@@ -717,14 +743,29 @@
   (syntax-case stx ()
     [(_ body type) (read-type #'type) #'body]
     [_ (raise-syntax-error #f "expected (type-apply expression type)" stx)]))
-(define-syntax (language-quote stx)
+(define-for-syntax (language-quotation-expression stx marker)
   (walk-quotation
-   stx
+   stx marker
    (lambda (item)
      (if (identifier? item)
          #`(typed-make-symbol #,(language-string-expression (symbol->string (syntax-e item))))
          #`(language-datum . #,item)))
-   (lambda (item elements) #`(language-list #,@elements))))
+   (lambda (item elements)
+     (foldr (lambda (element tail)
+              (if (splice? element)
+                  #`((typed-append #,(splice-value element)) #,tail)
+                  #`((language-cons #,element) #,tail)))
+            #'NIL elements))
+   (lambda (operand) operand)))
+
+(define-syntax (language-quote stx)
+  (language-quotation-expression stx #f))
+(define-syntax (language-quasiquote stx)
+  (language-quotation-expression stx language-template-marker))
+(define-syntax (language-unquote stx)
+  (raise-syntax-error #f "unquote requires an enclosing template" stx))
+(define-syntax (language-unquote-splicing stx)
+  (raise-syntax-error #f "unquote-splicing requires an enclosing template" stx))
 
 (define-syntax (language-let stx)
   (language-sugar-expression stx))

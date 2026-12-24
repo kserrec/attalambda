@@ -169,6 +169,23 @@
          (define body (walk (cadr children) (hash-set environment data binding)))
          (finish (judgment-type body) (proof-join (judgment-proof initializer) (judgment-proof body))
                  (judgment-inputs body))]
+        [(data-list)
+         ;; Constrain every element independently against the same List
+         ;; contract, even if a neighboring insertion lacks a proof.
+         (define output (instantiate-here (library-contract-signature (contract-ref 'NIL))))
+         (define element (car (type-form-arguments output)))
+         (define proofs
+           (for/list ([item (in-list children)])
+             (define splice? (eq? (source-node-kind item) 'splice))
+             (define operand (if splice? (car (source-node-children item)) item))
+             (define value (walk operand environment))
+             (define type
+               (solved (or (judgment-type value) (input-obligations (judgment-inputs value) fresh))))
+             (proof-join (judgment-proof value)
+                         (if type (check-equation (if splice? output element) type operand
+                                                  (if splice? "List splice" "list element"))
+                             established-proof))))
+         (finish (solved output) (apply proof-join proofs))]
         [(group) (walk (car children) environment)]
         [else (error 'static-inference "unsupported source node in elementary inference")]))
     (define id (source-node-id node))

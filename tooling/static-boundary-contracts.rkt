@@ -70,8 +70,10 @@
       condition
       cons
       data
+      data-list
       define
       dependencies
+      element?
       else
       entry
       eq?
@@ -123,6 +125,7 @@
       not
       null?
       or
+      pair?
       parameter-location
       parameter-node
       parameter-node-annotation
@@ -130,6 +133,7 @@
       parameter-node?
       position
       provide
+      quasiquote
       quote
       racket/list
       reason
@@ -176,6 +180,7 @@
       source-view-registry
       source-view?
       span
+      splice
       static-source
       string?
       struct
@@ -204,10 +209,12 @@
     (static-source
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
-     (provide make-source-view parameter-form? parameter-name read-type read-type-binder walk-quotation)
+     (provide make-source-view parameter-form? parameter-name read-type read-type-binder
+              walk-quotation (struct-out splice))
      (:
       <=
       =
+      >
       Char
       Rat
       String
@@ -237,7 +244,6 @@
       cadddr
       caddr
       cadr
-      call
       car
       cddr
       cdr
@@ -249,14 +255,17 @@
       cond
       cons
       data
+      data-list
       datum
       define
       definition
       definition-parts
       definitions
       dependencies
+      depth
       edges
       element
+      element?
       elements
       else
       entry
@@ -269,6 +278,7 @@
       foldr
       for
       for/fold
+      for/list
       forall
       form
       forms
@@ -296,6 +306,7 @@
       list-ref
       literal
       literal-node
+      live
       local
       location
       lower-let
@@ -312,20 +323,24 @@
       node
       not
       null?
+      operand
       or
       origin
       pair?
       parameter-form?
       parameter-name
       parameter-node
+      part
       parts
       path->string
       path?
       pieces
       prepend
       provide
+      quasiquote
       quote
       quoted-atom
+      quoted-list
       racket/list
       raise-syntax-error
       rational?
@@ -357,10 +372,14 @@
       source-node-location
       source-view
       special?
+      splice
+      splice-value
+      splice?
       static-source
       string->symbol
       string?
-      struct-copy
+      struct
+      struct-out
       stx
       sub1
       sugar-expression
@@ -379,6 +398,7 @@
       syntax-span
       tail
       take
+      template?
       translate
       type
       type-apply
@@ -387,6 +407,8 @@
       type-variable-name?
       unary-let
       unless
+      unquote
+      unquote-splicing
       value
       walk
       walk-quotation
@@ -1097,10 +1119,12 @@
               input-obligations)
      (>
       Arrow
+      NIL
       actual
       add1
       and
       application
+      apply
       apply-type
       argument
       argument-type
@@ -1135,10 +1159,12 @@
       contract-ref
       current-inputs
       data
+      data-list
       define
       define-values
       detail
       domain
+      element
       else
       empty-solution
       entry
@@ -1172,6 +1198,7 @@
       if
       in-hash
       in-hash-values
+      in-list
       infer-expression
       inherited
       initial
@@ -1224,6 +1251,7 @@
       proof
       proof-join
       proof-status
+      proofs
       provide
       quote
       racket/list
@@ -1246,6 +1274,8 @@
       source-node-id
       source-node-kind
       source-node-location
+      splice
+      splice?
       state
       static-inference
       struct
@@ -1259,6 +1289,7 @@
       type-variable?
       unify
       unsatisfied-problems
+      value
       values
       walk
       when
@@ -2046,6 +2077,7 @@
       count
       current
       data
+      data-list
       data-type?
       define
       detail
@@ -2155,6 +2187,7 @@
       source-node-location
       specialize
       specialize-inputs
+      splice
       state
       step
       steps
@@ -2171,6 +2204,7 @@
       types
       universal
       universal?
+      value
       values
       var
       walk
