@@ -10,6 +10,8 @@
    (lambda ()
      (for ([entry '((macro-rules "macro-rules.rkt")
                     (macro-expansion "macro-expansion.rkt")
+                    (macro-data "macro-data.rkt")
+                    (macro-source "macro-source.rkt")
                     (static-types "types.rkt")
                     (static-proof "proof.rkt")
                     (static-substitution "substitution.rkt")
@@ -26,7 +28,8 @@
                     (static-report "report.rkt"))])
        (define class (car entry))
        (define name (cadr entry))
-       (define base (if (memq class '(macro-rules macro-expansion)) language checker))
+       (define base
+         (if (memq class '(macro-rules macro-expansion macro-data macro-source)) language checker))
        (define original
          (call-with-input-file (build-path base name)
            (lambda (input) (parameterize ([read-accept-reader #t]) (read input)))))

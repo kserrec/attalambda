@@ -29,8 +29,25 @@
              (namespace-attach-module language-origin language-reference))
             ((datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed)))
              (datum->syntax (quote-syntax here) (cons '#%module-begin (source-buffer-forms parsed))))
-            ((require racket/runtime-path "../source-file.rkt" "../source-reader.rkt" "../../lang/static-data.rkt")
-             (require racket/runtime-path "../source-file.rkt" "../source-reader.rkt" "../../lang/static-data.rkt" "../session.rkt"))
+            ((prepare-source source #:analysis? (analysis? #f) #:macro-preview? (preview? #f))
+             (prepare-source source #:analysis? (analysis? #f) #:macro-preview? (preview? #t)))
+            ((preview? (syntax-property body analysis-request-key macro-request))
+             (analysis? (syntax-property body analysis-request-key macro-request)))
+            ((validate-macro-view
+              (syntax-property (cadddr (syntax->list expanded)) analysis-result-key)
+              (source-buffer-forms parsed))
+             (syntax-property (cadddr (syntax->list expanded)) analysis-result-key))
+            ((only-in "../../lang/macro-data.rkt" macro-request validate-macro-view)
+             "../../lang/macro-data.rkt")
+            ((only-in "../../lang/macro-data.rkt" macro-request validate-macro-view)
+             "../session.rkt")
+            ((require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+                      "../../lang/static-data.rkt"
+                      (only-in "../../lang/macro-data.rkt" macro-request validate-macro-view))
+             (require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
+                      "../../lang/static-data.rkt"
+                      (only-in "../../lang/macro-data.rkt" macro-request validate-macro-view)
+                      "../session.rkt"))
             ((provide prepare-source) (provide prepare-source eval)))])
      (define mutated (replace original (car mutation) (cadr mutation)))
      (check-not-equal? mutated original)

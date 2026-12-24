@@ -8,8 +8,9 @@ symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-mileston
 They are implemented on `main` and verified in the [Linux candidate](../../PLAN.md#phase-l7--verify-the-data-candidate).
 The [Hygienic Macros amendments](#hygienic-macros-amendments-2026-12-24)
 specify the [second milestone](../design/hygienic-macros.md).
-The [private matcher and expander](../../ARCHITECTURE.md#private-macro-expansion)
-are implemented. User-defined macros are still unavailable in programs.
+The [private frontend](../../ARCHITECTURE.md#private-macro-expansion)
+expands macros and checks the resulting dependencies. User-defined
+macros are still unavailable in programs.
 Modules remain a proposal.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated

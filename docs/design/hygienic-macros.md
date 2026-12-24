@@ -2,10 +2,11 @@
 
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
-[M2](../../PLAN.md#phase-m2--match-patterns-and-expand-templates) implements
-[matching and substitution privately](../../ARCHITECTURE.md#private-macro-expansion).
-The hand expansions run today. The macro programs below are acceptance
-cases for frontend integration, execution, checking and the shell.
+[M3](../../PLAN.md#phase-m3--resolve-generated-code) connects the
+[private expander](../../ARCHITECTURE.md#private-macro-expansion) to
+the restricted frontend and the dependency graph. The hand expansions
+run today. The macro programs below remain acceptance cases for
+execution, checking and the shell.
 
 ## Read a rule
 

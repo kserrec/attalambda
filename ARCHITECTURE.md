@@ -284,9 +284,10 @@ modules. Their different lexical contexts are deliberate.
 
 ### Private macro expansion
 
-The [M2 implementation](PLAN.md#phase-m2--match-patterns-and-expand-templates)
-has two private frontend helpers. Neither is imported by the public
-expander yet.
+The [restricted frontend](runner/static/frontend.rkt) can request a
+private preview of a single validated source snapshot. Only this
+request activates macro expansion in [the language](lang/expander.rkt).
+The launcher and interactive shell do not request it.
 
 - [Macro rules](lang/macro-rules.rkt) validates each pattern and template
   together. A repeated pattern stores one row of captures per match.
@@ -297,12 +298,21 @@ expander yet.
   and enforces the [expansion limits](docs/design/hygienic-macros.md#limits-and-failures).
   Each substitution gives template identifiers a fresh scope. It keeps
   their definition-site bindings and copies caller syntax with its
-  original scope and source span. A trusted visitor chooses live
-  children and extends the binding table at each binder. The hygiene
-  tests use a second table for type names.
+  original scope and source span.
+- [Source traversal](lang/macro-source.rkt) resolves term and type
+  names separately. It visits only live expressions, including active
+  insertions in quasiquotation. It preserves the original declaration
+  positions. The existing graph checker sees dependencies in the
+  expanded bodies, including references introduced by templates.
+- [Preview validation](lang/macro-data.rkt) checks the inert source view
+  and compares declarations, call locations, selected rules and nested
+  expansion records with the reader snapshot. It rejects inconsistent
+  metadata before returning the preview.
 
-These helpers manipulate syntax only. [M3](PLAN.md#phase-m3--resolve-generated-code)
-will supply the language-specific traversal and dependency checks.
+The preview never runs the program. Its expression IDs describe the
+expanded tree. [M4](PLAN.md#phase-m4--check-and-run-user-defined-macros)
+will relate those judgments to surviving written expressions for
+coverage and diagnostics.
 
 ### Quotation on the Lisp data branch
 

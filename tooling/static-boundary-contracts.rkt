@@ -210,7 +210,7 @@
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
      (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-              walk-quotation (struct-out splice))
+              location walk-quotation (struct-out splice))
      (:
       <=
       =
@@ -295,6 +295,7 @@
       in-list
       in-naturals
       index
+      insertion
       item
       kind
       lambda
@@ -451,14 +452,66 @@
       macro-unit macro-unit-output macro-unit-rules macro-unit-scope
       macro-unit-work make-hasheq make-immutable-bound-id-table
       make-syntax-introducer map match-rule measure member memq message name names
-      not null? only-in or output output-limit pair pair? parents part parts
-      pattern pattern-size piece prepare-macros provide quote raise-syntax-error
-      rational? remaining replacement require result rule rule-fail rule-pattern
-      rule-pattern-size rule-source rule-template rule-template-size rules
-      same-binding? scope seen set! set-macro-unit-output! set-macro-unit-work!
-      size source spelling string? struct stx sub1 substitute substitute-rule
-      symbol->string syntax->list syntax-e syntax/id-table template template-size
-      try unit unless values visit void walk when work work-limit zero?))
+      next not null? on-use only-in or output output-limit pair pair? parent
+      parents part parts pattern pattern-size piece prepare-macros provide quote
+      raise-syntax-error rational? remaining replacement require result rule
+      rule-fail rule-pattern rule-pattern-size rule-source rule-template
+      rule-template-size rules same-binding? scope seen set! set-macro-unit-output!
+      set-macro-unit-work! size source spelling string? struct stx sub1 substitute
+      substitute-rule symbol->string syntax->list syntax-e syntax/id-table template
+      template-size try unit unless values visit visitor void walk when work
+      work-limit zero?))
+    (macro-data
+     "lang/macro-data.rkt"
+     ((require "static-data.rkt" (only-in "static-source.rkt" location parameter-name)))
+     (provide macro-request (struct-out macro-view) (struct-out macro-declaration)
+              (struct-out macro-use) validate-macro-view)
+     (- < = >= ancestors and attalambda-macro-preview binding bindings by-id
+      by-name caddr cadr call car cddr check condition cons count decl declaration?
+      declarations def define definition entry eq? equal? error filter for for-each
+      for/hasheqv form forms hash hash-has-key? hash-ref hash-set hash-set! id
+      identifier? if in-list in-naturals index keyword lambda length list? lists
+      location macro-declaration macro-declaration-location macro-declaration-rules
+      macro-request macro-use macro-use-call macro-use-definition macro-use-id
+      macro-use-name macro-use-parent macro-use-rule macro-use? macro-view
+      macro-view-count macro-view-declarations macro-view-source macro-view-uses
+      macro-view? make-hasheq map member memq memv name not null? only-in or
+      ordinary originals pair? parameter-name parent parts path provide quote raw
+      rec require result rule rules set! source source-binding-id
+      source-binding-location source-binding-name source-binding-recursive?
+      source-view-bindings source-view-forms static-source string->symbol struct
+      struct-out stx syntax->list syntax-e unless use uses validate-macro-view
+      validate-source-view values values-bound view when))
+    (macro-source
+     "lang/macro-source.rkt"
+     ((require (only-in racket/list last drop-right)
+               "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
+               (only-in "static-data.rkt" analysis-request-key analysis-result-key)))
+     (provide prepare-macro-forms condition-key
+              prepared-forms prepared-definitions prepared-attach)
+     (= add add1 analysis-request-key analysis-result-key and append arg args assq
+      atom attach attalambda-duplicate attalambda-interaction attalambda-recursion
+      base bind-name bind-parameter bind-parameters binder binding binding-of
+      bindings body cadddr caddr cadr call car cddr cdr clause cond condition
+      condition-key cons count datum datum->syntax declarations def define
+      define-values definition-parts definition? definitions descend drop-right
+      else empty-scope env eq? error expand-macros expand-term expanded
+      expanded-definitions filter for for-each for/fold for/hasheq for/list for/or
+      forall form form? forms free-identifier=? gensym hash-has-key? hash-ref
+      hash-set! head home id identifier? if in-hash-values in-list init inner
+      invalid item items key keyword kind lambda last length let list location
+      macro-declaration macro-unit-scope macro-use macro-view macro? make-hasheq
+      make-syntax-introducer map marker metadata module-begin name next not only-in
+      or original pair pair? param parameter-name params parent part parts
+      preceding prepare-macro-forms prepare-macros prepared prepared-attach
+      prepared-definitions prepared-forms provide quasiquote quote racket/list
+      raise-syntax-error read-type read-type-binder rebuild rec record reference
+      reject-properties require resolve-type result reverse rule scope seen
+      sequence set! special? splice-value splice? static-source string->symbol
+      string->uninterned-symbol struct stx sugar symbol->string syntax->list
+      syntax-bindings syntax-e syntax-property syntax? target test type type-apply
+      type-binder type-lambda types unit unless unquote unquote-splicing uses value
+      values values-by-form view visitor walk walk-quotation when))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))

@@ -1,6 +1,9 @@
 #lang lazy
 
-(require (for-syntax racket/base "static-data.rkt" "static-source.rkt")
+(require (for-syntax racket/base "static-data.rkt" "static-source.rkt"
+                     (only-in "macro-data.rkt" macro-request)
+                     (only-in "macro-source.rkt" prepare-macro-forms condition-key
+                              prepared-forms prepared-definitions prepared-attach))
          (only-in racket/base
                   [void language-discard])
          (only-in "../macros/macros.rkt"
@@ -534,20 +537,21 @@
                     (syntax->list #'(part ...))))]
        [_ '()])]))
 
-(define-for-syntax (language-check-definitions forms [imported '()])
+(define-for-syntax (language-collect-definitions forms imported)
   ;; Module declarations expand in source order. Once a name shadows def or
   ;; rec, later calls to that binding are expressions, not declarations.
-  (define definitions
-    (let collect ([remaining forms] [bound imported])
-      (cond
-        [(null? remaining) '()]
-        [else
-         (define form (car remaining))
-         (if (language-definition-form? form bound)
-             (cons form
-                   (collect (cdr remaining)
-                            (cons (car (language-definition-parts form)) bound)))
-             (collect (cdr remaining) bound))])))
+  (let collect ([remaining forms] [bound imported])
+    (cond
+      [(null? remaining) '()]
+      [else
+       (define form (car remaining))
+       (if (language-definition-form? form bound)
+           (cons form
+                 (collect (cdr remaining)
+                          (cons (car (language-definition-parts form)) bound)))
+           (collect (cdr remaining) bound))])))
+
+(define-for-syntax (language-check-definitions definitions imported)
   (define parts (map language-definition-parts definitions))
   (define names (map car parts))
   (let loop ([remaining names])
@@ -596,14 +600,41 @@
 (define-syntax (language-module-begin stx)
   (syntax-case stx ()
     [(_ form ...)
-     (let* ([forms (syntax->list #'(form ...))]
+     (let* ([original-forms (syntax->list #'(form ...))]
             ;; Only trusted tooling constructs this property. Restricted source
             ;; reading cannot create syntax properties or native module forms.
             [interaction (syntax-property stx 'attalambda-interaction)]
             [analysis (syntax-property stx analysis-request-key)]
             [imports (if interaction (car interaction) '())]
             [imported (map (lambda (binding) (datum->syntax stx (car binding))) imports)]
-            [definitions (language-check-definitions forms imported)]
+            [original-definitions (language-collect-definitions original-forms imported)]
+            [preview? (eq? analysis macro-request)]
+            [syntax-bindings
+             (and analysis
+                  (list (cons 'def #'def) (cons 'module-begin #'language-module-begin)
+                        (cons 'lambda #'language-lambda) (cons 'let #'language-let)
+                        (cons 'type-lambda #'language-type-lambda)
+                        (cons 'type-apply #'language-type-apply)
+                        (cons 'quote #'language-quote) (cons 'make-symbol #'typed-make-symbol)
+                        (cons 'quasiquote #'language-quasiquote)
+                        (cons 'unquote #'language-unquote)
+                        (cons 'unquote-splicing #'language-unquote-splicing)
+                        (cons 'application #'language-application) (cons 'datum #'language-datum)
+                        (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
+                        (cons 'cond #'language-cond) (cons 'rec #'language-rec)
+                        (cons 'nil #'NIL) (cons 'cons #'language-cons) (cons 'if #'language-if)))]
+            [preview
+             (and preview?
+                  (let ()
+                    (when (or interaction (syntax-property stx analysis-result-key))
+                      (error 'static-source "invalid macro preview request"))
+                    (prepare-macro-forms
+                     original-forms original-definitions language-definition-form?
+                     language-definition-parts language-sugar-expression syntax-bindings)))]
+            [forms (if preview (prepared-forms preview) original-forms)]
+            [definitions
+             (language-check-definitions
+              (if preview (prepared-definitions preview) original-definitions) imported)]
             [names (map (lambda (form) (car (language-definition-parts form))) definitions)]
             [results (if interaction
                          (map (lambda (name) (datum->syntax stx name)) (cadr interaction))
@@ -642,27 +673,17 @@
          (let ([prepared #'(#%module-begin import-form ... export-form ... prepared-form ...)])
            (cond
              [analysis
-              (unless (and (eq? analysis analysis-request) (not interaction))
+              (unless (and (or preview? (eq? analysis analysis-request)) (not interaction))
                 (error 'static-source "invalid analysis request"))
               ;; Validate the entire ordinary expansion first. Only then expose
               ;; source metadata; invalid source never becomes a partial view.
               (syntax-property
                (local-expand prepared 'module-begin '()) analysis-result-key
-               (make-source-view
-                forms definitions language-definition-parts language-bound-name
-                language-dependencies language-sugar-expression
-                (list (cons 'lambda #'language-lambda) (cons 'let #'language-let)
-                      (cons 'type-lambda #'language-type-lambda)
-                      (cons 'type-apply #'language-type-apply)
-                      (cons 'quote #'language-quote) (cons 'make-symbol #'typed-make-symbol)
-                      (cons 'quasiquote #'language-quasiquote)
-                      (cons 'unquote #'language-unquote)
-                      (cons 'unquote-splicing #'language-unquote-splicing)
-                      (cons 'application #'language-application) (cons 'datum #'language-datum)
-                      (cons 'unary-let #'language-unary-let) (cons 'list #'language-list)
-                      (cons 'cond #'language-cond) (cons 'rec #'language-rec)
-                      (cons 'nil #'NIL) (cons 'cons #'language-cons) (cons 'if #'language-if))
-                (language-analysis-builtins)))]
+               ((if preview (prepared-attach preview) values)
+                (make-source-view
+                 forms definitions language-definition-parts language-bound-name
+                 language-dependencies language-sugar-expression syntax-bindings
+                 (language-analysis-builtins))))]
              [else prepared]))))]))
 
 (define-syntax (language-rec stx)
@@ -718,10 +739,10 @@
      #`((language-cons first)
         #,(language-sugar-expression #'(language-list remaining ...)))]
     [(language-cond (condition body))
-     (eq? (syntax-e #'condition) 'else)
+     (and (eq? (syntax-e #'condition) 'else) (not (syntax-property #'condition condition-key)))
      #'body]
     [(language-cond (condition body) first remaining ...)
-     (not (eq? (syntax-e #'condition) 'else))
+     (or (not (eq? (syntax-e #'condition) 'else)) (syntax-property #'condition condition-key))
      #`(((language-if condition) body)
         #,(language-sugar-expression #'(language-cond first remaining ...)))]
     [(language-lambda . remaining)

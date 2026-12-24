@@ -354,7 +354,10 @@
 
 (define expected-language-expander-requires
   `((require
-     (for-syntax racket/base "static-data.rkt" "static-source.rkt")
+     (for-syntax racket/base "static-data.rkt" "static-source.rkt"
+                 (only-in "macro-data.rkt" macro-request)
+                 (only-in "macro-source.rkt" prepare-macro-forms condition-key
+                          prepared-forms prepared-definitions prepared-attach))
      (only-in racket/base (void language-discard))
      (only-in "../macros/macros.rkt" def (lambda-let language-unary-let))
      (only-in "../core/fix.rkt" (raw-fix language-fix))
@@ -608,6 +611,7 @@
     language-definition-parts
     language-template-marker
     language-dependencies
+    language-collect-definitions
     language-check-definitions
     language-sugar-expression
     language-quotation-expression
@@ -665,7 +669,9 @@
       analysis-request prepared local-expand module-begin make-source-view
       unary-let nil static-source error unless application
       language-curried-lambdas language-bound-name language-definition-parts
-      language-dependencies language-check-definitions imported retained
+      language-dependencies language-collect-definitions language-check-definitions imported retained
+      macro-request prepare-macro-forms condition-key original-forms preview? preview syntax-bindings
+      prepared-forms prepared-definitions prepared-attach original-definitions
       interaction attalambda-interaction imports binding datum->syntax let*
       import-form export-form unsyntax-splicing results result result-names values
       language-sugar-expression language-unary-let language-list language-cond
@@ -2697,6 +2703,7 @@
     validated-source-position validated-source-text validated-source?
     variable-reference->namespace void when with-handlers
     analysis? analysis-request-key analysis-request analysis-result-key
+    only-in preview? macro-request validate-macro-view
     syntax-property syntax->list cadddr length let expanded validate-source-view
     source-syntax value syntax? or equal? syntax-source origin syntax-e pair? car cdr
     attributed exn:fail:syntax-exprs raise source-problem?))
@@ -2707,7 +2714,8 @@
    (exact-language-violations path info 'racket/base 'invalid-static-language)
    (exact-require-violations
     path info '((require racket/runtime-path "../source-file.rkt" "../source-reader.rkt"
-                         "../../lang/static-data.rkt"))
+                         "../../lang/static-data.rkt"
+                         (only-in "../../lang/macro-data.rkt" macro-request validate-macro-view)))
     'invalid-static-frontend-imports)
    (exact-provide-violations path info '(provide prepare-source) 'invalid-static-frontend-exports)
    (if (equal? (filter-map top-level-binding-name forms)
@@ -2726,6 +2734,11 @@
                  (define namespace (make-base-namespace))
                  (namespace-attach-module-declaration language-origin language-reference)
                  (namespace-attach-module-declaration language-origin 'racket/runtime-config)
+                 (prepare-source source #:analysis? (analysis? #f) #:macro-preview? (preview? #f))
+                 (preview? (syntax-property body analysis-request-key macro-request))
+                 (preview? (validate-macro-view
+                            (syntax-property (cadddr (syntax->list expanded)) analysis-result-key)
+                            (source-buffer-forms parsed)))
                  (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed)))
                  (datum->syntax #f `(module ,(gensym 'static-source) ,language-reference ,body))
                  (expand module-source)

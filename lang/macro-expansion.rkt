@@ -137,8 +137,9 @@
 ;; Visit the whole replacement before releasing its depth. A trusted
 ;; visitor receives a descent procedure for the live children of an ordinary
 ;; expression. It may extend the lexical scope at each binding boundary.
-(define (expand-macros unit expression visit [initial (macro-unit-scope unit)])
-  (define (walk stx scope depth parents)
+(define (expand-macros unit expression visit [initial (macro-unit-scope unit)]
+                       #:on-use [on-use void])
+  (define (walk stx scope depth parents parent visitor)
     (define parts (syntax-e stx))
     (define head (if (pair? parts) (car parts) stx))
     (define definition (hash-ref (macro-unit-rules unit) (binding-of scope head) #f))
@@ -151,7 +152,11 @@
        (unless (and (pair? parts) (syntax->list stx)) (fail "expected a proper macro call"))
        (when (= depth depth-limit) (fail "macro depth limit (64) exceeded"))
        (define-values (result extended source) (substitute unit definition stx scope fail))
-       (walk result extended (add1 depth) (list* stx (car definition) source parents))]
+       (define id (on-use stx (car definition) source parent))
+       (walk result extended (add1 depth) (list* stx (car definition) source parents)
+             id visitor)]
       [else
-       (visit stx scope (lambda (child [inner scope]) (walk child inner depth parents)))]))
-  (walk expression initial 0 '()))
+       (visitor stx scope
+                (lambda (child [inner scope] [next visitor])
+                  (walk child inner depth parents parent next)))]))
+  (walk expression initial 0 '() #f visit))

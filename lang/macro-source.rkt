@@ -1,0 +1,214 @@
+#lang racket/base
+
+;; The language supplies its actual syntax bindings, definition parser and
+;; sugar validation. Resolve before dependency analysis, lowering or erasure.
+(require (only-in racket/list last drop-right)
+         "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
+         (only-in "static-data.rkt" analysis-request-key analysis-result-key))
+(provide prepare-macro-forms condition-key prepared-forms prepared-definitions prepared-attach)
+(struct prepared (forms definitions attach))
+
+(define keyword (string->symbol "define-syntax"))
+;; A test may expand to a variable spelled else. Only a marker present
+;; before expansion can close the cond. Source cannot create this key.
+(define condition-key (gensym 'condition))
+(define (rebuild original parts) (datum->syntax original parts original))
+
+;; Each lexical binder receives its own scope. References use the resolved
+;; binder's context but retain their own spelling and location. This lets the
+;; ordinary dependency walker and the host expander agree on shadowing.
+(define (reference id scope)
+  (define target (binding-of scope id))
+  (if (syntax? target) (datum->syntax target (syntax-e id) id) id))
+
+;; Written types use symbols as context keys. Give a bound variable a
+;; distinct identity with the same spelling, even under nested quantifiers.
+(define (type-binder binder types)
+  (read-type-binder binder)
+  (define name (car (syntax->list binder)))
+  (define key (string->uninterned-symbol (symbol->string (syntax-e name))))
+  (values (rebuild binder (list (rebuild name key))) (bind-name types name key)))
+
+(define (resolve-type type types)
+  (read-type type)
+  (define (walk stx env)
+    (define parts (syntax->list stx))
+    (cond
+      [(not parts)
+       (define key (binding-of env stx))
+       (if key (rebuild stx key) stx)]
+      [(eq? (syntax-e (car parts)) 'forall)
+       (define-values (binder inner) (type-binder (cadr parts) env))
+       (rebuild stx (list (car parts) binder (walk (caddr parts) inner)))]
+      [else (rebuild stx (cons (car parts) (map (lambda (arg) (walk arg env)) (cdr parts))))]))
+  (walk type types))
+
+(define (bind-parameter param scope types)
+  (define id (parameter-name param))
+  (define target ((make-syntax-introducer) id 'add))
+  (define parts (syntax->list param))
+  (values (if parts
+              (rebuild param (list (car parts) target (resolve-type (caddr parts) types)))
+              target)
+          (bind-name scope id target)))
+
+(define (bind-parameters params scope types)
+  (for/fold ([result '()] [env scope] #:result (values (reverse result) env))
+            ([param (in-list params)])
+    (define-values (binder inner) (bind-parameter param env types))
+    (values (cons binder result) inner)))
+
+(define (reject-properties stx)
+  (when (or (syntax-property stx analysis-request-key)
+            (syntax-property stx analysis-result-key)
+            (syntax-property stx 'attalambda-interaction)
+            (syntax-property stx 'attalambda-recursion)
+            (syntax-property stx 'attalambda-duplicate)
+            (syntax-property stx condition-key))
+    (error 'static-source "unexpected metadata on macro input"))
+  (define items (syntax->list stx))
+  (when items (for-each reject-properties items)))
+
+(define (prepare-macro-forms forms definitions definition? definition-parts sugar syntax-bindings)
+  (for-each reject-properties forms)
+  (define values-by-form
+    (for/hasheq ([form (in-list definitions)])
+      (values form (car (definition-parts form)))))
+  (define base
+    (for/fold ([scope empty-scope]) ([id (in-hash-values values-by-form)])
+      (bind-name scope id id)))
+  (define (macro? form)
+    (define parts (syntax-e form))
+    (and (pair? parts) (eq? (syntax-e (car parts)) keyword)
+         (not (binding-of base (car parts)))))
+  (define declarations (filter macro? forms))
+  (define seen (make-hasheq))
+  (for ([form (in-list forms)])
+    (define parts (syntax->list form))
+    (define id (or (hash-ref values-by-form form #f)
+                   (and (macro? form) parts (pair? (cdr parts)) (cadr parts))))
+    (when (and id (identifier? id))
+      (when (hash-has-key? seen (syntax-e id))
+        (raise-syntax-error #f "duplicate definition"
+                            (syntax-property id 'attalambda-duplicate #t)))
+      (hash-set! seen (syntax-e id) #t)))
+  (define unit (prepare-macros declarations base))
+  (define home (macro-unit-scope unit))
+  (define count 0)
+  (define uses '())
+  (define (record call name rule parent)
+    (define id count)
+    (set! count (add1 count))
+    (set! uses (cons (macro-use id parent (syntax-e name) (location call)
+                                (location name) (location rule)) uses))
+    id)
+  (define (special? id scope kind)
+    (and (identifier? id) (not (binding-of scope id))
+         (free-identifier=? id (cdr (assq kind syntax-bindings)))))
+  (define (visitor types)
+    (lambda (stx scope descend)
+      (define items (syntax->list stx))
+      (define head (and (pair? items) (car items)))
+      (define (form? kind) (and head (special? head scope kind)))
+      (define (invalid) (raise-syntax-error #f "expected one expression" stx))
+      (cond
+        [(identifier? stx) (reference stx scope)]
+        [(not items) stx]
+        [(or (form? 'def) (form? 'rec) (form? 'module-begin)
+             (and head (eq? (syntax-e head) keyword) (not (binding-of scope head))))
+         (invalid)]
+        [(or (form? 'quote) (form? 'quasiquote))
+         (define (marker id)
+           (for/or ([kind '(quasiquote unquote unquote-splicing)])
+             (and (special? id scope kind) kind)))
+         (define (atom item)
+           (define target (binding-of scope item))
+           ;; A keyword hiding an insertion marker is inert in the datum.
+           (if (and target (not (syntax? target)))
+               (datum->syntax #f (syntax-e item) item)
+               (reference item scope)))
+         (define (sequence item parts)
+           (rebuild item (map (lambda (part) (if (splice? part) (splice-value part) part)) parts)))
+         (define datum
+           (walk-quotation stx (and (form? 'quasiquote) marker) atom sequence descend
+                           #:insertion (lambda (item value)
+                                         (rebuild item (list (car (syntax->list item)) value)))))
+         (rebuild stx (list head datum))]
+        [(form? 'lambda)
+         (sugar stx)
+         (define params (cadr items))
+         (define-values (args inner) (bind-parameters (syntax->list params) scope types))
+         (rebuild stx (list head (rebuild params args) (descend (caddr items) inner)))]
+        [(form? 'let)
+         (sugar stx)
+         (cond
+           [(= (length items) 5)
+            (define-values (name inner) (bind-parameter (cadr items) scope types))
+            (rebuild stx (list head name (caddr items) (descend (cadddr items))
+                               (descend (last items) inner)))]
+           [else
+            (define-values (bindings inner)
+              (for/fold ([bindings '()] [env scope])
+                        ([binding (in-list (syntax->list (cadr items)))])
+                (define pair (syntax->list binding))
+                (define-values (name next) (bind-parameter (car pair) env types))
+                (define init (descend (cadr pair) env))
+                (values (cons (rebuild binding (list name init)) bindings) next)))
+            (rebuild stx (list head (rebuild (cadr items) (reverse bindings))
+                               (descend (caddr items) inner)))])]
+        [(form? 'cond)
+         (sugar stx)
+         (rebuild stx
+                  (cons head
+                        (for/list ([clause (in-list (cdr items))])
+                          (define pair (syntax->list clause))
+                          (define test (car pair))
+                          (define condition
+                            (cond [(eq? (syntax-e test) 'else) test]
+                                  [else
+                                   (define value (descend test))
+                                   (if (eq? (syntax-e value) 'else)
+                                       (syntax-property value condition-key #t)
+                                       value)]))
+                          (rebuild clause (list condition (descend (cadr pair)))))))]
+        [(form? 'type-lambda)
+         (unless (= (length items) 3) (invalid))
+         (define-values (binder inner) (type-binder (cadr items) types))
+         (rebuild stx (list head binder (descend (caddr items) scope (visitor inner))))]
+        [(form? 'type-apply)
+         (unless (= (length items) 3) (invalid))
+         (rebuild stx (list head (descend (cadr items)) (resolve-type (caddr items) types)))]
+        [else (rebuild stx (map descend items))])))
+  (define (expand-term stx scope)
+    (expand-macros unit stx (visitor empty-scope) scope #:on-use record))
+  ;; Only original definitions can enter the graph. A later value called
+  ;; def or rec cannot retroactively change a top-level declaration head.
+  (define preceding '())
+  (define expanded-definitions '())
+  (define expanded
+    (for/list ([form (in-list forms)] #:unless (macro? form))
+      (cond
+        [(hash-has-key? values-by-form form)
+         (define parts (syntax->list form))
+         (define-values (args scope)
+           (bind-parameters (drop-right (cddr parts) 2) home empty-scope))
+         (define body (expand-term (last parts) scope))
+         (define result
+           (rebuild form (append (list (car parts) (cadr parts)) args
+                                 (list (cadr (reverse parts)) body))))
+         (set! preceding (cons (hash-ref values-by-form form) preceding))
+         (set! expanded-definitions (cons result expanded-definitions))
+         result]
+        [else
+         (define result (expand-term form home))
+         (when (definition? result preceding)
+           (raise-syntax-error #f "a macro cannot produce a declaration" result))
+         result])))
+  (define metadata
+    (for/list ([form (in-list declarations)])
+      (define parts (syntax->list form))
+      (define name (cadr parts))
+      (macro-declaration (syntax-e name) (location name)
+                         (map location (cddr (syntax->list (caddr parts)))))))
+  (prepared expanded (reverse expanded-definitions)
+            (lambda (view) (macro-view view metadata (reverse uses) count))))

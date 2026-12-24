@@ -23,11 +23,11 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M3](#phase-m3--resolve-generated-code).**
-Connect the [private macro expander](ARCHITECTURE.md#private-macro-expansion)
-to the restricted frontend and dependency checks on `milestone-lisp-macros`.
-Keep this path private until execution and checking share the same
-validated expansion.
+**Next when work resumes — [Phase M4](#phase-m4--check-and-run-user-defined-macros).**
+Use the [validated expansion](ARCHITECTURE.md#private-macro-expansion)
+for file execution and all three checks. Map generated judgments back
+to written expressions and compare demand with hand expansions.
+Interactive support follows in M5.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -397,13 +397,38 @@ check on corrected Racket CS 9.3 in 40m56s.
 
 #### Phase M3 — Resolve generated code
 
-- [ ] 1. Integrate expansion with the restricted frontend and declaration
+- [x] 1. Integrate expansion with the restricted frontend and declaration
   graph. Preserve macro call and definition locations. Test the worked
   expansion privately with a typed parameter and with a shadowing value.
-- [ ] 2. Reject a macro concealing a recursive `def`, producing a
+- [x] 2. Reject a macro concealing a recursive `def`, producing a
   declaration in expression position or forging trusted metadata.
   Verify that quotation blocks expansion and an active insertion restores
   it. A call to an ordinary function named `import` remains a call.
+
+**M3 verification, 2026-12-24 UTC.** The [private preview](runner/static/frontend.rkt)
+uses the restricted reader and the [language expander](lang/expander.rkt).
+It preserves the original declarations, resolves generated terms and
+types, then checks the expanded dependencies. The launcher and shell
+still use the existing public language.
+
+The [frontend tests](tests/macro-source-test.rkt) matched the typed,
+shadowed example to its hand expansion. They cover forward references,
+caller-supplied binders, type scopes, ordinary `import` calls, inert
+data, live insertions and splices. Hidden cycles and generated
+declarations fail, including when a later value shadows `def` or `rec`.
+A condition that expands to a variable named `else` stays a test.
+The [metadata tests](tests/macro-data-test.rkt) check nested call,
+definition and rule locations and reject forged records. Previewing
+a read and print consumed no input and produced no output.
+
+All 220 focused macro and boundary tests passed after `raco make`.
+The 751 L7 and 282 M1 public commands reproduced their recorded output,
+diagnostics and exit status byte for byte. Preview IDs describe the
+expanded tree. Source coverage and public execution remain M4 work.
+
+`./run-all-tests.sh` passed all 120 files (27,683 reported tests),
+49 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 39m10s.
 
 #### Phase M4 — Check and run user-defined macros
 

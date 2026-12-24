@@ -5,12 +5,13 @@
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
 (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-         walk-quotation (struct-out splice))
+         location walk-quotation (struct-out splice))
 
 ;; All three consumers see the same active operands. Only a direct
 ;; element can be a splice, never a whole template or a marker operand.
 (struct splice (value))
-(define (walk-quotation stx marker atom sequence live)
+(define (walk-quotation stx marker atom sequence live
+                        #:insertion [insertion (lambda (item value) value)])
   (define form (syntax->list stx))
   (unless (and form (= (length form) 2))
     (raise-syntax-error #f (if marker "expected (quasiquote template)" "expected (quote datum)") stx))
@@ -30,8 +31,8 @@
          [(eq? kind 'unquote-splicing)
           (unless element?
             (raise-syntax-error #f "a splice must be a template List element" item))
-          (splice (live operand))]
-         [else (live operand)])]
+          (splice (insertion item (live operand)))]
+         [else (insertion item (live operand))])]
       [pieces (sequence item (map (lambda (part) (walk part depth #t)) pieces))]
       [(or (identifier? item) (string? value)
            (and (rational? value) (exact? value))
