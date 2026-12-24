@@ -121,6 +121,11 @@
               ((datum->syntax #f (cons (quote #%module-begin) forms))
                (datum->syntax (quote-syntax here) (cons (quote #%module-begin) forms)))
               ((eval expanded) (eval forms))
+              ((syntax-property (cadddr (syntax->list expanded)) (quote attalambda-macros))
+               (syntax-property body (quote attalambda-macros)))
+              ((checked-entry-macros entry) (source-buffer-forms parsed))
+              ((list imports result-names name) (list imports result-names source-name))
+              ((hash-set bindings (car binding) binding) (hash-set bindings (car binding) forms))
               ((evaluate-entry current parsed void #:imports (quote ()) #:on-phase on-phase)
                (evaluate-entry current parsed void #:on-phase on-phase))
               ((parameterize-break #f (set-session-bindings! current candidate) (set! successful? #t))
@@ -186,7 +191,10 @@
                (same-source? (read) expected-source))
               ((same-source? (syntax-source expression) expected-source)
                (same-source? (expand expression) expected-source))
-              ((syntax-failure-reason matched) (exn-message failure))
+              ((syntax-failure-reason expression) (exn-message failure))
+              ((same-source? (syntax-source caller) expected-source) #t)
+              ((syntax-property expression (quote attalambda-macro-call))
+               (syntax-property expression (quote attalambda-macros)))
               ((require (only-in "source-file.rkt" source-problem source-problem? source-problem-reason
                                  source-problem-line source-problem-column
                                  syntax-failure-expression syntax-failure-reason))

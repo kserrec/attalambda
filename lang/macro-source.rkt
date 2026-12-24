@@ -5,21 +5,15 @@
 (require (only-in racket/list last drop-right)
          "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
          "static-data.rkt")
-(provide macro-declarations? prepare-macro-forms condition-key prepared-forms prepared-definitions prepared-attach)
-(struct prepared (forms definitions attach))
+(provide macro-declarations? prepare-macro-forms condition-key prepared-forms
+         prepared-definitions prepared-attach prepared-macros prepared-imports)
+(struct prepared (forms definitions macros imports attach))
 
 (define keyword (string->symbol "define-syntax"))
 ;; A test may expand to a variable spelled else. Only a marker present
 ;; before expansion can close the cond. Source cannot create this key.
 (define condition-key (gensym 'condition))
 (define (rebuild original parts) (datum->syntax original parts original original))
-
-;; Each lexical binder receives its own scope. References use the resolved
-;; binder's context but retain their own spelling and location. This lets the
-;; ordinary dependency walker and the host expander agree on shadowing.
-(define (reference id scope)
-  (define target (binding-of scope id))
-  (if (syntax? target) (datum->syntax target (syntax-e id) id id) id))
 
 ;; Written types use symbols as context keys. Give a bound variable a
 ;; distinct identity with the same spelling, even under nested quantifiers.
@@ -62,10 +56,12 @@
   (when (or (syntax-property stx analysis-request-key)
             (syntax-property stx analysis-result-key)
             (syntax-property stx 'attalambda-interaction)
+            (syntax-property stx 'attalambda-macros)
             (syntax-property stx 'attalambda-recursion)
             (syntax-property stx 'attalambda-duplicate)
             (syntax-property stx location-key)
             (syntax-property stx 'attalambda-macro-error)
+            (syntax-property stx 'attalambda-macro-call)
             (syntax-property stx 'attalambda-macro-context)
             (syntax-property stx condition-key))
     (error 'static-source "unexpected metadata on macro input"))
@@ -78,26 +74,35 @@
   (define parts (syntax-e form))
   (and (pair? parts) (eq? (syntax-e (car parts)) keyword)))
 
-(define (macro-declarations? forms definitions definition-parts)
-  (and (ormap declaration-head? forms)
+(define (macro-declarations? forms definitions definition-parts imports)
+  (and (ormap declaration-head? forms) (not (assq keyword imports))
        (not (for/or ([form (in-list definitions)])
               (eq? keyword (syntax-e (car (definition-parts form))))))))
 
 (define (prepare-macro-forms forms definitions definition? definition-parts sugar syntax-bindings
-                             [analysis #f])
+                             [analysis #f] [interaction #f] [context #f] [declaring? #t]
+                             [imported '()])
   (for-each reject-properties forms)
   (define values-by-form
     (for/hasheq ([form (in-list definitions)])
       (values form (car (definition-parts form)))))
+  (define (declaration? form) (and declaring? (declaration-head? form)))
+  (define declarations (filter declaration? forms))
+  ;; A term link names an exact module export. A keyword carries a
+  ;; checked rule group instead. Local declarations shadow either kind.
+  (define inherited
+    (for/fold ([scope empty-scope]) ([binding (in-list (if interaction (car interaction) '()))])
+      (bind-name scope (datum->syntax context (car binding))
+                 (if (cadr binding) binding (caddr binding)))))
   (define base
-    (for/fold ([scope empty-scope]) ([id (in-hash-values values-by-form)])
-      (bind-name scope id id)))
-  (define declarations (filter declaration-head? forms))
+    (for/fold ([scope inherited]) ([id (in-hash-values values-by-form)])
+      (define name (syntax-e id))
+      (bind-name scope id (if interaction (list name (caddr interaction) name) id))))
   (define seen (make-hasheq))
   (for ([form (in-list forms)])
     (define parts (syntax->list form))
     (define id (or (hash-ref values-by-form form #f)
-                   (and (declaration-head? form) parts (pair? (cdr parts)) (cadr parts))))
+                   (and (declaration? form) parts (pair? (cdr parts)) (cadr parts))))
     (when (and id (identifier? id))
       (when (hash-has-key? seen (syntax-e id))
         (raise-syntax-error #f "duplicate definition"
@@ -105,6 +110,22 @@
       (hash-set! seen (syntax-e id) #t)))
   (define unit (prepare-macros declarations base))
   (define home (macro-unit-scope unit))
+  ;; A template may refer to a term superseded since its declaration.
+  ;; Import that exact export in a fresh scope, invisible to user syntax.
+  (define aliases (hash))
+  (define (term-id binding)
+    (define id (datum->syntax context (car binding)))
+    (cond [(equal? binding (binding-of home id)) id]
+          [(hash-ref aliases binding #f)]
+          [else
+           (define alias ((make-syntax-introducer) id 'add))
+           (set! aliases (hash-set aliases binding alias))
+           alias]))
+  (define (reference id scope)
+    (define target (binding-of scope id))
+    (cond [(pair? target) (datum->syntax (term-id target) (syntax-e id) id id)]
+          [(syntax? target) (datum->syntax target (syntax-e id) id id)]
+          [else id]))
   (define count 0)
   (define uses '())
   ;; One serial per emitted syntax occurrence, including intermediate
@@ -161,7 +182,7 @@
          (define (atom item)
            (define target (binding-of scope item))
            ;; A keyword hiding an insertion marker is inert in the datum.
-           (if (and target (not (syntax? target)))
+           (if (and target (not (syntax? target)) (not (pair? target)))
                (datum->syntax #f (syntax-e item) item item)
                (reference item scope)))
          (define (sequence item parts)
@@ -220,10 +241,10 @@
     (expand-macros unit stx (visitor empty-scope) scope #:on-use (and analysis record)))
   ;; Only original definitions can enter the graph. A later value called
   ;; def or rec cannot retroactively change a top-level declaration head.
-  (define preceding '())
+  (define preceding imported)
   (define expanded-definitions '())
   (define expanded
-    (for/list ([form (in-list forms)] #:unless (declaration-head? form))
+    (for/list ([form (in-list forms)] #:unless (declaration? form))
       (cond
         [(hash-has-key? values-by-form form)
          (define parts (syntax->list form))
@@ -248,6 +269,8 @@
       (macro-declaration (syntax-e name) (location name)
                          (map location (cddr (syntax->list (caddr parts)))))))
   (prepared expanded (reverse expanded-definitions)
+            (if interaction (save-macros unit declarations) '())
+            (for/list ([(binding alias) (in-hash aliases)]) (cons alias (cdr binding)))
             (lambda (view)
               (define retained '())
               (define (visit piece)

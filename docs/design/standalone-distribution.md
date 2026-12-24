@@ -13,9 +13,9 @@ and TCP address reuse. The [API reference](../API.md) describes the complete
 public surface. The [release ledger](#public-release-ledger) records the
 published artifacts.
 
-## Lisp data candidate builds
+## Macro candidate builds
 
-Build from the `milestone-lisp-data` checkout using the same isolated
+Build from a clean `milestone-lisp-macros` checkout using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
 
@@ -34,6 +34,14 @@ The five example files stay the same. The guide includes a
 [walker](lisp-data.md#walking-a-mixed-tree) and a flat alternative.
 The isolated consumer runs both at each installation path, alongside
 quotation, template, binding, shell and static checking cases.
+
+The [installation tests](../../tooling/test-linux-distribution.sh) also
+extract the macro examples from the installed guide. They check a helper
+and private temporary, a caller-supplied binder, a skipped branch and
+interactive redefinition. Temporary programs exercise type capture,
+caller and template diagnostics, failed entries, `:load`, `:reset` and
+all three expansion limits. The [verification phase](../../PLAN.md#phase-m6--verify-the-macro-candidate)
+records the clean build and relocation results separately.
 
 ## Current public support
 

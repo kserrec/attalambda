@@ -2,7 +2,8 @@
 
 (require (for-syntax racket/base "static-data.rkt" "static-source.rkt"
                      (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
-                              prepared-forms prepared-definitions prepared-attach))
+                              prepared-forms prepared-definitions prepared-attach
+                              prepared-macros prepared-imports))
          (only-in racket/base
                   [void language-discard])
          (only-in "../macros/macros.rkt"
@@ -604,12 +605,13 @@
             ;; reading cannot create syntax properties or native module forms.
             [interaction (syntax-property stx 'attalambda-interaction)]
             [analysis (syntax-property stx analysis-request-key)]
-            [imports (if interaction (car interaction) '())]
+            [prior (if interaction (car interaction) '())]
+            [imports (filter cadr prior)]
             [imported (map (lambda (binding) (datum->syntax stx (car binding))) imports)]
             [original-definitions (language-collect-definitions original-forms imported)]
-            [macros? (and (not interaction)
-                          (macro-declarations? original-forms original-definitions
-                                               language-definition-parts))]
+            [declaring? (macro-declarations? original-forms original-definitions
+                                              language-definition-parts imports)]
+            [macros? (or declaring? (ormap (lambda (binding) (not (cadr binding))) prior))]
             [syntax-bindings
              (and (or analysis macros?)
                   (list (cons 'def #'def) (cons 'module-begin #'language-module-begin)
@@ -628,14 +630,17 @@
              (and macros?
                   (prepare-macro-forms
                    original-forms original-definitions language-definition-form?
-                   language-definition-parts language-sugar-expression syntax-bindings analysis))]
+                   language-definition-parts language-sugar-expression syntax-bindings
+                   analysis interaction stx declaring? imported))]
+            [published (if expansion (prepared-macros expansion) '())]
             [forms (if expansion (prepared-forms expansion) original-forms)]
             [definitions
              (language-check-definitions
               (if expansion (prepared-definitions expansion) original-definitions) imported)]
             [names (map (lambda (form) (car (language-definition-parts form))) definitions)]
             [results (if interaction
-                         (map (lambda (name) (datum->syntax stx name)) (cadr interaction))
+                         (for/list ([name (in-list (cadr interaction))] [form (in-list forms)])
+                           (datum->syntax stx name))
                          (map (lambda (form) #f) forms))]
             [result-names (filter values
                                   (map (lambda (form result)
@@ -646,11 +651,15 @@
              (map (lambda (binding)
                     #`(require (only-in (quote #,(cadr binding))
                                         [#,(caddr binding)
-                                         #,(datum->syntax stx (car binding))])))
-                  (filter (lambda (binding)
-                            (not (language-bound-name
-                                  (datum->syntax stx (car binding)) names)))
-                          imports))]
+                                         #,(if (syntax? (car binding)) (car binding)
+                                               (datum->syntax stx (car binding)))])))
+                  (append
+                   (filter (lambda (binding)
+                             (and (not (assq (car binding) published))
+                                  (not (language-bound-name
+                                        (datum->syntax stx (car binding)) names))))
+                           imports)
+                   (if expansion (prepared-imports expansion) '())))]
             [(export-form ...)
              (if interaction (list #`(provide #,@names #,@result-names)) '())]
             [(prepared-form ...)
@@ -683,6 +692,9 @@
                  forms definitions language-definition-parts language-bound-name
                  language-dependencies language-sugar-expression syntax-bindings
                  (language-analysis-builtins))))]
+             [(pair? published)
+              (syntax-property (local-expand prepared 'module-begin '())
+                               'attalambda-macros published)]
              [else prepared]))))]))
 
 (define-syntax (language-rec stx)

@@ -23,11 +23,11 @@ passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
 either attempt, so both Mac installation checks were skipped.
 
-**Next when work resumes — [Phase M5](#phase-m5--use-macros-interactively-and-prepare-the-candidate).**
-Use [the file expander](ARCHITECTURE.md#private-macro-expansion)
-for interactive entries and `:load`. Test redefinition, failure,
-closure bindings and reset. Update completion and help, then follow
-[candidate preparation](#candidate-preparation).
+**Next when work resumes — [Phase M6](#phase-m6--verify-the-macro-candidate).**
+Follow [candidate verification](#candidate-verification) on a clean checkout
+of the M5 commit. Test the installed command before and after relocation,
+including the worked macro and caller-supplied binder in files and at the
+prompt. Record the evidence separately.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -471,12 +471,34 @@ check on corrected Racket CS 9.3 in 29m25s.
 
 #### Phase M5 — Use macros interactively and prepare the candidate
 
-- [ ] 1. Test definition, use, redefinition, failed entries, `:load`
+- [x] 1. Test definition, use, redefinition, failed entries, `:load`
   and `:reset`. Existing closures retain their bindings. Update editor
   completion and help for approved names.
-- [ ] 2. Follow [candidate preparation](#candidate-preparation) with
+- [x] 2. Follow [candidate preparation](#candidate-preparation) with
   the worked macro, a caller-supplied binder and the capture, diagnostics
   and expansion-limit cases.
+
+**M5 verification, 2026-12-24 UTC.** The [shell](runner/session.rkt)
+uses the [file expander](ARCHITECTURE.md#private-macro-expansion) for
+entries and `:load`. The [session tests](tests/interactive-macros-test.rkt)
+show that saved macros keep their original helpers and earlier functions
+keep their expansions. Failed or interrupted entries leave both values
+and macros intact. The [terminal tests](tests/interactive_pty.py) exercise
+Tab completion for declarations, loaded macros and reset.
+
+All 317 focused tests passed. The 751 L7 and 282 M1 commands reproduced
+M4 output, diagnostics and status byte for byte. A local Linux installation
+built with `raco exe` and `raco distribute` matched the source launcher
+on the 156 M4 commands across 32 fixtures, four documented programs in
+five modes and four shell transcripts. Both commands passed the new
+[guide checks](tooling/test-linux-distribution.sh) for `if-zero`,
+`bind-one`, redefinition, failed entries, loading, type capture,
+diagnostic locations and all three limits. The clean build and
+relocation checks remain M6 work.
+
+`./run-all-tests.sh` passed all 123 files (27,762 reported tests),
+50 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 31m1s.
 
 #### Phase M6 — Verify the macro candidate
 

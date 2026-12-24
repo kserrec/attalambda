@@ -13,9 +13,9 @@
 ;; In a pattern, each repeated list owns an independent column of rows.
 ;; A template repetition selects one row from each of its driving columns.
 ;; Each column has a distinct key. Nested columns live in their parent row.
-(struct column (parent))
-(struct variable (name owner))
-(struct group (source fixed repeated columns))
+(struct column (parent) #:prefab)
+(struct variable (name owner) #:prefab)
+(struct group (source fixed repeated columns) #:prefab)
 
 (define (owner path) (and (pair? path) (car path)))
 

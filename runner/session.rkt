@@ -24,7 +24,7 @@
     (dynamic-require language-reference #f)))
 (struct session ([namespace #:mutable] [custodian #:mutable] input output error
                  [bindings #:mutable]) #:transparent)
-(struct checked-entry (module-name definitions result-names) #:transparent)
+(struct checked-entry (module-name definitions result-names macros) #:transparent)
 ;; Exit is an unwind request, not an exn:fail that the host could turn into Err.
 ;; The outer launcher honors its status after editor/session cleanup has run.
 (struct session-exit (status) #:transparent)
@@ -86,13 +86,14 @@
   (define result-names (map (lambda (_) (gensym 'result)) forms))
   (define body
     (syntax-property (datum->syntax #f (cons '#%module-begin forms))
-                     'attalambda-interaction (list imports result-names)))
+                     'attalambda-interaction (list imports result-names name)))
   (define module-source
     (datum->syntax #f `(module ,name ,language-reference ,body)))
   (parameterize ([current-namespace (session-namespace current)])
     ;; Expand the whole entry before instantiation or any result demand.
     (on-phase 'expand)
     (define expanded (expand module-source))
+    (define macros (or (syntax-property (cadddr (syntax->list expanded)) 'attalambda-macros) '()))
     (on-phase 'evaluate)
     (eval expanded)
     (define path `(quote ,name))
@@ -102,7 +103,8 @@
     (dynamic-require path #f)
     (checked-entry name
                    (filter (lambda (name) (not (memq name result-names))) names)
-                   (filter (lambda (name) (memq name names)) result-names))))
+                   (filter (lambda (name) (memq name names)) result-names)
+                   macros)))
 
 (define (demand-entry current entry [consume void])
   (parameterize ([current-namespace (session-namespace current)])
@@ -134,8 +136,13 @@
                     [current-error-port (session-error current)]
                     [exit-handler (lambda (status) (raise (session-exit status)))])
        (define entry (prepare-entry current parsed imports #:on-phase on-phase))
-       (define candidate
+       ;; Terms and macros occupy one namespace and commit together.
+       (define with-macros
          (for/fold ([bindings (session-bindings current)])
+                   ([binding (in-list (checked-entry-macros entry))])
+           (hash-set bindings (car binding) binding)))
+       (define candidate
+         (for/fold ([bindings with-macros])
                    ([name (in-list (checked-entry-definitions entry))])
            (hash-set bindings name (list name (checked-entry-module-name entry) name))))
        (demand-entry current entry consume)
@@ -161,7 +168,12 @@
         (if (memq (car item) '(#%app #%datum #%module-begin #%top))
             visible
             (hash-set visible (car item) #t))))
-    (sort (hash-keys names) symbol<?)))
+    ;; Contextual syntax is not a runtime export. Keep both spellings
+    ;; in completion even when a user value shadows one of them.
+    (define contextual
+      (for/fold ([visible names]) ([word (in-list '("define-syntax" "syntax-rules"))])
+        (hash-set visible (string->symbol word) #t)))
+    (sort (hash-keys contextual) symbol<?)))
 
 ;; The validator supplies the body from its single read. Loads have fresh module
 ;; identities, only public imports, and ordinary file demand without observation.

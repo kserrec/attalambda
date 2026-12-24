@@ -90,6 +90,22 @@
      (check-eq? (session-bindings current) committed)
      (check-equal? (submit current "old") '("41")))))
 
+(test-case "a break during demand cancels term and macro publication together"
+  (with-lifetime
+   (lambda (current input feed output errors observe-output)
+     (submit current "(def old = 7) (define-syntax m (syntax-rules () ((_) old)))")
+     (define committed (session-bindings current))
+     (define observing (make-semaphore))
+     (cancel-observed
+      (lambda ()
+        (evaluate-entry current
+                        (parse-source-buffer 'repl:cancel
+                          "(def old = 99) (define-syntax m (syntax-rules () ((_) 100))) (m)")
+                        (lambda (result) (semaphore-post observing) (sync never-evt))))
+      observing)
+     (check-eq? (session-bindings current) committed)
+     (check-equal? (submit current "old (m)") '("7" "7")))))
+
 (test-case "language exit preserves status and unwinds entry resources before the caller observes it"
   (for ([status '(0 1)])
     (with-lifetime

@@ -5,7 +5,8 @@ The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
 cover this first milestone and the [macro design](hygienic-macros.md).
 The [API](../API.md) distinguishes the released 0.11.0 command from
 Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
-works in files on `milestone-lisp-macros`. Modules remain a proposal.
+works in files, at the prompt and in `:load` on `milestone-lisp-macros`.
+Modules remain a proposal.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone
@@ -51,7 +52,7 @@ and compare. No step evaluates the tree as a program.
 
 ### 2. Give a call a meaning
 
-**Available in files on the macro branch.** Use a small, declarative subset of [`syntax-rules`](hygienic-macros.md#patterns-and-templates).
+**Available on the [macro branch](../API.md#hygienic-macros).** Use a small, declarative subset of [`syntax-rules`](hygienic-macros.md#patterns-and-templates).
 Here the pattern gives names to three pieces of the call. The template
 says where each piece belongs. The helper and the temporary variable are
 deliberate tests of how names are resolved.

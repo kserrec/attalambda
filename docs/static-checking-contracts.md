@@ -1,6 +1,12 @@
 # Optional static checking: audited built-in contracts
 
-The Lisp data branch has 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
+The `main` branch has 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
+
+The [macro branch](API.md#hygienic-macros) has the same 136 bindings.
+A macro declaration supplies syntax rules and has no term signature.
+Each checker applies these contracts to the calls that survive expansion.
+The [coverage rules](design/hygienic-macros.md#what-gets-checked) explain
+how a report accounts for copied, discarded and generated expressions.
 
 Complete contracts are trusted, audited input preconditions and normal result shapes; the checker does not re-infer library implementations or prove termination, resource availability, or external success. Existing runtime checks and algorithms are unchanged. `Result(a)` contains Ok of `a` or Err of Error; Error is not an unconstrained second parameter.
 

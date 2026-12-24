@@ -34,9 +34,10 @@ This is a complete AttaLambda program:
 ```
 
 On `main` you can [inspect a call without running it](#treat-a-program-as-data).
-On `milestone-lisp-macros` you can also [define a new expression form](docs/API.md#hygienic-macros)
-in a file and check it with all three systems. The public Linux download
-remains 0.11.0.
+On `milestone-lisp-macros` you can also [define a new expression form](#define-a-new-form)
+in a file or at the prompt. All three checkers understand files that use
+these forms. The public Linux download remains 0.11.0 and predates both
+additions.
 
 ## Try it on Linux
 
@@ -189,8 +190,9 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The `main` branch includes released static checking, runtime input and the
-interactive shell.
+The commands below use `main`, which includes symbols and quotation.
+To try macros too, use `--branch milestone-lisp-macros` in the clone
+command.
 The full source suite and fresh public Linux download pass their tests,
 including terminal interaction and relocation. [HANDOFF.md](HANDOFF.md) records
 the tagged build revision and the later publication records.
@@ -255,6 +257,29 @@ runs, but each checker requires a single element type. Try the
 to see how to replace a name in a nested call, then compare it with
 a version all three checkers accept. The [reference](docs/API.md#symbols-and-quotation)
 covers quoting, templates and the six new operations on data.
+
+## Define a new form
+
+Use the [source setup](#run-it-from-source) with `--branch milestone-lisp-macros`.
+A macro is a rule for rewriting a call before the program runs. For
+example, suppose you want to give one value a local name.
+
+```lisp
+#lang attalambda
+(define-syntax bind-one
+  (syntax-rules () ((_ (x value) body) (let ((x value)) body))))
+(print (let ((x 20)) (bind-one (x (add x 1)) (add x 2))))
+```
+
+The pattern `(_ (x value) body)` takes a name, an expression and a body
+from the call. The template puts them in a `let`. The first addition
+uses the outer `x`, giving 21. The second uses the new `x`, giving 23.
+All three checks pass. At the prompt, enter the same two forms without
+the `#lang` line, then try `(bind-one (y 3) (mult y y))` to get `=> 9`.
+
+What if the macro needs a temporary name of its own? Try the
+[example with two names that coincide](docs/design/lisp.md#2-give-a-call-a-meaning)
+or see the [macro reference](docs/API.md#hygienic-macros).
 
 ## What makes AttaLambda unusual?
 

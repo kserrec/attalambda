@@ -116,7 +116,8 @@
 (test-case "even unused declarations cannot supply properties to the trusted frontend"
   (for ([key (list analysis-request-key analysis-result-key condition-key
                    'attalambda-interaction 'attalambda-recursion 'attalambda-duplicate
-                   'attalambda-macro-error 'attalambda-macro-context)])
+                   'attalambda-macro-error 'attalambda-macro-context 'attalambda-macro-call
+                   'attalambda-macros)])
     (define forged (syntax-property (datum->syntax #f 'x) key #t))
     (define input (datum->syntax #f `(define-syntax m (syntax-rules () ((_ x) ,forged)))))
     (check-exn #rx"unexpected metadata"

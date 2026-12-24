@@ -11,8 +11,10 @@
   (string-append
    "Enter AttaLambda expressions, for example (add 1/2 1/3).\n"
    "Definitions stay lazy: (def double x = (mult x 2)), then (double 21).\n"
+   "Define a macro with (define-syntax twice (syntax-rules () ((_ x) (list x x)))).\n"
+   "Then (twice 3) gives [3, 3]. Each copy of x can run separately.\n"
    ":help                 Show this help\n"
-   ":names                List user definitions\n"
+   ":names                List user definitions and macros\n"
    ":load \"path.attl\"     Execute a standalone file and retain its definitions\n"
    ":echo on / :echo off   Enable or disable automatic result printing\n"
    ":reset                Discard definitions and close session resources\n"

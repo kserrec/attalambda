@@ -685,6 +685,31 @@ class CLIProbe(CLIEnvironment):
             terminal.finish()
             self.assertNotIn(b"COMPLETION-DEMANDED-VALUE", terminal.output)
 
+    def test_macro_completion_follows_commits_loads_and_reset(self):
+        source = Path(self.home.name, "rules.attl")
+        source.write_text('#lang attalambda\n'
+                          '(define-syntax zimported (syntax-rules () ((_ x) (add x 2))))\n')
+        with Terminal(self.command + ["--no-history"], self.environment) as terminal:
+            terminal.expect(b"atta> ")
+            terminal.send(b"(define-syn\t ztwice (syntax-ru\t () ((_ x) (list x x))))\r")
+            terminal.expect(b"atta> ")
+            terminal.send(b"(ztwi\t 3)\r")
+            terminal.expect(b"=> [3, 3]\r\n")
+            terminal.expect(b"atta> ")
+            terminal.send((":load " + json.dumps(str(source)) + "\r").encode())
+            terminal.expect(b"Loaded source file.")
+            terminal.expect(b"atta> ")
+            terminal.send(b"(zimp\t 7)\r")
+            terminal.expect(b"=> 9\r\n")
+            terminal.expect(b"atta> ")
+            terminal.send(b":reset\r")
+            terminal.expect(b"atta> ")
+            terminal.send(b"(zimp\t 7)\r")
+            terminal.expect(b"unknown AttaLambda name: zimp\r\n")
+            terminal.expect(b"atta> ")
+            terminal.send(b":quit\r")
+            terminal.finish()
+
     def test_completion_preserves_control_and_unusual_identifier_source(self):
         codes = list(range(32)) + list(range(127, 160))
         definitions = [f"(def |zcontrol{code:03d}{chr(code)}name| = 41)" for code in codes]

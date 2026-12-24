@@ -2,8 +2,8 @@
 
 This reference covers AttaLambda 0.11.0 and marks additions available
 from source. [Symbols and quotation](#symbols-and-quotation) are on
-`main`. [Hygienic macros](#hygienic-macros) work in files on
-`milestone-lisp-macros`.
+`main`. [Hygienic macros](#hygienic-macros) work in files and at the prompt
+on `milestone-lisp-macros`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -327,9 +327,10 @@ and `function` denote parameters, not an Any or Function runtime type.
 
 ## Hygienic macros
 
-**Files on `milestone-lisp-macros` only.** Use the [source setup](../README.md#run-it-from-source)
-with `--branch milestone-lisp-macros` in the clone command. The shell
-and `:load` do not yet accept macro declarations.
+**Available from source on `milestone-lisp-macros`.** Use the
+[source setup](../README.md#run-it-from-source) with
+`--branch milestone-lisp-macros`. Declare a macro at the top level
+of a file or shell entry. Use it at the head of an expression.
 
 ```lisp
 #lang attalambda
@@ -345,12 +346,46 @@ To share one read, use `(let ((t x)) (list t t))` as the template.
 The new name `t` cannot capture a name from the caller. This protection
 also applies to type variables.
 
-All three checkers examine both copies without running either one.
+Each rule consists of a pattern and a template. The first matching
+rule wins. Matching looks at the written arguments before expanding
+them. Use `_` to ignore a piece, a name to keep it, and a final
+piece followed by `...` to match zero or more repetitions. The list
+after `syntax-rules` names literal identifiers to match by binding.
+Here that list is empty. A local value called `twice` takes precedence
+in its scope. A macro by itself cannot be passed as a function.
+
+All three file checkers examine both copies without running either one.
 The report counts each written expression once. Both copies must
 pass for the argument to count as checked. A discarded argument
 contributes nothing. A branch that survives expansion still gets
 checked even if execution skips it. See the [worked examples](design/hygienic-macros.md#discarding-copying-and-skipping)
 and the [rules for matching and repetition](design/hygienic-macros.md#patterns-and-templates).
+
+Each file or shell entry has [expansion limits](design/hygienic-macros.md#limits-and-failures)
+of 64 active calls, 1,048,576 work units and 65,536 emitted syntax nodes.
+An invalid rule, unmatched call or exceeded limit stops expansion before
+any expression in the unit runs. File mode reports status 65.
+
+At the prompt, try one line at a time.
+
+```lisp
+(def helper n = (add n 1))
+(define-syntax bump (syntax-rules () ((_ x) (helper x))))
+(def saved = (lambda (x) (bump x)))
+(def helper n = (add n 10))
+(bump 4)
+(define-syntax bump (syntax-rules () ((_ x) (add x 2))))
+(saved 4)
+(bump 4)
+```
+
+The results are `=> 5`, `=> 5` and `=> 6`. The first macro keeps its
+original helper. The function `saved` keeps the expansion it received.
+A later entry can replace a value with a macro or a macro with a value.
+Only successful entries publish their definitions. A `:load` file sees
+only its own bindings and the public language, then publishes its values
+and macros together on success. Use `:names` or Tab to find them and
+`:reset` to clear them. Static checking remains a file command.
 
 ## Symbols and quotation
 
@@ -708,6 +743,8 @@ Then enter `` `(x ,x) `` to see `=> [SYMBOL("x"), 4]`. The same syntax
 works in files and at the prompt. Use `:reset` to clear any user
 definitions shadowing the quotation forms.
 
+On the [macro branch](#hygienic-macros), `:help` includes a macro example
+and Tab completes `define-syntax`, `syntax-rules` and user macro names.
 Tab completion includes public language names and successfully committed user
 definitions, including loaded names. Redefinition updates the visible bindings;
 reset removes user names. Completion does not force lazy values. Control characters

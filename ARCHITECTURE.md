@@ -284,12 +284,12 @@ modules. Their different lexical contexts are deliberate.
 
 ### Private macro expansion
 
-On `milestone-lisp-macros`, file execution and the [checking frontend](runner/static/frontend.rkt)
-use the same expansion in [the language](lang/expander.rkt).
+On `milestone-lisp-macros`, files, [interactive entries](runner/session.rkt),
+`:load` and the [checking frontend](runner/static/frontend.rkt) use the same
+[language expander](lang/expander.rkt).
 The expander collects ordinary definitions first. A value named
 `define-syntax` keeps its ordinary meaning, even in forward references.
-Files without macro declarations follow the existing path. Interactive
-macro support is planned for [M5](PLAN.md#phase-m5--use-macros-interactively-and-prepare-the-candidate).
+Units without declared or imported macros follow the existing path.
 
 - [Macro rules](lang/macro-rules.rkt) validates each pattern and template
   together. A repeated pattern stores one row of captures per match.
@@ -353,11 +353,22 @@ loads once without automatic echo. Shell commands and input phases live in
 `runner/source-reader.rkt` configures a fixed restricted Racket data reader for
 source and completeness checks. `runner/session.rkt` constructs an entry module
 with no runner lexical context. The language's checked expansion path validates
-the entire entry before instantiation, exposing only lazy binding identities and
-expression results through private scaffolding. Each new entry imports the
-latest committed identities. Earlier modules retain their own imports, which
-gives redefinition its snapshot behavior without source replay or mutable
-language globals. A failed entry never publishes its new definitions.
+the entire entry before instantiation. The session receives lazy binding
+identities and results through private exports. The expander returns new
+macro declarations through a private syntax property on the expanded module.
+After demanding the entry's results, the session publishes values and macros
+in one table. Failure or cancellation leaves the previous table intact.
+
+Each new entry starts with the latest committed bindings. A `:load` file
+starts with the public language alone. Earlier modules keep their imports.
+A [saved macro](lang/macro-expansion.rkt) carries its validated rules and
+the definition-site bindings they reference. References between macros
+are linked as a group so that forward calls work. If a later entry hides
+a helper, [source expansion](lang/macro-source.rkt) imports the original
+helper under a private scope. Only the generated reference sees it.
+No entry replays earlier source or runs a user-supplied transformer.
+[Diagnostics](runner/diagnostics.rkt) can point from a saved template
+to its use in the current entry.
 
 Each session has a fresh namespace and resource custodian; each evaluated entry
 has a child custodian. Successful entries retain their resources until reset or

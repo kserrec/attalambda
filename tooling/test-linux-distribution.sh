@@ -615,6 +615,66 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     assert not transcript.stderr
     print("packaged_lisp_data=passed")
 
+    # Read the actual guide examples, including the shell snapshot transcript.
+    macros = guide.split("## Hygienic macros\n", 1)[1].split("\n## ", 1)[0]
+    worked, binder, guard = [source(block.split("\n```", 1)[0])
+                             for block in macros.split("```lisp\n#lang attalambda\n")[1:]]
+    shell = macros.split("```text\n", 1)[1].split("```", 1)[0].encode()
+    repl = ["--repl", "--no-history"]
+    snapshot = invoke(repl, 0, input=shell)
+    assert snapshot.stdout == b"=> 5\n=> 5\n=> 6\n" and not snapshot.stderr, snapshot
+    retry = shell.removesuffix(b":quit\n") + (
+        b'(stdout "skip") (define-syntax bump (syntax-rules () ((_ x x) 1)))\n'
+        b'(bump 4)\n:quit\n')
+    rejected = invoke(repl, 1, input=retry)
+    assert rejected.stdout == snapshot.stdout + b"=> 6\n", rejected
+    assert b"duplicate pattern variable" in rejected.stderr, rejected
+    loaded = invoke(repl, 0, input=(
+        f':load "{worked.name}"\n:load "{binder.name}"\n'
+        '(def zero? n = FALSE)\n(let ((tmp 7)) (if-zero 0 tmp 9))\n'
+        '(let ((x 20)) (bind-one (x (add x 1)) (add x 2)))\n:names\n:reset\n:names\n:quit\n'
+    ).encode())
+    assert loaded.stdout == b"723\n=> 7\n=> 23\n", loaded
+    assert b"  bind-one\n  client\n  if-zero\n  zero?\n" in loaded.stderr, loaded
+    assert loaded.stderr.endswith(b"Session reset.\nNo user definitions.\n"), loaded
+
+    # The two different type-variable scopes have the same erased result.
+    wrap = source('(define-syntax wrap (syntax-rules () ((_ body) (type-lambda (a) body))))\n'
+                  '(def choose = (type-lambda (a) (wrap (lambda ((: x a)) x))))\n'
+                  '(print ((type-apply (type-apply choose Rat) Bool) 7))')
+    captured = source('(def choose = (type-lambda (a) (type-lambda (a) (lambda ((: x a)) x))))\n'
+                      '(print ((type-apply (type-apply choose Rat) Bool) 7))')
+    broken = source('(define-syntax broken\n  (syntax-rules () ((_ x) (if TRUE x (add TRUE 1)))))\n'
+                    '(print (broken 7))')
+    kept = source('(define-syntax keep (syntax-rules () ((_ x _) x))) (print (keep 7 (add TRUE 1)))')
+    for path in (worked, binder, guard, broken, kept, wrap, captured):
+        result = invoke([path], 0)
+        assert result.stdout == (b"23" if path == binder else b"7") and not result.stderr, result
+    for flag in ("--check=simple", "--check=hm", f, "--check"):
+        for path in (worked, binder, wrap):
+            check_file(path, 0, b"Expansions: 1", flag=flag)
+        check_file(captured, 1 if flag == f else 0, flag=flag)
+        check_file(kept, 0, b"Expressions: 4/4", flag=flag)
+        for path, point in ((guard, b":4:21"), (broken, b":3:42")):
+            report = check_file(path, 1, point + b" [TYPE_CONFLICT]", flag=flag)
+            assert b"rule 1 at " in report.stdout and b":3:19" in report.stdout, report
+
+    # Invalid expansion prevents earlier output in every file mode.
+    for code, reason in (
+        ("(define-syntax m (syntax-rules () ((_ x) x))) (m)", b"no matching macro rule"),
+        ("(define-syntax m (syntax-rules () ((_) (m)))) (m)", b"depth limit (64)"),
+        ("(define-syntax tree (syntax-rules () ((_) 7) "
+         "((_ x xs ...) (list (tree xs ...) (tree xs ...))))) (tree " + "1 " * 13 + ")",
+         b"output limit (65536)"),
+        ("(define-syntax m (syntax-rules () " + "((_ 0) 7) " * 512 + ")) (m " + "1 " * 2046 + ")",
+         b"work limit (1048576)"),
+    ):
+        invalid = source('(stdout "skip")\n' + code)
+        for flags in ([], ["--check=simple"], ["--check=hm"], [f], ["--check"]):
+            failed = invoke([*flags, invalid], 65)
+            assert not failed.stdout and reason in failed.stderr, failed
+    print("packaged_hygienic_macros=passed")
+
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
                        '(print (sum (list 1 2 3)))')

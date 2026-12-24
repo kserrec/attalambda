@@ -43,9 +43,8 @@ Hello from AttaLambda.
 ## Write an AttaLambda program
 
 AttaLambda source is UTF-8 text with the lowercase `.attl` extension. The
-first line must be exactly `#lang attalambda`. The language currently uses
-Racket-style Lisp parentheses; no Racket installation is involved at run
-time. Numbers are exact rationals (`Rat`): integer and fraction literals
+first line must be exactly `#lang attalambda`. The language uses Lisp S-expressions.
+The archive contains the runtime needed to run the program. Numbers are exact rationals (`Rat`): integer and fraction literals
 such as `3`, `-7/3`, and `1/2` are ordinary values, arithmetic never
 rounds, and inexact literals like `1.5` are rejected at load time.
 
@@ -264,6 +263,100 @@ For example, enter `` `(1 ,(add 1 1) ,@(list 3 4)) `` in the shell to
 see `=> [1, 2, 3, 4]`. A nested backquote needs another comma to reach
 live code. If you define `quote`, even `'x` calls your function with the
 value of `x`. The same rule applies to the other punctuation names.
+
+## Hygienic macros
+
+This candidate supports macros in files, at the prompt and in `:load`.
+The published 0.11.0 command predates both Lisp milestones. A macro
+defines a new way to write an expression. AttaLambda expands each use
+before checking or running the program.
+
+Save this as `if-zero.attl`.
+
+```lisp
+#lang attalambda
+(def zero? (: n Rat) = (eq n 0))
+(define-syntax if-zero
+  (syntax-rules ()
+    ((_ test yes no)
+     (let ((tmp test))
+       (if (zero? tmp) yes no)))))
+(def client =
+  (let ((tmp 7)
+        (zero? (lambda ((: n Rat)) FALSE)))
+    (if-zero 0 tmp 9)))
+(print client)
+```
+
+The pattern `(_ test yes no)` matches the macro name and three pieces
+of syntax. The template puts those pieces into a `let` and an `if`.
+Predict the result before running these commands.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=simple if-zero.attl
+@EXECUTABLE@ --check=hm if-zero.attl
+@EXECUTABLE@ --check=system-f if-zero.attl
+@EXECUTABLE@ if-zero.attl
+```
+
+All three checks pass. The program prints `7`. The macro's `tmp` holds
+the test value `0`. The caller's `tmp` still means `7`, and the macro
+uses the original `zero?` even though the caller redefines it. This
+protection against accidental capture is called **hygiene**.
+
+A caller can also supply a name to bind. Save this as `bind-one.attl`.
+
+```lisp
+#lang attalambda
+(define-syntax bind-one
+  (syntax-rules () ((_ (x value) body) (let ((x value)) body))))
+(print (let ((x 20)) (bind-one (x (add x 1)) (add x 2))))
+```
+
+All three checks pass. Running this file prints `23`. The initializer
+adds 1 to the outer `x`, giving 21. The body adds 2 to the new `x`.
+At the prompt, `:load "bind-one.attl"` runs the file and makes
+`bind-one` available for further calls.
+
+Try this in a fresh shell. Each line is a separate entry.
+
+```text
+(def helper n = (add n 1))
+(define-syntax bump (syntax-rules () ((_ x) (helper x))))
+(def saved = (lambda (x) (bump x)))
+(def helper n = (add n 10))
+(bump 4)
+(define-syntax bump (syntax-rules () ((_ x) (add x 2))))
+(saved 4)
+(bump 4)
+:quit
+```
+
+The three calls give `=> 5`, `=> 5` and `=> 6`. The first `bump` keeps
+the helper it saw when defined. The function `saved` keeps the first
+expansion even after you replace `bump`. A failed entry leaves both
+values and macros as they were. Use `:names` to list them and `:reset`
+to clear them.
+
+Here is a case where checking and execution tell you different things.
+
+```lisp
+#lang attalambda
+(define-syntax guard
+  (syntax-rules () ((_ x y) (if TRUE x y))))
+(print (guard 7 (add TRUE 1)))
+```
+
+This prints `7`. All three checkers still examine the skipped branch.
+They report a conflict at `4:21`, the `TRUE` supplied to `add`. The
+report also shows the call, definition and selected rule. Replacing
+the rule with `((_ x _) x)` discards the second argument entirely.
+All three checks then pass.
+
+A unit can have at most 64 active calls, 1,048,576 units of expansion
+work and 65,536 emitted syntax nodes. A rule that calls itself forever
+reaches the depth limit. A failed expansion stops the entire entry or
+file before any of it runs. In file mode the exit status is 65.
 
 ## Small Lisp sugar
 

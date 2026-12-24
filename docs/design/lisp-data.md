@@ -1,6 +1,6 @@
 # Symbols and quotation
 
-This guide describes the `milestone-lisp-data` candidate. The
+This guide describes symbols and quotation on `main`. The
 [amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
 define the rules. The published 0.11.0 command has the
 [earlier behavior](lisp.md#compatibility-across-versions).

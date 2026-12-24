@@ -7,15 +7,24 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
-## Hygienic macros in files
+## Hygienic macros
 
-The [macro rules](design/hygienic-macros.md) apply to files on `milestone-lisp-macros`.
+The [macro rules](design/hygienic-macros.md) apply on `milestone-lisp-macros`.
 The [file tests](../tests/macro-program-test.rkt) compare handwritten
 and generated programs, including term and type capture and the exact
 order of reads. The [checking tests](../tests/macro-check-test.rkt)
 cover copied and discarded arguments, skipped branches, erasure and
 nested diagnostics. The [metadata tests](../tests/macro-data-test.rkt)
 reject forged and incomplete records.
+
+[Session tests](../tests/interactive-macros-test.rkt) cover definition-site
+bindings, redefinition, failed entries, file reloads, diagnostics and reset.
+[Cancellation tests](../tests/interactive-lifetime-test.rkt) interrupt an
+entry before it publishes its definitions. The [terminal tests](../tests/interactive_pty.py)
+exercise Tab completion for typed and loaded definitions. The
+[Linux installation tests](../tooling/test-linux-distribution.sh) read
+the macro examples directly from the [guide](../distribution/GETTING_STARTED.md.in)
+and check failure locations, type capture and all three expansion limits.
 
 ## Lisp data candidate
 

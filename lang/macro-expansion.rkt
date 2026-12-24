@@ -6,7 +6,7 @@
                   bound-id-table-set bound-id-table-ref)
          "macro-rules.rkt")
 (provide empty-scope bind-name binding-of
-         prepare-macros macro-unit-scope expand-macros)
+         prepare-macros macro-unit-scope expand-macros save-macros)
 
 ;; Binding identities are opaque. Names, including introduced names, stay
 ;; syntax objects throughout. A separate instance can hold type bindings.
@@ -17,7 +17,10 @@
   (and (identifier? id) (bound-id-table-ref scope id #f)))
 
 (struct macro-unit (scope rules [work #:mutable] [output #:mutable]))
-(struct rule (source pattern template pattern-size template-size))
+;; Entries expand in distinct phase instances. Prefabs carry only the
+;; checked pattern, template and lexical links between those instances.
+(struct rule (source pattern template pattern-size template-size) #:prefab)
+(struct saved (definition bindings) #:prefab)
 (define depth-limit 64)
 (define work-limit 1048576)
 (define output-limit 65536)
@@ -97,12 +100,39 @@
                (cons name (compile-declaration unit form name))))
   unit)
 
-(define (substitute unit definition call scope fail selected)
-  (define home (macro-unit-scope unit))
+;; Build the whole group before linking it, including forward and mutual
+;; references. Retain only names mentioned in the declaration, never
+;; another entry's budget or the session's visible-name table.
+(define (save-macros unit forms)
+  (define scope (macro-unit-scope unit))
+  (define group (make-hasheq))
+  (define entries
+    (for/list ([form (in-list forms)])
+      (define name (header form))
+      (define key (binding-of scope name))
+      (define macro (saved (hash-ref (macro-unit-rules unit) key) (make-hasheq)))
+      (hash-set! group key macro)
+      (list (syntax-e name) #f macro)))
+  (for ([form (in-list forms)] [entry (in-list entries)])
+    (define bindings (saved-bindings (caddr entry)))
+    (define (link stx)
+      (define key (binding-of scope stx))
+      (cond [key
+             (hash-set! bindings (syntax-e stx) (cons stx (hash-ref group key key)))]
+            [(syntax->list stx) => (lambda (items) (for-each link items))]))
+    (link (caddr (syntax->list form))))
+  entries)
+
+(define (substitute unit definition saved-bindings call scope fail selected)
+  (define (home id)
+    (cond [saved-bindings
+           (define link (hash-ref saved-bindings (syntax-e id) #f))
+           (and link (bound-identifier=? (car link) id) (cdr link))]
+          [else (binding-of (macro-unit-scope unit) id)]))
   (define (same-binding? literal argument)
-    (define expected (binding-of home literal))
+    (define expected (home literal))
     (define actual (binding-of scope argument))
-    (if expected (eq? expected actual)
+    (if expected (or (eq? expected actual) (and (pair? expected) (equal? expected actual)))
         (and (not actual) (eq? (syntax-e literal) (syntax-e argument)))))
   (define size (measure call (macro-unit-work unit) fail))
   (let try ([rules (cdr definition)])
@@ -125,7 +155,7 @@
        (define extended scope)
        (define (introduce id)
          (define introduced (fresh id 'add))
-         (define binding (binding-of home id))
+         (define binding (home id))
          (when binding (set! extended (bind-name extended introduced binding)))
          introduced)
        (define (emit!)
@@ -147,13 +177,23 @@
   (define (walk stx scope depth parents parent visitor)
     (define parts (syntax-e stx))
     (define head (if (pair? parts) (car parts) stx))
-    (define definition (hash-ref (macro-unit-rules unit) (binding-of scope head) #f))
+    (define key (binding-of scope head))
+    (define definition
+      (if (saved? key) (saved-definition key) (hash-ref (macro-unit-rules unit) key #f)))
     (cond
       [definition
+       ;; A saved template can come from a different file or entry.
+       ;; Keep a location in the submitting entry for the shell's source
+       ;; check, even through nested calls into still older definitions.
+       (define caller (or (syntax-property stx 'attalambda-macro-call)
+                          (and (saved? key) (datum->syntax #f 'call stx))))
+       (define (origin piece)
+         (if (saved? key) (format "~a:~a" (syntax-source piece) (point piece))
+             (point piece)))
        (define (where source)
          (string-append (or (syntax-property stx 'attalambda-macro-context) "")
-                        (format " (call ~a, definition ~a~a)" (point stx) (point (car definition))
-                                (if source (format ", rule ~a" (point source)) ""))))
+                        (format " (call ~a, definition ~a~a)" (point stx) (origin (car definition))
+                                (if source (format ", rule ~a" (origin source)) ""))))
        (define (fail message [source #f] #:piece [piece #f])
          (define context (if source (cons source parents) parents))
          (macro-error (string-append message (where source)) stx piece
@@ -166,10 +206,12 @@
            (if on-use (on-use stx (car definition) source parent pieces)
                (values #f (lambda (original output copied?) output))))
          (values id (lambda (original output copied?)
-                      (syntax-property (mark original output copied?)
-                                       'attalambda-macro-context context))))
+                      (define marked (mark original output copied?))
+                      (syntax-property
+                       (if caller (syntax-property marked 'attalambda-macro-call caller) marked)
+                       'attalambda-macro-context context))))
        (define-values (result extended source id)
-         (substitute unit definition stx scope fail selected))
+         (substitute unit definition (and (saved? key) (saved-bindings key)) stx scope fail selected))
        (walk result extended (add1 depth) (list* stx (car definition) source parents)
              id visitor)]
       [else

@@ -22,12 +22,15 @@
     [(eq? phase 'expand)
      (define expression
        (and (exn:fail:syntax? failure) (syntax-failure-expression failure)))
+     (define caller (and expression (syntax-property expression 'attalambda-macro-call)))
      (define matched
-       (and expression (same-source? (syntax-source expression) expected-source) expression))
+       (cond [(and expression (same-source? (syntax-source expression) expected-source)) expression]
+             [(and (syntax? caller) (same-source? (syntax-source caller) expected-source)) caller]
+             [else #f]))
      (source-problem
       'invalid
       (string-append "source expansion failed: "
-                     (cond [matched (syntax-failure-reason matched)]
+                     (cond [matched (syntax-failure-reason expression)]
                            [(exn:fail:syntax? failure) "source has invalid syntax"]
                            [else "unexpected underlying runtime failure"]))
       (and matched (syntax-line matched)) (and matched (syntax-column matched)))]

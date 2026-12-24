@@ -8,9 +8,9 @@ symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-mileston
 They are implemented on `main` and verified in the [Linux candidate](../../PLAN.md#phase-l7--verify-the-data-candidate).
 The [Hygienic Macros amendments](#hygienic-macros-amendments-2026-12-24)
 specify the [second milestone](../design/hygienic-macros.md).
-On `milestone-lisp-macros`, file execution and all three checkers
+On `milestone-lisp-macros`, file execution, all three file checkers and
+[interactive entries](../API.md#hygienic-macros), including `:load`,
 use the [same expander](../../ARCHITECTURE.md#private-macro-expansion).
-Interactive support is planned for [M5](../../PLAN.md#phase-m5--use-macros-interactively-and-prepare-the-candidate).
 Modules remain a proposal.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated

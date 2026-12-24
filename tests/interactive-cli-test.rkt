@@ -50,6 +50,24 @@
         (string->bytes/utf-8 (string-append (cadr matched) "\n")))
    #"=> 2\n=> 11\n"))
 
+(test-case "macro redefinition, diagnostics, command status and recovery share the public shell"
+  (define result
+    (run '("--repl" "--no-history")
+         (bytes-append
+          #":help\n(def helper n = (add n 1))\n"
+          #"(define-syntax bump (syntax-rules () ((_ x) (helper x))))\n"
+          #"(def saved = (lambda (x) (bump x)))\n(def helper n = (add n 10))\n(bump 4)\n"
+          #"(define-syntax bump (syntax-rules () ((_ x) (add x 2))))\n(saved 4)\n(bump 4)\n"
+          #"(define-syntax bump (syntax-rules () ((_ x x) 1)))\n"
+          #"(stdout \"skip\") (bump 1 2)\n(bump 4)\n:names\n:quit\n")))
+  (check-equal? (command-result-status result) 1 (result-diagnostic result))
+  (check-equal? (command-result-stdout result) #"=> 5\n=> 5\n=> 6\n=> 6\n")
+  (define err (command-result-stderr result))
+  (check-regexp-match #rx#"define-syntax twice .*syntax-rules" err)
+  (check-regexp-match #rx#"duplicate pattern variable" err)
+  (check-regexp-match #rx#"no matching macro rule" err)
+  (check-regexp-match #rx#"User definitions:\n  bump\n  helper\n  saved\n" err))
+
 (test-case "plain commands list lazy metadata, load standalone definitions, reset and quit"
   (define directory (make-temporary-file "attalambda-cli-load-~a" 'directory))
   (dynamic-wind

@@ -445,31 +445,33 @@
      ((require (only-in syntax/id-table make-immutable-bound-id-table
                         bound-id-table-set bound-id-table-ref)
                "macro-rules.rkt"))
-     (provide empty-scope bind-name binding-of
-              prepare-macros macro-unit-scope expand-macros)
+     (provide empty-scope bind-name binding-of prepare-macros macro-unit-scope expand-macros save-macros)
      (+ - ... <= = => > >= _ actual add add1 and argument atom
-      attalambda-macro-context base bind-name binding binding-of bound-id-table-ref
-      bound-id-table-set caddr cadr call candidate capture captures car cddr cdr
-      char->integer char? charge! child compile-declaration compile-rule compiled
-      cond cons context copied? cost define define-values definition depth
-      depth-limit else emit! empty-scope env eq? equal? exact? expand-macros
-      expected expression extended fail for for-each for/fold for/list form format
-      forms fresh gensym hash-has-key? hash-ref hash-set! head header home id
-      identifier? identity ids if in-list initial inner introduce introduced item
-      items key lambda length let list* literal literals macro-error macro-unit
-      macro-unit-output macro-unit-rules macro-unit-scope macro-unit-work
-      make-hasheq make-immutable-bound-id-table make-syntax-introducer map mark
+      attalambda-macro-call attalambda-macro-context base bind-name binding
+      binding-of bindings bound-id-table-ref bound-id-table-set bound-identifier=?
+      caddr cadr call caller candidate capture captures car cddr cdr char->integer
+      char? charge! child compile-declaration compile-rule compiled cond cons
+      context copied? cost datum->syntax define define-values definition depth
+      depth-limit else emit! empty-scope entries entry env eq? equal? exact?
+      expand-macros expected expression extended fail for for-each for/fold
+      for/list form format forms fresh gensym group hash-has-key? hash-ref
+      hash-set! head header home id identifier? identity ids if in-list initial
+      inner introduce introduced item items key lambda length let link list list*
+      literal literals macro macro-error macro-unit macro-unit-output
+      macro-unit-rules macro-unit-scope macro-unit-work make-hasheq
+      make-immutable-bound-id-table make-syntax-introducer map mark marked
       match-rule measure member memq message name names next not null? on-use
-      only-in or original output output-limit pair pair? parent parents part parts
-      pattern pattern-size piece pieces point prepare-macros provide quote
+      only-in or origin original output output-limit pair pair? parent parents part
+      parts pattern pattern-size piece pieces point prepare-macros provide quote
       rational? remaining replacement require result reverse rule rule-fail
       rule-pattern rule-pattern-size rule-source rule-template rule-template-size
-      rules same-binding? scope seen selected set! set-macro-unit-output!
-      set-macro-unit-work! size source spelling string-append string? struct stx
-      sub1 substitute substitute-rule symbol->string syntax->list syntax-column
-      syntax-e syntax-line syntax-property syntax/id-table template template-size
-      try unit unless values visit visitor void walk when where work work-limit
-      zero?))
+      rules same-binding? save-macros saved saved-bindings saved-definition saved?
+      scope seen selected set! set-macro-unit-output! set-macro-unit-work! size
+      source spelling string-append string? struct stx sub1 substitute
+      substitute-rule symbol->string syntax->list syntax-column syntax-e
+      syntax-line syntax-property syntax-source syntax/id-table template
+      template-size try unit unless values visit visitor void walk when where work
+      work-limit zero?))
     (macro-data
      "lang/macro-data.rkt"
      ((require (only-in "macro-rules.rkt" compile-rule match-rule)
@@ -512,36 +514,39 @@
                "macro-data.rkt" "macro-expansion.rkt" "static-source.rkt"
                "static-data.rkt"))
      (provide macro-declarations? prepare-macro-forms condition-key
-              prepared-forms prepared-definitions prepared-attach)
-     (= add add1 analysis analysis-request-key analysis-result-key and append arg
-      args assq at atom attach attalambda-duplicate attalambda-interaction
-      attalambda-macro-context attalambda-macro-error attalambda-recursion base
-      bind-name bind-parameter bind-parameters binder binding binding-of bindings
-      body cadddr caddr cadr call car cddr cdr clause cond condition condition-key
-      cons copied? copies count datum datum->syntax declaration-head? declarations
-      def define define-values definition-parts definition? definitions descend
-      drop-right else emitted empty-scope env eq? error expand-macros expand-term
-      expanded expanded-definitions expansion-site expansion-site-serial
-      expansion-site? filter finish for for-each for/fold for/hasheq for/list
-      for/or forall form form? forms free-identifier=? gensym hash-has-key?
-      hash-ref hash-set! head home id identifier? if in-hash-values in-list init
-      inner input invalid item items key keyword kind lambda last length let list
+              prepared-forms prepared-definitions prepared-attach prepared-macros prepared-imports)
+     (= add add1 alias aliases analysis analysis-request-key analysis-result-key
+      and append arg args assq at atom attach attalambda-duplicate
+      attalambda-interaction attalambda-macro-call attalambda-macro-context
+      attalambda-macro-error attalambda-macros attalambda-recursion base bind-name
+      bind-parameter bind-parameters binder binding binding-of bindings body cadddr
+      caddr cadr call car cddr cdr clause cond condition condition-key cons context
+      copied? copies count datum datum->syntax declaration-head? declaration?
+      declarations declaring? def define define-values definition-parts definition?
+      definitions descend drop-right else emitted empty-scope env eq? equal? error
+      expand-macros expand-term expanded expanded-definitions expansion-site
+      expansion-site-serial expansion-site? filter finish for for-each for/fold
+      for/hasheq for/list for/or forall form form? forms free-identifier=? gensym
+      hash hash-has-key? hash-ref hash-set hash-set! head home id identifier? if
+      imported imports in-hash in-hash-values in-list inherited init inner input
+      interaction invalid item items key keyword kind lambda last length let list
       location location-key macro-capture macro-declaration macro-declarations?
-      macro-unit-scope macro-use macro-view make-hasheq make-syntax-introducer map
-      mark marker metadata module-begin name next not only-in or original ormap
-      output pair pair? param parameter-name params parent part parts piece pieces
-      preceding prepare-macro-forms prepare-macros prepared prepared-attach
-      prepared-definitions prepared-forms previous provide quasiquote quote
-      racket/list raise-syntax-error read-type read-type-binder rebuild rec record
-      reference reject-properties require resolve-type result retained reverse rule
-      scope seen sequence serial set! site source source-location-column
-      source-location-line source-location-position source-location-source
-      source-location-span special? splice-value splice? static-source
-      string->symbol string->uninterned-symbol struct stx sugar symbol->string
-      syntax->list syntax-bindings syntax-e syntax-property syntax? target test
-      type type-apply type-binder type-lambda types unit unless unquote
-      unquote-splicing uses value values values-by-form view visit visitor walk
-      walk-quotation when))
+      macro-unit-scope macro-use macro-view macros make-hasheq
+      make-syntax-introducer map mark marker metadata module-begin name next not
+      only-in or original ormap output pair pair? param parameter-name params
+      parent part parts piece pieces preceding prepare-macro-forms prepare-macros
+      prepared prepared-attach prepared-definitions prepared-forms prepared-imports
+      prepared-macros previous provide quasiquote quote racket/list
+      raise-syntax-error read-type read-type-binder rebuild rec record reference
+      reject-properties require resolve-type result retained reverse rule
+      save-macros scope seen sequence serial set! site source
+      source-location-column source-location-line source-location-position
+      source-location-source source-location-span special? splice-value splice?
+      static-source string->symbol string->uninterned-symbol struct stx sugar
+      symbol->string syntax->list syntax-bindings syntax-e syntax-property syntax?
+      target term-id test type type-apply type-binder type-lambda types unit unless
+      unquote unquote-splicing uses value values values-by-form view visit visitor
+      walk walk-quotation when))
     (static-types
      "runner/static/types.rkt"
      ((require racket/list))

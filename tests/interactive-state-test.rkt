@@ -59,7 +59,7 @@
      (define expected-public
        (sort (remove-duplicates
               (filter (lambda (name) (not (memq name '(#%app #%datum #%module-begin #%top))))
-                      (append (map car (cdr (assoc 0 values)))
+                      (append '(define-syntax syntax-rules) (map car (cdr (assoc 0 values)))
                               (map car (cdr (assoc 0 syntax))))))
              symbol<?))
      (check-equal? (session-completion-names current) expected-public)

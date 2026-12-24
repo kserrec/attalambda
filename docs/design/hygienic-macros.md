@@ -2,11 +2,9 @@
 
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
-[M4](../../PLAN.md#phase-m4--check-and-run-user-defined-macros) uses
-the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
-for file execution and all three checkers on `milestone-lisp-macros`.
-[Interactive use](../../PLAN.md#phase-m5--use-macros-interactively-and-prepare-the-candidate)
-is planned for M5. The released command remains 0.11.0.
+On `milestone-lisp-macros`, the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
+serves file execution, all three file checkers and [interactive use](../API.md#hygienic-macros),
+including `:load`. The published 0.11.0 command predates macros.
 
 ## Read a rule
 
@@ -532,7 +530,7 @@ same refusal to demand a skipped suffix and the same Result Err behavior
 as in [the data tests](lisp-data.md#demand-and-failures).
 
 Each shell entry sees a snapshot of previous term and macro bindings.
-Commit both together only after the entire entry succeeds. A later
+Both are published only after the entire entry succeeds. A later
 definition may replace a macro with a value or vice versa for future
 entries. Already expanded terms and closures keep their original
 bindings. A saved macro keeps its definition-site helper and macro
@@ -559,12 +557,12 @@ ends that transcript with status 1. A failed complete entry containing
 an earlier `stdout` and a later invalid expansion performs no output.
 Retain ordinary history, input, cancellation and recovery rules.
 
-Include declared macro names once in `:names` and completion. Include
-`define-syntax` and `syntax-rules` in help and completion. Template
+Each declared macro name appears once in `:names` and completion.
+Help and completion include `define-syntax` and `syntax-rules`. Template
 locals never appear. `:load` expands against the public language and
-the file's own bindings only. Publish the resulting names together
+the file's own bindings only. It publishes the resulting names together
 on success. Reloading creates a new snapshot. `:reset` discards all
-user bindings including macros. No new shell command or import path.
+user bindings including macros.
 
 ## Baseline for implementation
 
@@ -614,8 +612,8 @@ In a fresh transcript define the first increment above and enter
 and reset.
 
 The original [macro program](lisp.md#2-give-a-call-a-meaning) gave
-status 65 at 3:1 in all five file modes because `define-syntax` is
-currently unbound. Its acceptance, the new expansion accounting and
-the interactive macro behavior above are targets for the following
-phases. Keep the [earlier data and checker comparisons](lisp.md#acceptance-matrix)
-alongside these controls.
+status 65 at 3:1 in all five file modes because `define-syntax` was
+unbound on that baseline. On the macro branch the same file prints
+`7` and passes all three checkers. The [acceptance tests](../ACCEPTANCE.md#hygienic-macros)
+also cover interactive use and expansion accounting alongside the
+[earlier data and checker comparisons](lisp.md#acceptance-matrix).

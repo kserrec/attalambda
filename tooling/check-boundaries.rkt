@@ -356,7 +356,8 @@
   `((require
      (for-syntax racket/base "static-data.rkt" "static-source.rkt"
                  (only-in "macro-source.rkt" macro-declarations? prepare-macro-forms condition-key
-                          prepared-forms prepared-definitions prepared-attach))
+                          prepared-forms prepared-definitions prepared-attach
+                          prepared-macros prepared-imports))
      (only-in racket/base (void language-discard))
      (only-in "../macros/macros.rkt" def (lambda-let language-unary-let))
      (only-in "../core/fix.rkt" (raw-fix language-fix))
@@ -671,6 +672,8 @@
       language-dependencies language-collect-definitions language-check-definitions imported retained
       macro-declarations? prepare-macro-forms condition-key original-forms macros? expansion syntax-bindings
       prepared-forms prepared-definitions prepared-attach original-definitions
+      prepared-macros prepared-imports prior declaring? published for/list in-list syntax? pair?
+      attalambda-macros
       interaction attalambda-interaction imports binding datum->syntax let*
       import-form export-form unsyntax-splicing results result result-names values
       language-sugar-expression language-unary-let language-list language-cond
@@ -1847,7 +1850,7 @@
     source-problem-reason source-problem? srcloc-column srcloc-line srcloc-source string
     string-append string-length string? symbol->string symbol? syntax-column
     syntax-failure-expression syntax-failure-reason syntax-line syntax-source text
-    with-handlers zl zp))
+    with-handlers zl zp caller syntax? syntax-property attalambda-macro-call))
 
 (define (diagnostics-violations path info project-root)
   (define forms (module-info-forms info))
@@ -1866,6 +1869,16 @@
    (if (and (equal? (filter-map top-level-binding-name forms)
                     '(same-source? failure->source-problem diagnostic-fragment format-user-name
                                    format-source-problem call-with-render-diagnostics))
+            (= (datum-occurrence-count
+                '(define caller (and expression (syntax-property expression 'attalambda-macro-call)))
+                forms) 1)
+            (= (datum-occurrence-count
+                '(define matched
+                   (cond [(and expression (same-source? (syntax-source expression) expected-source)) expression]
+                         [(and (syntax? caller) (same-source? (syntax-source caller) expected-source)) caller]
+                         [else #f]))
+                forms) 1)
+            (= (count (lambda (name) (eq? name 'syntax-property)) symbols) 1)
             (= (datum-occurrence-count
                 '(define (call-with-render-diagnostics action)
                    (with-handlers ([exn:fail? (lambda (failure)
@@ -1967,6 +1980,8 @@
 (define session-vocabulary
   '(#%module-begin _ and assoc attalambda-interaction body car cdr checked-entry
     checked-entry-module-name checked-entry-result-names close-session complete cons
+    macros or cadddr syntax->list attalambda-macros with-macros binding checked-entry-macros
+    contextual word string->symbol
     consume current current-custodian current-namespace custodian custodian-shutdown-all
     datum->syntax define define-runtime-module-path-index define-values definitions demand-entry
     dynamic-require empty entry eval exn? expand expanded exports failure file filter for
@@ -2028,7 +2043,10 @@
            (if (memq (car item) '(#%app #%datum #%module-begin #%top))
                visible
                (hash-set visible (car item) #t))))
-       (sort (hash-keys names) symbol<?))))
+       (define contextual
+         (for/fold ([visible names]) ([word (in-list '("define-syntax" "syntax-rules"))])
+           (hash-set visible (string->symbol word) #t)))
+       (sort (hash-keys contextual) symbol<?))))
 
 (define expected-session-reset
   '(define (reset-session! current)
@@ -2057,12 +2075,13 @@
      (define result-names (map (lambda (_) (gensym 'result)) forms))
      (define body
        (syntax-property (datum->syntax #f (cons '#%module-begin forms))
-                        'attalambda-interaction (list imports result-names)))
+                        'attalambda-interaction (list imports result-names name)))
      (define module-source
        (datum->syntax #f `(module ,name ,language-reference ,body)))
      (parameterize ([current-namespace (session-namespace current)])
        (on-phase 'expand)
        (define expanded (expand module-source))
+       (define macros (or (syntax-property (cadddr (syntax->list expanded)) 'attalambda-macros) '()))
        (on-phase 'evaluate)
        (eval expanded)
        (define path `(quote ,name))
@@ -2072,7 +2091,8 @@
        (dynamic-require path #f)
        (checked-entry name
                       (filter (lambda (name) (not (memq name result-names))) names)
-                      (filter (lambda (name) (memq name names)) result-names)))))
+                      (filter (lambda (name) (memq name names)) result-names)
+                      macros))))
 
 (define expected-session-publication
   '(define (evaluate-entry current parsed [consume void]
@@ -2089,8 +2109,12 @@
                        [current-error-port (session-error current)]
                        [exit-handler (lambda (status) (raise (session-exit status)))])
           (define entry (prepare-entry current parsed imports #:on-phase on-phase))
-          (define candidate
+          (define with-macros
             (for/fold ([bindings (session-bindings current)])
+                      ([binding (in-list (checked-entry-macros entry))])
+              (hash-set bindings (car binding) binding)))
+          (define candidate
+            (for/fold ([bindings with-macros])
                       ([name (in-list (checked-entry-definitions entry))])
               (hash-set bindings name (list name (checked-entry-module-name entry) name))))
           (demand-entry current entry consume)
@@ -2148,7 +2172,7 @@
             (equal? (filter (lambda (form) (and (pair? form) (eq? (car form) 'struct))) forms)
                      '((struct session ([namespace #:mutable] [custodian #:mutable] input output error
                                         [bindings #:mutable]) #:transparent)
-                       (struct checked-entry (module-name definitions result-names) #:transparent)
+                       (struct checked-entry (module-name definitions result-names macros) #:transparent)
                        (struct session-exit (status) #:transparent)))
             (member expected-session-bootstrap forms)
             (= (datum-occurrence-count expected-session-bootstrap forms) 1)
@@ -2165,7 +2189,7 @@
                                set-session-bindings! parameterize-break hash-set
                                namespace-attach-module-declaration module-path-index-resolve
                                variable-reference->namespace resolved-module-path-name set!)]
-              [expected '(1 2 2 1 2 1 3 5 3 3 2 2 1 1 1 2)]
+              [expected '(1 2 2 2 2 1 3 5 3 3 4 2 1 1 1 2)]
               #:unless (= (count (lambda (name) (eq? name operation)) symbols) expected))
      (violation path 'invalid-session-operation operation))
    (for/list ([call '((dynamic-require language-reference #f)
