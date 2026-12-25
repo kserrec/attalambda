@@ -8,9 +8,11 @@ The [System Fω checker](docs/design/system-f-omega.md) is available on
 enabled the grammar and `--check=system-f-omega` together.
 [Phase O6](#phase-o6--teach-and-prepare-the-executable-candidate)
 added the four-system comparison and prepared the installation checks.
-[Phase O7](#phase-o7--verify-the-system-f-omega-candidate) is next.
-It will build the Linux candidate from the clean O6 commit and verify
-it before and after relocation.
+[Phase O7](#phase-o7--verify-the-system-f-omega-candidate) verified
+the Linux x86-64 candidate from `7fe8c9e` before and after relocation.
+The milestone is complete on its branch. Merging, releasing and
+updating the website require separate approval. The next proposed
+milestone is [practical Lisp programs](#after-the-lisp-foundations).
 The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
@@ -60,9 +62,9 @@ for the first three milestones.
 
 These numbers describe the proposed order in this roadmap. Historical
 milestone numbers and released versions stay as recorded below.
-The first three milestones give the language its Lisp foundations. Resume
-type theory with System Fω, then return to practical programming and
-learning tools. The later entries are [proposals to develop](#after-the-lisp-foundations),
+The first three milestones give the language its Lisp foundations.
+System Fω adds the fourth checker. Practical programming and learning
+tools come next. The later entries are [proposals to develop](#after-the-lisp-foundations),
 with no assigned versions. The [project direction](#direction) still sets
 the priorities.
 
@@ -1192,13 +1194,57 @@ No archive was built or published in O6.
 
 #### Phase O7 — Verify the System F Omega candidate
 
-- [ ] 1. Follow [candidate verification](#candidate-verification) from
+- [x] 1. Follow [candidate verification](#candidate-verification) from
   the O6 commit. Check the clean manifest, Linux archive checksum,
   examples, terminal tests and parity before and after relocation.
   Compare all four modes, malformed inputs and unchecked execution.
-- [ ] 2. Record the source revision, counts, checksum and limitations.
+- [x] 2. Record the source revision, counts, checksum and limitations.
   Repeat preparation for any corrected input. Leave merging, release
   and website publication for separate authorization.
+
+**O7 verification, 2026-12-25 UTC.** Built the Linux x86-64 candidate
+with corrected Racket CS 9.3 from a clean checkout of O6,
+`7fe8c9e3b36f5012d2d28ac32fb511fc03ae6dd4`. The manifest confirms
+that commit and a clean tree. The 20,455,650-byte archive passed
+`sha256sum -c SHA256SUMS` with digest
+`de40d90d89cabd1235a84005c17de94e701c78cc032f80fc7f8b4806464b842f`.
+The filename, version string and standard manifest label still use the
+0.11.0 release conventions. This candidate is unpublished. The
+[public download](docs/releases/0.11.0.md) has a different checksum.
+
+The [installation checks](tooling/test-linux-distribution.sh) passed on
+Ubuntu 24.04 with no system Racket or raco, before and after relocation.
+Each path passed 26 terminal tests, the installed guide, all four
+checkers, the program input and snapshot transcripts and the shell
+examples. The five bundled files matched their source bytes.
+
+Compared **451 cases and 2,520 invocations per path** across the source
+launcher, initial installation and relocated installation. Standard
+output, diagnostics and exit statuses matched byte for byte. Each path
+included 409 unchecked file or program runs, 36 shell sessions and 415
+checks under each of the four selectors and plain `--check`. The default
+matched HM throughout. There were 1,825 completed reports and 300
+invalid-source rejections across execution and checking.
+
+- All 1,519 previous invocations matched the reviewed build from
+  `ed62889`. Adding Fω to the same inputs reproduced the 256 System F
+  reports apart from the system name and all 44 invalid-source results.
+- Repeated the 56 O1 cases and all 15 [design cases](docs/design/system-f-omega.md#acceptance-cases)
+  as files, with the design cases also checked and run as programs.
+  Covered type reduction, data restrictions exposed by specialization,
+  malformed kinds and recovery after a failed shell entry.
+- Two clients chose `List` and `Option` from one shared definition or
+  imported macro in both library orders. Fω identified the client with
+  the bad callback or kind. Running the bad callback still produced
+  `[FALSE][TRUE]` in the file and shell tests.
+
+The [L7 exclusions](#phase-l7--verify-the-data-candidate) still apply.
+Verification covers Linux x86-64. No build or test input changed.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 132 files
+(27,854 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check. Verified local documentation links and
+specification hashes. This commit records the results in the plan only.
 
 ### Verification for each phase
 
@@ -1270,8 +1316,8 @@ Plan each later milestone in phases before implementation. Start with a
 pair of programs that isolates one rule, specify its relationship to the
 current modes and give a runnable example where the rule makes a difference.
 
-- **4. System Fω.** Follow the [active plan](#system-f-omega) and
-  the [comparison with System F](docs/design/system-f-omega.md).
+- **4. System Fω.** [Verified on the milestone branch](#phase-o7--verify-the-system-f-omega-candidate).
+  See the [comparison with System F](docs/design/system-f-omega.md).
 - **5. Practical Lisp.** Write a command-line utility and an interpreter
   for a tiny expression language over quoted data. Reuse libraries,
   measure resource costs and document what remains awkward. Add library
