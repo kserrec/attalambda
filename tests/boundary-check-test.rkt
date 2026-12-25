@@ -177,6 +177,14 @@
     (history "runner/history.rkt")
     (package-info "info.rkt")))
 
+(define expected-applications
+  '("hello.attl"
+    "stdout.attl"
+    "file-round-trip.attl"
+    "http-server.attl"
+    "foundations.attl"
+    "lambda-terms.attl"))
+
 (define (temporary-project procedure)
   ;; The fixture has its own examples and deliberately invalid modules. A
   ;; concurrent inventory of the real checkout must never discover them.
@@ -196,11 +204,7 @@
         (define relative (cadr entry))
         (copy-file (build-path project-root relative) (build-path root relative)))
       (copy-file (build-path project-root "VERSION") (build-path root "VERSION"))
-      (for ([name (in-list '("hello.attl"
-                             "stdout.attl"
-                             "file-round-trip.attl"
-                             "http-server.attl"
-                             "foundations.attl"))])
+      (for ([name (in-list expected-applications)])
         (copy-file (build-path project-root "examples" name)
                    (build-path root "examples" name)))
       (write-datum
@@ -300,11 +304,13 @@
                    '(unknown-boundary-class)))))
 
 (check-equal?
- (count (lambda (classification)
-          (eq? (source-classification-class classification)
-               'application))
-        project-classifications)
- 5)
+ (sort (for/list ([item (in-list project-classifications)]
+                  #:when (eq? (source-classification-class item) 'application))
+         (source-classification-path item))
+       path<?)
+ (sort (for/list ([name (in-list expected-applications)])
+         (normalized (build-path project-root "examples" name)))
+       path<?))
 
 (check-equal?
  (count (lambda (classification)
@@ -361,6 +367,18 @@
    (delete-file nonlanguage-application)
 
    ;; The official application inventory is exact and uses only `.attl`.
+   (define terms (build-path root "examples" "lambda-terms.attl"))
+   (define renamed-terms (build-path root "examples" "renamed-terms.attl"))
+   (rename-file-or-directory terms renamed-terms)
+   (define renamed-findings (kinds (project-boundary-violations root)))
+   (check-not-false (member 'missing-canonical-application renamed-findings))
+   (check-not-false (member 'unknown-application-source renamed-findings))
+   (write-exact-bytes terms #"#lang racket/base\n")
+   (check-equal? (kinds (file-boundary-violations terms 'application root))
+                 '(unexpected-application-language))
+   (delete-file terms)
+   (rename-file-or-directory renamed-terms terms)
+
    (define unknown-application
      (build-path root "examples" "unknown.attl"))
    (write-exact-bytes

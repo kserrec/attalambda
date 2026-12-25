@@ -166,6 +166,16 @@
        (parameterize ([current-directory working-directory])
          (for ([file (in-list files)]) (apply write-module file)))
        (cons "--program" (map car files)))
+     ;; Import the staged library from an entry outside the installation.
+     (define inspect-args
+       (stage '(("inspect.attl"
+                 "(module inspect (import (lambda-terms inspect-term)) (export)
+                    (print (inspect-term '(lambda (x) x)))
+                    (print (inspect-term '(print 7)))
+                    (print (inspect-term '(u ()))))"))))
+     (define terms (build-path package-source "examples" "lambda-terms.attl"))
+     (check-equal? (installed (append inspect-args (list (path->string terms))) 0)
+                   #"SYMBOL(\"closed\")[SYMBOL(\"free\"), SYMBOL(\"print\")][SYMBOL(\"invalid\"), [2]]")
      (define args (stage example-files))
      (check-equal? (installed args 0) #"[7, 8]")
      (define default (installed (cons "--check" args) 0))

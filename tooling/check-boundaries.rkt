@@ -16,7 +16,7 @@
 ;;   readers/             host observation only; no effects or upward imports
 ;;   tests/, tooling/     host-enabled support code, never production imports
 ;;   runner/attalambda.rkt       closed command/path/module-loading scaffolding
-;;   examples/*.attl       exact standalone applications, tested end to end
+;;   examples/*.attl      exact standalone and program module inventory
 ;;   info.rkt             exact single-collection package metadata
 
 (require racket/file
@@ -2996,7 +2996,8 @@
     "stdout.attl"
     "file-round-trip.attl"
     "http-server.attl"
-    "foundations.attl"))
+    "foundations.attl"
+    "lambda-terms.attl"))
 
 (define (application-inventory-violations project-root)
   (define directory

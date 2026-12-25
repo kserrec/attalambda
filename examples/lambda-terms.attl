@@ -1,0 +1,82 @@
+#lang attalambda
+
+(module lambda-terms
+  (import)
+  (export term-case inspect-term)
+
+  ; Inspect only the outer form. Each caller decides which children to visit.
+  (def singleton xs accept reject =
+    (list-case xs
+      (lambda (item rest) (if (is-nil rest) (accept item) reject))
+      reject))
+
+  (def exactly-two xs accept reject =
+    (list-case xs
+      (lambda (first rest) (singleton rest (accept first) reject))
+      reject))
+
+  (def lambda-marker? value =
+    (if (is-symbol value) (symbol-eq value 'lambda) FALSE))
+
+  (def binder-case abstraction malformed binder body =
+    (let ((bad-binder (malformed '(2)))
+          (bad-name (malformed '(2 1))))
+      (if (is-list binder)
+          (singleton binder
+            (lambda (name)
+              (cond ((not (is-symbol name)) bad-name)
+                    ((symbol-eq name 'lambda) bad-name)
+                    (else (abstraction name body))))
+            bad-binder)
+          bad-binder)))
+
+  (def term-case datum variable literal abstraction application malformed =
+    (let ((bad-form (malformed NIL)))
+      (cond
+        ((is-list datum)
+         (list-case datum
+           (lambda (first rest)
+             (if (lambda-marker? first)
+                 (exactly-two rest (binder-case abstraction malformed) bad-form)
+                 (singleton rest (application first) bad-form)))
+           bad-form))
+        ((lambda-marker? datum) bad-form)
+        ((is-symbol datum) (variable datum))
+        (else (literal datum)))))
+
+  ; Only visit the operand when the operator passed this check.
+  (def first-problem left right = (if (is-some left) left right))
+  (def no-problem ignored = NONE)
+
+  ; Keep the newest position at the front. Only a failure needs a path
+  ; in source order, followed by the position inside the malformed form.
+  (rec syntax-problem term path =
+    (term-case term
+      no-problem
+      no-problem
+      (lambda (name body) (syntax-problem body (cons 3 path)))
+      (lambda (f x)
+        (first-problem (syntax-problem f (cons 1 path))
+                       (syntax-problem x (cons 2 path))))
+      (lambda (local) (some (append (reverse path) local)))))
+
+  ; Extend the scope of the body only. Both sides of an application
+  ; inherit the same incoming scope.
+  (def bind prior name query =
+    (if (symbol-eq name query) TRUE (prior query)))
+
+  (rec free-name term bound? =
+    (term-case term
+      (lambda (name) (if (bound? name) NONE (some name)))
+      no-problem
+      (lambda (name body) (free-name body (bind bound? name)))
+      (lambda (f x) (first-problem (free-name f bound?) (free-name x bound?)))
+      no-problem))
+
+  ; A malformed term takes priority over an earlier free name.
+  (def inspect-term term =
+    (option-case (syntax-problem term NIL)
+      (lambda (path) (list 'invalid path))
+      (option-case (free-name term (lambda (name) FALSE))
+        (lambda (name) (list 'free name))
+        'closed))))

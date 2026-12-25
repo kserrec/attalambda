@@ -161,7 +161,8 @@
     "stdout.attl"
     "file-round-trip.attl"
     "http-server.attl"
-    "foundations.attl"))
+    "foundations.attl"
+    "lambda-terms.attl"))
 
 (define (regular-file-path? path)
   (with-handlers ([exn:fail? (lambda (failure) #f)])

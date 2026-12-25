@@ -2,9 +2,10 @@
 
 ## Current work
 
-**Next is [I2 — Recognize terms and resolve names](#phase-i2--recognize-terms-and-resolve-names)**
-on `milestone-practical-lisp`. [I1](#phase-i1--define-the-experiment)
-verified the building blocks for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
+**Next is [I3 — Evaluate with lexical scope and sharing](#phase-i3--evaluate-with-lexical-scope-and-sharing)**
+on `milestone-practical-lisp`. [I2](#phase-i2--recognize-terms-and-resolve-names)
+added the [scope checker](docs/design/practical-lisp.md#try-the-scope-checker)
+for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
 The interpreter and command-line utility are planned. Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
@@ -1345,7 +1346,7 @@ publication and website work remain separate decisions.
 
 ### Lisp milestone 5 — Practical Lisp programs
 
-**I1 verified the [building blocks](docs/design/practical-lisp.md#experiments-on-the-existing-language).**
+**I2 completed the [shared term library](examples/lambda-terms.attl).**
 Build two ordinary `#lang attalambda` programs from public modules. One runs a
 small lambda calculus. The other reads terms and reports unbound names
 without running them. Share the code that understands binding. The
@@ -1493,18 +1494,17 @@ The full rerun of `./run-all-tests.sh` on corrected Racket CS 9.3
 passed in 36m41s with 132 test files, 27,874 reported Racket tests,
 50 terminal tests, purity over 41 production files and a passing
 boundary check. The four complete listings match the measured files.
-Only this plan and the design document changed. Next is
-[I2](#phase-i2--recognize-terms-and-resolve-names).
+Only this plan and the design document changed in I1.
 
 #### Phase I2 — Recognize terms and resolve names
 
-- [ ] 1. Create `examples/lambda-terms.attl`. Export `term-case` to
+- [x] 1. Create [lambda-terms.attl](examples/lambda-terms.attl). Export `term-case` to
   inspect **one level** of a datum. Select a handler for a variable,
   literal, abstraction, application or malformed form. Pass the children
   as data. Share the shape rules. Give syntax checking, scope checking
   and evaluation independent `rec` definitions so each walk controls
   which children it visits.
-- [ ] 2. Check syntax first. A List headed by `lambda` must have exactly
+- [x] 2. Check syntax first. A List headed by `lambda` must have exactly
   three elements and a singleton binder List containing a Symbol other
   than `lambda`. Every other term List must have two elements. Reject
   bare `lambda`. Visit parents before children and siblings left to
@@ -1512,7 +1512,7 @@ Only this plan and the design document changed. Next is
   in the original Lists from one, including `lambda` and the binder List.
   Blame the whole List for wrong length. Build paths from the root
   without repeatedly copying prefixes.
-- [ ] 3. Export `inspect-term`. Return the syntax diagnosis if present.
+- [x] 3. Export `inspect-term`. Return the syntax diagnosis if present.
   Otherwise inspect both sides of applications and descend under every
   lambda with its binder in scope. Return `(free name)` for the first
   unbound occurrence in source order, or the Symbol `closed`. Use
@@ -1532,13 +1532,37 @@ Only this plan and the design document changed. Next is
   | `((lambda (x) x) x)` | `(free x)` | The left binder has no scope on the right. |
   | `((lambda (print) print) 42)` | `closed` | Only the guest binder supplies `print`. |
 
-- [ ] 4. As each source file is added, register exactly its name in the
+- [x] 4. As each source file is added, register exactly its name in the
   [application inventory](tooling/check-boundaries.rkt), [inventory fixtures](tests/boundary-check-test.rkt)
   and [fresh installation helper](tests/helpers/fresh-language.rkt).
   Preserve the five standalone examples and their tests. Run module
   files as a closed program with an entry, using temporary clients
   until each real entry exists. Test missing and unexpected files
   and keep the existing path and language checks.
+
+**I2 evidence, 2026-12-25 UTC.** The [scope checker](docs/design/practical-lisp.md#try-the-scope-checker)
+runs as a public AttaLambda library. [Focused tests](tests/lambda-terms-test.rkt)
+cover one-level dispatch, partial application, lazy handlers, malformed
+paths, scope and exact Symbol comparison. All 154 boundary tests and
+327 runner tests passed, including a temporary entry using the library
+with a fresh installation. The source inventory now checks exact
+application paths. The five standalone examples and archive lists
+are unchanged.
+
+The source launcher from `7ca7c1f` and reviewed Linux build from
+`d3b10b7` ran the same new module supplied as a file. Both agreed
+on stdout, stderr and status for three client programs run unchecked,
+under each of the four systems and with plain `--check`. Default
+checking matched HM. The [two quotations](docs/design/practical-lisp.md#try-the-scope-checker)
+produced the same free name with different explicit checker verdicts.
+Both launchers also passed 94 generated cases covering nested error
+paths, shadowing and scopes up to 32 binders deep. Each rejected
+imports of four private helpers before producing program output.
+
+The full `./run-all-tests.sh` run on corrected Racket CS 9.3 passed
+in 33m05s with 133 test files, 27,881 reported Racket tests, 50
+terminal tests, purity over 41 production files and a passing boundary
+check. The evaluator and demo belong to [I3](#phase-i3--evaluate-with-lexical-scope-and-sharing).
 
 #### Phase I3 — Evaluate with lexical scope and sharing
 

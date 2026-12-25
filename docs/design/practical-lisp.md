@@ -1,13 +1,50 @@
 # A lambda calculus in AttaLambda
 
 [Practical Lisp programs](../../PLAN.md#lisp-milestone-5--practical-lisp-programs)
-starts with two questions. Which binding supplies a name? When do we
-need its value? A scope checker will answer the first without running
+starts with two questions. Does every name have a binding? When do we
+need its value? The scope checker answers the first without running
 the expression. A small interpreter will answer both.
 
-**Design for I2–I6.** The five modules below are planned. The
-[language](../API.md) already provides the building blocks. The
-published 0.11.0 command predates quotation and modules.
+**Available on `milestone-practical-lisp` after I2.** The
+[term library](../../examples/lambda-terms.attl) recognizes the syntax
+and checks scope. The interpreter, demo, line parser and command-line
+utility are planned. The published 0.11.0 command predates quotation
+and modules.
+
+## Try the scope checker
+
+Save this entry as `inspect.attl` in a
+[prepared source checkout](../../README.md#run-it-from-source).
+
+```lisp
+#lang attalambda
+(module inspect
+  (import (lambda-terms inspect-term))
+  (export)
+  (print (inspect-term '(lambda (x) (x y)))))
+```
+
+```sh
+racket runner/attalambda.rkt --program inspect.attl examples/lambda-terms.attl
+```
+
+The result is `[SYMBOL("free"), SYMBOL("y")]`. The lambda binds `x`.
+Nothing binds `y`. Replace the whole quotation with `'y` and the
+answer stays the same. The optional checks of these programs differ.
+Place the checker flag before `--program`.
+
+| Quoted input | `--check=simple` and `--check=hm` | `--check=system-f` and `--check=system-f-omega` |
+| --- | --- | --- |
+| `'(lambda (x) (x y))` | FAIL | FAIL |
+| `'y` | FAIL | PARTIAL |
+
+All four find conflicts in the first quotation. Its List contains a
+Symbol and two Lists. With just `'y`, those conflicts disappear.
+Inference still finds incompatible uses inside the library. For
+example, `term-case` handles both Lists and Symbols, and tag tests
+do not narrow static types. The explicit systems report missing
+annotations and type arguments. Neither report says whether the
+guest has a free name. Both unchecked runs answer that question.
 
 ## Which x?
 
@@ -114,7 +151,7 @@ reachable libraries, following the [module rules](modules.md#choosing-sources).
 
 | Module | Imports from these examples | Exports |
 | --- | --- | --- |
-| `lambda-terms` | None | `term-case`, `inspect-term` |
+| [`lambda-terms`](../../examples/lambda-terms.attl) | None | `term-case`, `inspect-term` |
 | `lambda-interpreter` | Both exports of `lambda-terms` | `interpret` |
 | `lambda-demo` | `interpret` | Its own `run-term` wrapper |
 | `lambda-line` | None | `parse-line` |
@@ -130,8 +167,13 @@ on failure. Keep the syntax, scope and evaluation walks independent.
 Each can pass a callback containing its own `rec` reference to
 `term-case`. No top-level definitions depend on one another cyclically.
 
-`(inspect-term datum)` performs the two inspection passes.
-`(interpret datum)` calls it once before evaluation. Only the demo
+`(inspect-term datum)` performs the two inspection passes. Each walk
+returns `NONE` on success or wraps its first problem with `some`.
+In either walk, `first-problem` skips the operand if the operator
+already gave a diagnosis. Only a successful shape check starts
+scope checking.
+
+The planned `(interpret datum)` calls it once before evaluation. Only the demo
 prints the two results, exactly `42\n7\n`. Its local definition
 `(def run-term term = (interpret term))` makes one name available
 after `:load-program`. No import is re-exported.
@@ -224,9 +266,12 @@ constructs. It cannot derive a guest typing judgment.
 | Utility with a direct choice between `closed` and a diagnosis List | FAIL. A Symbol and a List cannot share one result type in that conditional. |
 | Each with plain `--check` | Same report and status as `--check=hm`. |
 
-These predictions concern particular source expressions. The actual
-implementations may expose different evidence, especially inside
-unannotated callbacks. In I4 and I6 record each observed verdict,
+These I1 predictions concern particular source expressions. The
+[I2 library](#try-the-scope-checker) now selects results through
+`option-case`. With just a quoted name the explicit systems report
+PARTIAL for the client, with no conflict between the two answers.
+Check the complete utility separately when it exists.
+In I4 and I6 record each observed verdict,
 coverage, source location and reason alongside the prediction. Explain
 any difference from the rules. Never add an artificial conflict to
 force a verdict. Even a failing check must leave stdin untouched and
