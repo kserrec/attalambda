@@ -2179,6 +2179,7 @@
               f-arrow
               alpha=?
               specialize
+              f-variable-name
               f-types->strings)
      (+
       ->
@@ -2228,6 +2229,7 @@
       f-arrow
       f-type?
       f-types->strings
+      f-variable-name
       for/hasheq
       format
       free
@@ -2295,6 +2297,33 @@
       who
       xs
       ys))
+    (static-system-f-omega
+     "runner/static/system-f-omega.rkt"
+     ((require racket/list racket/string "system-f-types.rkt"))
+     (provide (struct-out kind-arrow) kind? kind->string type-kind
+              omega-variable omega-constant omega-arrow omega-forall type-lambda type-apply
+              omega-normalize make-omega-normalizer omega-specialize omega=?
+              omega-well-scoped? omega-types->strings)
+     (* -> = => List Map Option Result Symbol a actual add1 and andmap append append-map
+      application application-argument application-function application-kind application? arg
+      args argument arguments b beta bind binder-kind binding body body-of build cache
+      candidate car case cdr child children compound compound-arguments compound-kind
+      compound-name compound? compute cond cons constructor constructor-arguments
+      constructor-name constructor? context define descend domain else env eq? equal? eta
+      expect-kind expected f-type? f-variable-name fn for/and for/hasheq format free fresh
+      function hash-ref hash-ref! hash-set hash-set! hasheq head higher higher-kind higher?
+      if in-list in-naturals index index-of item k kind kind->string kind-arrow
+      kind-arrow-domain kind-arrow-range kind-arrow? kind? known-kind lambda last left length
+      list make-free make-hasheq make-omega-normalizer map memo memo-pairs memq name names
+      normal normalize not null? omega-arrow omega-constant omega-forall omega-normalize
+      omega-specialize omega-types->strings omega-variable omega-well-scoped? omega=?
+      operator operator-body operator-kind operator-variable operator? or pair? parts provide
+      quantified quantified-body quantified-variable quantified? quote racket/list
+      racket/string raise-argument-error raise-arguments-error range remove-duplicates remq
+      render require result right rigid rigid? rows same? scope step string-join struct
+      struct-out symbol->string t type type-apply type-kind type-lambda types unary under
+      universal universal-body universal-variable universal? unless v values variable
+      variable? variables walk who x xs y ys))
     (static-system-f
      "runner/static/system-f.rkt"
      ((require racket/list

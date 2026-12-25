@@ -152,6 +152,14 @@ catalog variables at the resolved call. An incomplete contract can still
 constrain its remaining arguments. The shared proof and coverage checks
 distinguish these constraints from established signatures.
 
+The private [System Fω](docs/design/system-f-omega.md) algorithms in
+`runner/static/system-f-omega.rkt` reuse System F types wherever possible.
+Builders check kinds before reduction. The normalizer shares results
+within one analysis and refreshes bound variables during substitution
+to avoid capture. Equality compares the reduced types up to renaming
+of bound variables. These algorithms have no path from the public
+checker or evaluator yet.
+
 During ordinary expansion the two type macros return their operand and
 the binder forms retain only the name. Resolving syntax in context keeps
 ordinary bindings named `type-apply` or `type-lambda` working. No checker

@@ -4,7 +4,7 @@
 ;; substitution key. The rank-1 solver and its flexible variables stay separate.
 (require racket/list racket/string)
 (provide (struct-out rigid) (struct-out universal) (struct-out constructor)
-         f-type? well-scoped? f-arrow alpha=? specialize f-types->strings)
+         f-type? well-scoped? f-arrow alpha=? specialize f-variable-name f-types->strings)
 
 (struct rigid ())
 (struct universal (variable body) #:transparent
@@ -73,21 +73,22 @@
                              (constructor-arguments current)))]))
   (walk (universal-body type) (hasheq (universal-variable type) argument)))
 
+(define (f-variable-name index)
+  (string-append (string (integer->char (+ 97 (modulo index 26))))
+                 (if (< index 26) "" (number->string (quotient index 26)))))
+
 ;; Assign free names once per diagnostic so that distinct rigid variables
 ;; are distinguishable even when the source used the same spelling for both.
 (define (f-types->strings types)
   (define variables (remove-duplicates (append-map free types) eq?))
-  (define (name index)
-    (string-append (string (integer->char (+ 97 (modulo index 26))))
-                   (if (< index 26) "" (number->string (quotient index 26)))))
   (define names
     (for/hasheq ([var (in-list variables)] [index (in-naturals)])
-      (values var (name index))))
+      (values var (f-variable-name index))))
   (define (render type scope index)
     (cond
       [(rigid? type) (hash-ref scope type)]
       [(universal? type)
-       (define binder (name index))
+       (define binder (f-variable-name index))
        (format "(forall (~a) ~a)" binder
                (render (universal-body type)
                        (hash-set scope (universal-variable type) binder) (add1 index)))]

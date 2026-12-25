@@ -2,9 +2,13 @@
 
 ## Current work
 
-The [System Fω design](docs/design/system-f-omega.md) is complete
-on `milestone-system-f-omega`. [Phase O2](#phase-o2--check-kinds-and-compare-type-operators-privately)
-starts implementation. The [Lisp roadmap](#lisp-roadmap) has
+The [System Fω design](docs/design/system-f-omega.md) and
+[private type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately)
+are complete on `milestone-system-f-omega`.
+[Phase O3](#phase-o3--preserve-syntax-and-erasure-through-the-frontend)
+comes next. Public syntax and the fourth checker wait until
+[O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together).
+The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
 [modules](docs/design/modules.md) on `main`. These work with all three
@@ -963,19 +967,43 @@ including setup. O2 starts the private type algorithms.
 
 #### Phase O2 — Check kinds and compare type operators privately
 
-- [ ] 1. Study [rigid variables and substitution](runner/static/system-f-types.rkt)
+- [x] 1. Study [rigid variables and substitution](runner/static/system-f-types.rkt)
   and their consumers. Share the existing representation and algorithms
   where possible. Keep kinded binders, type applications and operators
   private to static analysis. Check kinds before reducing any type.
   Add focused tests for higher-order kinds, partial Map application,
   shadowing, invalid operands and the absence of kind inference.
-- [ ] 2. Implement capture-avoiding substitution and [type equality](docs/design/system-f-omega.md#checking-and-equality).
+- [x] 2. Implement capture-avoiding substitution and [type equality](docs/design/system-f-omega.md#checking-and-equality).
   Test reduction under binders, repeated substitution of shared syntax,
   η with its free-variable condition, the opaque `H` example, distinct
   free variables and stable, capture-free rendering. Compare with
   System F on its entire type fragment. Measure a duplicating operator
   and prevent unnecessary repeated normalization. Exercise interruption.
   Keep the source inventory and exact helper boundaries current.
+
+**O2 verification, 2026-12-25 UTC.** The [type algorithms](runner/static/system-f-omega.rkt)
+reuse System F nodes for ordinary types. The [tests](tests/system-f-omega-test.rkt)
+compare all pairs of 79 examples spanning the System F grammar and
+all 1,027 specializations of the 13 universals in that set. They also
+cover higher kinds, capture, the free-variable condition on η, display
+names and interruption during substitution and comparison. All 198
+focused tests passed, including the helper boundary checks.
+
+In a separate probe, applying `(lambda (a) (-> a a))` 8,192 times
+to `Rat` produced 8,192 arrow nodes, each sharing its two children.
+The normalizer reuses completed results within one check. It skips
+reduction of an unused argument after checking its kind. An independent
+comparison using closures and η-long forms agreed on 9,000 generated
+types across six kinds and 17,994 equality decisions. All 280 launcher
+invocations on the 56 O1 programs matched the baseline in stdout,
+stderr and exit status.
+
+The first suite run timed out in the embedded frontend test. Its log
+did not distinguish the build from the probe. The same test passed
+twice in isolation. With the same code and time limits, a full rerun
+of `./run-all-tests.sh` on corrected Racket CS 9.3 passed all 128 files
+(27,812 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 38m11s. O3 takes up the frontend.
 
 #### Phase O3 — Preserve syntax and erasure through the frontend
 
