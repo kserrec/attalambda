@@ -26,8 +26,9 @@ either attempt, so both Mac installation checks were skipped.
 
 **Macros merged at `a86fdd7` after [M6](#phase-m6--verify-the-macro-candidate)
 and the [Lisp review](#review-of-lisp-data-and-macros).**
-[Milestone P](#lisp-milestone-3--modules-and-libraries) is underway on
-`milestone-lisp-modules`. Merging requires Kyle's approval.
+[Milestone P](#lisp-milestone-3--modules-and-libraries) is complete on
+`milestone-lisp-modules`. [P6](#phase-p6--verify-the-module-candidate)
+records the verified build. Merging requires Kyle's approval.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -772,12 +773,51 @@ check in 32m23s. P6 verifies this commit from a clean checkout.
 
 #### Phase P6 — Verify the module candidate
 
-- [ ] 1. Run the [clean build and installation checks](#candidate-verification)
+- [x] 1. Run the [clean build and installation checks](#candidate-verification)
   on the P5 commit. Demonstrate the complete example from quoted data to
   a checked multi-file program using only the public distribution.
-- [ ] 2. Record the tested commit and results. Review the evidence against
+- [x] 2. Record the tested commit and results. Review the evidence against
   [what counts as a usable Lisp](#what-counts-as-a-usable-lisp) before
   planning the return to type theory.
+
+**P6 verification, 2026-12-25 UTC.** Built the Linux x86-64 candidate
+from a clean checkout of P5, `f082d285b0abfd00328ca3eeb104b65812c9df8f`,
+with corrected Racket CS 9.3. The manifest identifies that commit and
+a clean tree. The 20,374,087-byte archive passed `sha256sum -c SHA256SUMS`
+with digest
+`d8025c11bc808e13a49c1c9811bfb3fd1865e1681564f586952836fb292f536d`.
+This unpublished build retains the 0.11.0 filename. The
+[public release](docs/releases/0.11.0.md) has its own checksum.
+
+On isolated Ubuntu 24.04 without system Racket or raco, both installation
+paths passed the guide, all three checkers, program input and snapshot
+transcripts, and 26 terminal tests each. Across 317 cases and 1,499
+invocations per path, the original and relocated commands matched
+source stdout, stderr and exit status byte for byte. These include
+the 20 reports for the five existing examples, 210 source rejections
+and the 133 new program and shell invocations. The
+[L7 exclusions](#phase-l7--verify-the-data-candidate) still apply.
+
+**Lisp foundations.** The installed command met the
+[usability criteria](#what-counts-as-a-usable-lisp). The
+[worked example](docs/design/lisp.md#one-program-across-three-milestones)
+preserved the names in quoted data and replaced `tmp` with 7 in the
+template. The mixed Lists ran and failed each homogeneous List check.
+The macro and hand expansion both printed `7`. A caller-supplied binder
+worked across a library boundary. Two clients of the same macro printed
+`[7, 8]` together, passed all checks and exposed only `answers` at the
+prompt. Moving a type conflict in a skipped branch between caller and
+library moved the reported error to the corresponding file. Both runs
+still printed `7`. Module linking adds no object-language primitive.
+
+This establishes the learning workflow. Broader general-purpose use
+still needs the planned utility and interpreter. System Fω is next in
+the roadmap after merge. It needs a separate design and plan.
+
+A fresh `./run-all-tests.sh` on the P5 inputs passed all 127 files
+(27,794 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 41m33s including setup. This verification
+commit changes only the plan.
 
 ### Verification for each phase
 
