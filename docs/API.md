@@ -3,8 +3,7 @@
 This reference covers AttaLambda 0.11.0 and marks additions available
 from source. [Symbols and quotation](#symbols-and-quotation) are on
 `main` together with [hygienic macros](#hygienic-macros).
-[Modules and libraries](#modules-and-libraries) are available on
-`milestone-lisp-modules`.
+[Modules and libraries](#modules-and-libraries) are also on `main`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -328,7 +327,7 @@ and `function` denote parameters, not an Any or Function runtime type.
 
 ## Modules and libraries
 
-**Available from source on `milestone-lisp-modules`.** Start with the
+**Available from source on `main`.** Start with the
 [two-file example](../README.md#share-a-form-across-files) or the
 [four-file walkthrough](design/modules.md#four-files).
 

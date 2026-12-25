@@ -862,3 +862,26 @@ Keep paths and names safely escaped. The new
 publishes only entry exports in a single transaction. Earlier closures
 and macros retain their original references. Ordinary `:load` is
 unchanged. These rules authorize no host binding or release.
+
+---
+
+# System F Omega Amendment (2026-12-25)
+
+Extend the [System F source forms](#source-forms) with the
+[System Fω grammar](../design/system-f-omega.md#reading-types).
+Each type binder accepts `(a)` or `((: a K))`. The latter supplies
+a kind. In type positions add `(lambda (a) T)` with the same binder
+options, unary application `(T U)` and unsaturated constructors.
+Keep binary arrow syntax, `(Map K V)` and the nullary base type
+`(Symbol)`. This supersedes the earlier closed-arity rule for exactly
+these extensions. In particular, `(Symbol A)` is now an application
+of the variable `Symbol`. All existing bindings keep their meanings.
+All syntax remains Lisp-style.
+
+Add exactly the selector `--check=system-f-omega` for ordinary files
+and explicit programs. Follow the [report and verdict rules](../design/system-f-omega.md#execution-and-reports).
+Preserve the earlier checkers on all previously valid inputs. Keep
+`--check` equivalent to `--check=hm`. Inference modes check the
+erasure. System F reports a conflict on live syntax outside its
+fragment. Preserve malformed-source rejection in every mode.
+Introduce no new term binding, shell command or alias.

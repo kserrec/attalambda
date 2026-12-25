@@ -1,6 +1,6 @@
 # Modules and libraries
 
-The candidate on `milestone-lisp-modules` implements this design.
+The source on `main` implements this design.
 The published 0.11.0 command predates modules.
 
 The [third Lisp milestone](../../PLAN.md#lisp-milestone-3--modules-and-libraries)

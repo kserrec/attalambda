@@ -2890,3 +2890,30 @@ including macro expansion chains across files. Check all reachable
 definitions, even unused private ones. Keep shared monomorphic
 constraints, HM generalization and explicit System F specialization.
 All computation still erases to variables, unary lambda and application.
+
+---
+
+# System F Omega Amendment (2026-12-25)
+
+Extend the [explicit System F rules](#explicit-system-f-amendment-2026-12-22)
+with a separate optional checker. The
+[System Fω design](../design/system-f-omega.md) specifies its grammar,
+judgments, examples and outcomes. These additions supersede earlier
+limits on type expressions and kinds only as described here.
+
+Kinds are `*` and binary `(-> K J)`. A quantified variable can have
+any kind. Require kind `*` for the type of a term, each side of a
+function type and the body of a universal. Type-level functions may
+accept and return constructors. Infer the kind of an application by
+matching the operand kind to the operator's domain. Check every
+operand before reduction. Term-level type application eliminates one
+universal at the declared kind by capture-avoiding substitution.
+
+Use the [specified type equality](../design/system-f-omega.md#checking-and-equality)
+at equal kinds, including under binders. Preserve rigid identities.
+Keep explicit abstraction and instantiation, separate lexical contexts,
+the audited catalog and every data-domain restriction. Check newly
+exposed obligations after substitution and normalization. A kind alone
+never proves a data contract. Keep existing partial results, recursive
+assumption rules, conflict precedence and coverage requirements.
+Do not infer missing term parameter types from expected types.

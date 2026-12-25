@@ -17,7 +17,7 @@ published artifacts.
 
 ## Module candidate builds
 
-Build from a clean `milestone-lisp-modules` checkout using the same isolated
+Build from a clean `main` checkout using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
 

@@ -9,7 +9,7 @@ release facts are in the
 
 ## Modules and libraries
 
-The [module candidate](design/modules.md) is on `milestone-lisp-modules`.
+[Modules and libraries](design/modules.md) are on `main`.
 [Graph tests](../tests/program-test.rkt) cover source identity, snapshots,
 exports, cycles and errors before demand. [Runtime tests](../tests/program-runtime-test.rkt)
 compare shared and independent reads and verify that unused definitions
@@ -21,7 +21,7 @@ The [terminal tests](../tests/interactive_pty.py) interrupt a load before
 publication. The [fresh install](../tests/runner-test.rkt) exercises
 the public launcher. The [Linux consumer](../tooling/test-linux-distribution.sh)
 uses the actual guide examples before and after relocation. See
-[P6](../PLAN.md#phase-p6--verify-the-module-candidate) for build evidence.
+the [module review](../PLAN.md#review-of-modules-and-libraries) for build evidence.
 
 ## Hygienic macros
 

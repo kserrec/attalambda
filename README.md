@@ -33,11 +33,13 @@ This is a complete AttaLambda program:
 (stdout "Hello from AttaLambda.\n")
 ```
 
-On `main` you can [inspect a call as data](#treat-a-program-as-data)
-and [define a new expression form](#define-a-new-form). On
-`milestone-lisp-modules` you can also [share it across files](#share-a-form-across-files).
+On `main` you can [inspect a call as data](#treat-a-program-as-data),
+[define a new expression form](#define-a-new-form) and
+[share it across files](#share-a-form-across-files).
 All three checkers understand these additions. The public 0.11.0
-Linux download predates them.
+Linux download predates them. The [System Fω design](docs/design/system-f-omega.md)
+explores a fourth checker. Its examples distinguish what works today
+from what the new checker will add.
 
 ## Try it on Linux
 
@@ -190,9 +192,8 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The commands below use `main`, which includes symbols, quotation and macros.
-To try modules too, use `--branch milestone-lisp-modules` in the clone
-command.
+The commands below use `main`, which includes symbols, quotation,
+macros and modules.
 The full source suite and fresh public Linux download pass their tests,
 including terminal interaction and relocation. [HANDOFF.md](HANDOFF.md) records
 the tagged build revision and the later publication records.
@@ -283,7 +284,7 @@ or see the [macro reference](docs/API.md#hygienic-macros).
 
 ## Share a form across files
 
-Use the [source setup](#run-it-from-source) with `--branch milestone-lisp-modules`.
+Use the [source setup](#run-it-from-source) on `main`.
 Save this library as `bindings.attl`.
 
 ```lisp

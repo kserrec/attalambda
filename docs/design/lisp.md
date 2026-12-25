@@ -6,7 +6,7 @@ cover this first milestone and the [macro design](hygienic-macros.md).
 The [API](../API.md) distinguishes the released 0.11.0 command from
 Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
 works in files, at the prompt and in `:load` on `main`.
-The [module design](modules.md) is implemented on `milestone-lisp-modules`.
+The [module design](modules.md) is also implemented on `main`.
 
 A useful test of the design is whether a person can read a small program,
 treat its structure as data, introduce a new form and share it with someone

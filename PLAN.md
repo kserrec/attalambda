@@ -2,13 +2,13 @@
 
 ## Current work
 
-The [Lisp roadmap](#lisp-roadmap) starts with symbols and quotation,
-then user-defined macros and reusable modules. The [data design](docs/design/lisp-data.md)
-is implemented on `main`, including file and interactive execution and
-all three optional checkers. The [macro design](docs/design/hygienic-macros.md)
-is also implemented on `main`. The [module design](docs/design/modules.md)
-is implemented on `milestone-lisp-modules`.
-The [project direction](#direction) applies to every phase.
+The [System Fω design](docs/design/system-f-omega.md) is complete
+on `milestone-system-f-omega`. [Phase O2](#phase-o2--check-kinds-and-compare-type-operators-privately)
+starts implementation. The [Lisp roadmap](#lisp-roadmap) has
+delivered [symbols and quotation](docs/design/lisp-data.md),
+[hygienic macros](docs/design/hygienic-macros.md) and
+[modules](docs/design/modules.md) on `main`. These work with all three
+current checkers. The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
 [0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
@@ -26,10 +26,10 @@ either attempt, so both Mac installation checks were skipped.
 
 **Macros merged at `a86fdd7` after [M6](#phase-m6--verify-the-macro-candidate)
 and the [Lisp review](#review-of-lisp-data-and-macros).**
-[Milestone P](#lisp-milestone-3--modules-and-libraries) is complete on
-`milestone-lisp-modules`. The [module review](#review-of-modules-and-libraries)
-records the latest verified build after [P6](#phase-p6--verify-the-module-candidate).
-Merging requires Kyle's approval.
+**[Milestone P](#lisp-milestone-3--modules-and-libraries) merged at
+`1302ec2` after [P6](#phase-p6--verify-the-module-candidate) and
+the [module review](#review-of-modules-and-libraries).**
+The reviewed build is unpublished.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -43,7 +43,7 @@ for the first three milestones.
 | 1 | [Symbols and quotation](#lisp-milestone-1--symbols-and-quotation) | Build, inspect, change and print a nested expression without calling the function it names. |
 | 2 | [Hygienic macros](#lisp-milestone-2--hygienic-macros) | Define a new form in AttaLambda. Compare it with its expansion, including shadowing, laziness and checker diagnostics. |
 | 3 | [Modules and libraries](#lisp-milestone-3--modules-and-libraries) | Two clients reuse the same definitions and macro without copying code or gaining access to Racket. |
-| 4 | System Fω | Use one function over two different type constructors, such as List and Option. Supply the operation for each. |
+| 4 | [System Fω](#system-f-omega) | Use one function over two different type constructors, such as List and Option. Supply the operation for each. |
 | 5 | Practical Lisp programs | Use the libraries in a real utility and a small interpreter. Let those programs identify missing library functions. |
 | 6 | Learning tools | Inspect expansion and compare checker explanations at the same source location without running a program. |
 | 7 | Occurrence typing and refinements | Compare a guarded List access with an unguarded one, then express a stronger requirement such as a nonzero divisor. |
@@ -913,6 +913,139 @@ A fresh `./run-all-tests.sh` on the reviewed commit passed all 127 files
 files and the boundary check in 43m31s including setup. This verification
 commit changes only the plan.
 
+### System F Omega
+
+**Goal.** Keep [System F](docs/design/system-f.md) as a point of
+comparison. Let a learner express that changing the element type
+preserves one chosen constructor. Compare the same program under
+four checkers and run it by erasure. The [design](docs/design/system-f-omega.md)
+and [specifications](docs/specifications/README.md#system-f-omega-amendments-2026-12-25)
+set the rules for `milestone-system-f-omega`, based on `1302ec2`.
+Use the [phase checks](#verification-for-each-phase) throughout.
+The public release is still 0.11.0.
+
+#### Phase O1 — Specify System F Omega
+
+- [x] 1. Compare a constructor and a complete type, then isolate a
+  constraint that uses the same constructor twice. Check ordinary
+  System F specializations and erasures on the reviewed modules build.
+  Record syntax, kinding, substitution, equality and data restrictions.
+  [Evaluate expected types separately](docs/design/system-f-omega.md#keep-bidirectional-checking-separate).
+- [x] 2. Specify the [verdicts and execution](docs/design/system-f-omega.md#acceptance-cases)
+  for the four modes. Resolve the earlier closed grammar before
+  implementation. Preserve the three specification prefixes, update
+  the hashes and verify the design examples and baseline.
+
+**O1 verification, 2026-12-25 UTC.** The design adopts direct
+constructor arguments, type-level lambdas and αβη equality. At
+`1302ec2`, the source launcher and the reviewed Linux build from
+`ed62889` agreed byte for byte on 56 programs, 280 invocations each.
+These covered earlier term and type bindings, wrong arities, shadowing,
+quoted and discarded syntax, missing annotations and the erasures and
+System F specializations of the new examples. In particular, `*`,
+`lambda` and `F` already work as term and type variable names.
+The two versions of the identity call distinguish the existing
+`(List Rat)` argument from the currently invalid `List`.
+
+The reader accepted all 15 programs assembled from the
+[acceptance cases](docs/design/system-f-omega.md#acceptance-cases).
+Repeated the current execution and checking commands for these programs
+on both paths. All 75 invocations per path agreed, including the
+expected expansion failures. Both commands reject the new selector
+with status 64 for files and programs. This phase specifies Fω.
+It changes no executable or test source.
+
+Verified all three specification prefixes and hashes and the local
+documentation links. On corrected Racket CS 9.3, `./run-all-tests.sh`
+passed all 127 files (27,800 reported tests), 50 terminal tests,
+purity over 41 production files and the boundary check in 37m11s
+including setup. O2 starts the private type algorithms.
+
+#### Phase O2 — Check kinds and compare type operators privately
+
+- [ ] 1. Study [rigid variables and substitution](runner/static/system-f-types.rkt)
+  and their consumers. Share the existing representation and algorithms
+  where possible. Keep kinded binders, type applications and operators
+  private to static analysis. Check kinds before reducing any type.
+  Add focused tests for higher-order kinds, partial Map application,
+  shadowing, invalid operands and the absence of kind inference.
+- [ ] 2. Implement capture-avoiding substitution and [type equality](docs/design/system-f-omega.md#checking-and-equality).
+  Test reduction under binders, repeated substitution of shared syntax,
+  η with its free-variable condition, the opaque `H` example, distinct
+  free variables and stable, capture-free rendering. Compare with
+  System F on its entire type fragment. Measure a duplicating operator
+  and prevent unnecessary repeated normalization. Exercise interruption.
+  Keep the source inventory and exact helper boundaries current.
+
+#### Phase O3 — Preserve syntax and erasure through the frontend
+
+- [ ] 1. Extend the [mechanical type reader](lang/static-source.rkt) and
+  [validated source data](lang/static-data.rkt) for the approved syntax.
+  Keep the public grammar gated until O5. Preserve every source location,
+  binder identity and annotation owner. Validate type and kind fields,
+  including repeated, missing, cyclic and substituted metadata. Check
+  term dependencies and typed and erased expression counts.
+- [ ] 2. Resolve operator heads and binder scopes through
+  [hygienic expansion](lang/macro-source.rkt) and validate both
+  [projections](lang/macro-data.rkt). Test caller and template variables
+  with the same spelling, quoted and discarded syntax, live insertions,
+  renamed imports and saved macros. Compare expanded computation against
+  hand erasure, including an unused expression and a shared read.
+  No kind computation may enter expansion or execution.
+
+#### Phase O4 — Integrate explicit judgments and library obligations
+
+- [ ] 1. Extend [explicit checking](runner/static/system-f.rkt) privately.
+  Carry kinds through `type-lambda`, `forall` and `type-apply`. Use the
+  new comparison at every Fω equality site. Preserve impredicativity,
+  exact term types and dependency invalidation. Classify Fω-only
+  syntax as a conflict in System F. Exercise missing annotations and
+  independent conflicts, including unused code and unselected branches.
+- [ ] 2. Adapt [catalog matching](runner/static/system-f-library.rkt)
+  without adding term contracts. Check data obligations after substitution,
+  partial inputs through aliases, list and quotation checking, and
+  recursive assumptions with hidden universals. Test all four analyses
+  on one validated view. Require the old systems to agree with their
+  earlier reports and Fω to match System F on the existing fragment.
+
+#### Phase O5 — Enable the public syntax and fourth checker together
+
+- [ ] 1. Enable [the grammar and selector](docs/design/system-f-omega.md#execution-and-reports)
+  for files and closed programs. Finish reports, kind diagnostics,
+  coverage, help and statuses. Keep default checking identical to HM.
+  Run every acceptance row through the real launcher. Compare erasure
+  with the shell, `:load` and `:load-program`, including failure before
+  demand, repeated use, shadowing and reset.
+- [ ] 2. Exercise the same abstraction from two modules, with the wrong
+  callback in one client, then move it into a macro. Check file, line,
+  column, expansion provenance and shared coverage. Pin the legitimate
+  changes to former source rejections separately from old valid cases.
+  Recheck the purity of linked bodies and the existing host boundary.
+  Resolve reproducible findings before preparing a candidate.
+
+#### Phase O6 — Teach and prepare the executable candidate
+
+- [ ] 1. Update the API, README, architecture, checker contracts,
+  acceptance evidence and installed guide. Demonstrate both the
+  [System F solution and the stronger constraint](docs/design/system-f-omega.md#one-operation-two-containers).
+  Verify every example against the command it names. Keep development
+  instructions separate from the released download.
+- [ ] 2. Extend the fresh-install and distribution checks for all four
+  modes, a kind error, an erased run, a library and the shell. Compare
+  old valid inputs, report counts and output bytes with the reviewed
+  baseline. Review source and installation coverage before committing
+  the [candidate inputs](#candidate-preparation).
+
+#### Phase O7 — Verify the System F Omega candidate
+
+- [ ] 1. Follow [candidate verification](#candidate-verification) from
+  the O6 commit. Check the clean manifest, Linux archive checksum,
+  examples, terminal tests and parity before and after relocation.
+  Compare all four modes, malformed inputs and unchecked execution.
+- [ ] 2. Record the source revision, counts, checksum and limitations.
+  Repeat preparation for any corrected input. Leave merging, release
+  and website publication for separate authorization.
+
 ### Verification for each phase
 
 1. Add focused tests with each unit. Exercise valid and invalid input,
@@ -983,11 +1116,8 @@ Plan each later milestone in phases before implementation. Start with a
 pair of programs that isolates one rule, specify its relationship to the
 current modes and give a runnable example where the rule makes a difference.
 
-- **4. System Fω.** Introduce kinds, which describe the arguments a type
-  constructor accepts. Contrast using `List` with using `(List Rat)`.
-  Specify type-level application, equality, binding and erasure.
-  Evaluate bidirectional checking separately by comparing the same
-  lambda with and without an expected type. Keep explicit System F available.
+- **4. System Fω.** Follow the [active plan](#system-f-omega) and
+  the [comparison with System F](docs/design/system-f-omega.md).
 - **5. Practical Lisp.** Write a command-line utility and an interpreter
   for a tiny expression language over quoted data. Reuse libraries,
   measure resource costs and document what remains awkward. Add library

@@ -923,3 +923,27 @@ isolated frontend, with no live session, history access or program
 I/O. The existing macro limits cover the entire linked program.
 Keep the source inventory, exact capability checks and the sole host.
 No additional object-language operation, value or effect is authorized.
+
+---
+
+# System F Omega Amendment (2026-12-25)
+
+The [System Fω forms](../design/system-f-omega.md#reading-types)
+extend the existing mechanical type erasure. Validate shape in every
+mode. Erase annotated binders to their term names. Erase an entire
+type abstraction over a term or type application to its underlying
+term, recursively, regardless of the kinds involved. A type-level
+lambda or application disappears with its enclosing type. Preserve
+all term dependencies, demand, sharing, evaluation order, divergence,
+Errors and effects. Retain the same erasure for files, linked programs
+and interactive entries. No new runtime operation or host capability
+is authorized.
+
+Carry type and kind syntax, scopes and locations as validated inert
+metadata. Check the complete projection, including operator heads and
+macro origins, before erasing or checking it. Preserve lexical identity
+through imports and saved macros. Only explicitly requested static
+analysis may check kinds or compute with type operators. It must use
+the existing closed snapshot without executing the program. No new
+source authority, runtime registry, evaluator for terms or dependency
+on the checker from object-language computation is authorized.
