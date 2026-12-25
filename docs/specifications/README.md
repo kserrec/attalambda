@@ -14,7 +14,7 @@ use the [same expander](../../ARCHITECTURE.md#private-macro-expansion).
 The [module amendments](#modules-and-libraries-amendments-2026-12-24)
 specify [modules and libraries](../design/modules.md), now on `main`.
 The [System Fω amendments](#system-f-omega-amendments-2026-12-25)
-define the next optional checker.
+define the fourth optional checker, available on `milestone-system-f-omega`.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -288,7 +288,8 @@ They preserve all earlier bytes and authorize no runtime primitive.
 [System Fω](../design/system-f-omega.md), a fourth optional checker.
 These additions extend the grammar and the explicit typing rules for
 constructor arguments. Each amendment preserves the earlier text in full.
-The new checker is specified here before implementation. The release,
+[Phase O5](../../PLAN.md#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
+enables the syntax and checker on the milestone branch. The release,
 object-language runtime and host capabilities remain unchanged.
 
 | Amendment | Scope | SHA-256 before amendment at `1302ec2` |

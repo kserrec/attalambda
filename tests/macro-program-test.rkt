@@ -10,7 +10,7 @@
     (check-verdicts program simple hm f)
     (check-run program output)))
 
-(test-case "caller and definition scopes both matter even when all three checkers agree"
+(test-case "caller and definition scopes both matter even when all four checkers agree"
   (define text
     "(def zero? (: n Rat) = (eq n 0))
      (define-syntax if-zero
@@ -91,7 +91,7 @@
     void
     (lambda ()
       (write-source path (string-append "#lang attalambda\n" text "\n"))
-      (for ([system (in-list (list simple-system hm-system system-f))])
+      (for ([system (in-list (list simple-system hm-system system-f system-f-omega))])
         (define in (open-input-bytes input))
         (define out (open-output-string))
         (define err (open-output-string))

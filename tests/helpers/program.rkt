@@ -1,7 +1,7 @@
 #lang racket/base
 
 (require racket/file "../../runner/program.rkt" "../../runner/source-reader.rkt")
-(provide with-files write-module load-program example-files read-files macro-error-files)
+(provide with-files write-module load-program example-files read-files macro-error-files transform-files)
 
 (define (write-module path body)
   (call-with-output-file path #:exists 'truncate
@@ -57,3 +57,32 @@
    (list "b.attl" (format "(module b (import (lib shared)) (export right) (def right = ~a))"
                           (if independent? "(read-line UNIT)" "shared")))
    (list "lib.attl" "(module lib (import) (export shared) (def shared = (read-line UNIT)))")))
+
+;; Two clients specialize one definition, or expand the same imported
+;; macro. Keep the calls on their own lines for diagnostic location tests.
+(define (transform-files macro? [callback "some"] [argument "Option"])
+  (define transform
+    "(type-lambda ((: F (-> * *)))
+      (lambda ((: change (-> (F Rat) (F Bool))) (: xs (F Rat))) (change xs)))")
+  (define export
+    (if macro?
+        (format "(define-syntax transform
+    (syntax-rules ()
+      ((_ T f x) ((type-apply ~a T) f x))))" transform)
+        (format "(def transform = ~a)" transform)))
+  (define (call name op xs)
+    (if macro?
+        (format "(~a ~a change ~a)" name op xs)
+        (format "((type-apply ~a ~a) change ~a)" name op xs)))
+  (list
+   '("main.attl" "(module main (import (left (rename result a)) (right (rename result b))) (export)
+  (print a) (print b))")
+   (list "left.attl"
+         (format "(module left (import (shared transform)) (export result)
+  (def change (: xs (List Rat)) = (list (is-nil xs)))
+  (def result = ~a))" (call "transform" "List" "(list 7)")))
+   (list "right.attl"
+         (format "(module right (import (shared (rename transform run))) (export result)
+  (def change (: xs (Option Rat)) = (~a (is-some xs)))
+  (def result = ~a))" callback (call "run" argument "(some 7)")))
+   (list "shared.attl" (format "(module shared (import) (export transform)\n  ~a)" export))))

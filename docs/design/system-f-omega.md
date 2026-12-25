@@ -1,10 +1,11 @@
 # System Fω
 
-**Design for the fourth optional checker.** The command on `main`
-currently offers `simple`, `hm` and `system-f`. The
-[implementation plan](../../PLAN.md#system-f-omega) tracks which parts
-of this design are executable. The examples marked Fω are acceptance
-cases for that work.
+**System Fω is the fourth optional checker on `milestone-system-f-omega`.**
+The [source launcher](../../runner/attalambda.rkt) on this branch
+accepts `--check=system-f-omega` for files and linked programs.
+The public 0.11.0 download and `main` offer `simple`, `hm` and
+`system-f`. See the [implementation plan](../../PLAN.md#system-f-omega)
+for the verification record.
 
 ## What can vary?
 
@@ -280,7 +281,7 @@ learner attribute a change in verdict to higher kinds alone.
 
 ## Execution and reports
 
-The planned commands are `attalambda --check=system-f-omega FILE.attl`
+The commands are `attalambda --check=system-f-omega FILE.attl`
 and `attalambda --check=system-f-omega --program ENTRY.attl LIB.attl ...`.
 The entry alone is legal. The checker token is ASCII and has no aliases.
 
@@ -312,9 +313,8 @@ belong to their enclosing judgment. They add no expression counts.
 
 ### Acceptance cases
 
-These are required outcomes **after implementation**. Each row uses a
-fresh program. A dash indicates no output. A failed check never runs it.
-The execution column describes a separate unchecked run.
+Each row uses a fresh program. Checking never runs it. The output
+column describes a separate unchecked run. A dash means no output.
 
 | Program | Output | Simple | HM | F | Fω |
 | --- | --- | ---: | ---: | ---: | ---: |

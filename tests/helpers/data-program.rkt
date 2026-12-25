@@ -1,6 +1,6 @@
 #lang racket/base
 
-;; Compare the same source through the public launcher and all three
+;; Compare the same source through the public launcher and all four
 ;; optional analyses. A verdict never decides whether to run a fixture.
 (require rackunit racket/file racket/runtime-path "fresh-language.rkt"
          "../../runner/source-file.rkt" "../../runner/static/frontend.rkt"
@@ -14,10 +14,10 @@
 (define (source-view-for text)
   (prepare-source (validated-source 'data.attl text 2 0 17) #:analysis? #t))
 
-(define (check-verdicts text simple [hm simple] [f hm])
+(define (check-verdicts text simple [hm simple] [f hm] [omega f])
   (define view (source-view-for text))
-  (for ([system (in-list (list simple-system hm-system system-f))]
-        [verdict (in-list (list simple hm f))])
+  (for ([system (in-list (list simple-system hm-system system-f system-f-omega))]
+        [verdict (in-list (list simple hm f omega))])
     (define summary (summarize-analysis (analyze-view view #:system system)))
     (check-eq? (check-summary-verdict summary) verdict
                (string-append text "\n" (render-report summary "data.attl" system)))))

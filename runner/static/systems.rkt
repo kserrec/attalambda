@@ -6,10 +6,10 @@
 (define hm-system (type-system "hm" #t))
 (define simple-system (type-system "simple" #f))
 (define system-f (type-system "system-f" #f))
-;; Internal analyses only until O5 enables both syntax and selection.
 (define system-f-omega (type-system "system-f-omega" #f))
 (define (system-ref name)
   (cond [(equal? name "hm") hm-system]
         [(equal? name "simple") simple-system]
         [(equal? name "system-f") system-f]
+        [(equal? name "system-f-omega") system-f-omega]
         [else #f]))

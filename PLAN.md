@@ -2,18 +2,17 @@
 
 ## Current work
 
-The [System Fω design](docs/design/system-f-omega.md),
-[type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately),
-[private frontend](#phase-o3--preserve-syntax-and-erasure-through-the-frontend)
-and [private checker](#phase-o4--integrate-explicit-judgments-and-library-obligations)
-are complete on `milestone-system-f-omega`.
+The [System Fω checker](docs/design/system-f-omega.md) is available on
+`milestone-system-f-omega` for files and closed programs.
 [Phase O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
-will enable the public syntax and fourth checker together.
+enabled the grammar and `--check=system-f-omega` together.
+[Phase O6](#phase-o6--teach-and-prepare-the-executable-candidate)
+will update the teaching material and prepare the executable candidate.
 The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
 [modules](docs/design/modules.md) on `main`. These work with all three
-current checkers. The [project direction](#direction) applies to every phase.
+checkers on `main` and all four on the milestone branch. The [project direction](#direction) applies to every phase.
 
 The [System F milestone](#system-f-milestone) shipped in
 [0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
@@ -1092,18 +1091,58 @@ grammar and selector together and verifies the public commands.
 
 #### Phase O5 — Enable the public syntax and fourth checker together
 
-- [ ] 1. Enable [the grammar and selector](docs/design/system-f-omega.md#execution-and-reports)
+- [x] 1. Enable [the grammar and selector](docs/design/system-f-omega.md#execution-and-reports)
   for files and closed programs. Finish reports, kind diagnostics,
   coverage, help and statuses. Keep default checking identical to HM.
   Run every acceptance row through the real launcher. Compare erasure
   with the shell, `:load` and `:load-program`, including failure before
   demand, repeated use, shadowing and reset.
-- [ ] 2. Exercise the same abstraction from two modules, with the wrong
+- [x] 2. Exercise the same abstraction from two modules, with the wrong
   callback in one client, then move it into a macro. Check file, line,
   column, expansion provenance and shared coverage. Pin the legitimate
   changes to former source rejections separately from old valid cases.
   Recheck the purity of linked bodies and the existing host boundary.
   Resolve reproducible findings before preparing a candidate.
+
+**O5 verification, 2026-12-25 UTC.** Files and closed programs accept
+`--check=system-f-omega`. The [reader](lang/static-source.rkt) now uses
+the same grammar for all four checkers and for execution. Removed the
+test-only reader override. The shell, `:load` and `:load-program` matched
+hand erasure across failed expansion before demand, sharing, shadowing
+and reset. The launcher help lists all four systems. Compared its bytes
+with the Linux, macOS and Windows test expectations on Linux.
+
+All 15 [design examples](docs/design/system-f-omega.md#acceptance-cases)
+ran as files and as single-module programs, once unchecked and with
+each of the five checking commands. All 180 invocations matched the
+expected output or verdict. Default checking matched explicit HM.
+The [five reference files](docs/static-checking-corpus.md) kept their
+System F counts and reports under Fω apart from the checker name.
+
+Across the 56 O1 inputs, execution and the four previous checking
+commands matched stdout, stderr and status byte for byte on all
+41 earlier valid programs and both remaining malformed programs.
+The 13 newly accepted inputs use constructor arguments, type operators
+or explicit kinds. System F reports conflicts on these forms. Fω
+accepted seven and rejected six. The first comparison exposed a change
+in blame for a short arrow. A [regression test](tests/system-f-omega-source-test.rkt)
+now pins the whole form for both `->` and `forall` while allowing
+partial application of `Map`.
+
+The [linked tests](tests/program-check-test.rkt) exercise two clients
+of one definition and of one imported macro. The shared definition
+counts once. A bad callback or kind identifies the failing client,
+with the selected rule and expansion for the macro. The other client's
+signature survives. All 72 launcher invocations across both library
+orders agreed with these rules. The [expanded bodies](tests/interactive-expansion-test.rkt)
+passed the unary lambda purity check even for the wrong callback.
+
+Focused tests covered the reader, four analyses, public launcher,
+shell and linked programs. On corrected Racket CS 9.3,
+`./run-all-tests.sh` passed all 132 files (27,848 reported tests),
+50 terminal tests, purity over 41 production files and the boundary
+check in 31m45s including setup. O6 prepares documentation and
+distribution checks. No new archive was built or published in O5.
 
 #### Phase O6 — Teach and prepare the executable candidate
 

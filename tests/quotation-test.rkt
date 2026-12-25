@@ -52,7 +52,7 @@
   (define view (source-view-for "(print '(type-apply id Missing))"))
   (check-false (erased-view? (erase-source-view view)))
   (check-equal? (length (source-view-registry view)) 3)
-  (for ([system (in-list (list simple-system hm-system system-f))])
+  (for ([system (in-list (list simple-system hm-system system-f system-f-omega))])
     (define (report v)
       (render-report (summarize-analysis (analyze-view v #:system system)) "data.attl" system))
     (check-regexp-match #rx"Expressions: 3/3" (report view))

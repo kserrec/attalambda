@@ -11,7 +11,7 @@
   (check-run keep #"7")
   (check-verdicts keep 'full)
   (define view (source-view-for (string-append "(def s = (make-symbol \"x\")) " keep)))
-  (for ([system (in-list (list simple-system hm-system system-f))])
+  (for ([system (in-list (list simple-system hm-system system-f system-f-omega))])
     (define report (render-report (summarize-analysis (analyze-view view #:system system))
                                   "data.attl" system))
     (check-regexp-match #rx"\\(Symbol\\)" report))
@@ -19,7 +19,12 @@
   (check-verdicts "(def f (: x (Symbol)) = x) (print (f 4))" 'full 'full 'fail)
   (check-verdicts "(type-apply NIL (Symbol))" 'full)
   (check-verdicts "(lambda ((: xs (List (Symbol)))) (map symbol-name xs))" 'full)
-  (check-invalid "(lambda ((: x (Symbol Rat))) x)")
+  ;; In an application the bare identifier is still a variable. Only
+  ;; the nullary (Symbol) denotes the base type.
+  (check-verdicts "(lambda ((: x (Symbol Rat))) x)" 'full 'full 'fail 'fail)
+  (check-verdicts "(type-lambda ((: Symbol (-> * *))) (lambda ((: x (Symbol Rat))) x))"
+                  'full 'full 'fail 'full)
+  (check-invalid "(lambda ((: x (Symbol Rat Rat))) x)")
   (check-invalid "(type-lambda ((Symbol)) 4)"))
 
 (test-case "aliases, higher-order operations and data restrictions"

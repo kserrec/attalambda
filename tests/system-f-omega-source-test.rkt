@@ -2,22 +2,19 @@
 
 (require rackunit racket/list
          "helpers/omega-source.rkt" "../lang/static-data.rkt"
-         "../runner/source-file.rkt" "../runner/static/frontend.rkt")
+         "../runner/source-file.rkt")
 
 (define (root view) (car (source-view-expressions view)))
 (define (child node) (car (source-node-children node)))
 (define (head type) (car (written-type-arguments type)))
 (define (body type) (cadr (written-type-arguments type)))
 
-(test-case "new type syntax stays private until the checker is available"
+(test-case "ordinary expansion accepts the extended grammar before checking kinds"
   (for ([source '("(lambda ((: n List)) n)" "(type-apply 1 (Map Rat))"
                   "(type-lambda ((: a *)) 1)" "(type-apply 1 (F Rat))"
                   "(type-apply 1 (lambda (a) (List a)))")])
     (check-true (source-view? (omega-view source)))
-    (for ([analysis? '(#t #f)])
-      (check-true
-       (source-problem?
-        (prepare-source (validated-source 'test source 1 0 1) #:analysis? analysis?))))))
+    (check-true (syntax? (expand-omega source)) source)))
 
 (test-case "shape errors are distinct from questions about scope or kinds"
   (for ([type '("Rat" "List" "Map" "Option" "Result" "(Map Rat)" "((Map Rat) Bool)"
@@ -35,7 +32,14 @@
                 "(lambda ((: a (-> * * *))) a)" "(F a b)" "(1 Rat)" "((Rat) Bool)")])
     (define text (format "(def unused = (type-apply 1 ~a))" type))
     (for ([analysis? '(#t #f)])
-      (check-exn exn:fail:syntax? (lambda () (expand-omega text analysis?)) text))))
+      (check-true (source-problem? (expand-omega text analysis?)) text))))
+
+(test-case "a binary marker missing its second operand is a malformed form"
+  (for* ([marker '("->" "forall")] [analysis? '(#t #f)])
+    (define source (format "(lambda ((: x (~a Rat))) x)" marker))
+    (check-equal? (expand-omega source analysis?)
+                  (source-problem 'invalid "source has invalid syntax" 1 14)))
+  (check-true (source-view? (omega-view "(type-apply 1 (Map Rat))"))))
 
 (test-case "binders, nested operator heads and kind operands keep exact spans and scopes"
   (define text

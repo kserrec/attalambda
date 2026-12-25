@@ -14,7 +14,7 @@
   (simplify-path project-root-path #f))
 
 (define expected-help
-  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --program ENTRY.attl [LIB.attl ...]\n  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n  attalambda --help\n  attalambda --version\n")
+  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --program ENTRY.attl [LIB.attl ...]\n  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n  attalambda --help\n  attalambda --version\n\nSYSTEM is simple, hm (default), system-f, or system-f-omega.\n")
 
 (define (check-runner-failure result expected-status expected-stderr)
   (check-false (command-result-timed-out? result)
@@ -73,7 +73,7 @@
                   20
                   #:current-directory directory))
 
-   (test-case "one file, three systems, one untyped execution"
+   (test-case "one file, four systems, one untyped execution"
      ;; Running a source file requires the language reader. Use this fresh
      ;; installation even when the checkout has no registered collection.
      (define source (build-path working-directory "source with spaces.attl"))
@@ -126,8 +126,25 @@
      (check-f "(let else = (type-lambda (a) FALSE) (print (cond ((type-apply else Rat) 1) (else 0))))"
               0 #rx#"FULL PASS")
      (execute #"0")
+     ;; The very same term accepts a constructor and rejects a complete
+     ;; type. Both erase to seven. Older explicit syntax stays distinct.
+     (define seven "(def seven = (type-lambda ((: F (-> * *))) 7))\n")
+     (define (check-omega arg status pattern)
+       (define body (string-append seven "(print (type-apply seven " arg "))"))
+       (check-f body 1 #rx#"Use --check=system-f-omega")
+       (define result (run-installed (list "--check=system-f-omega" (path->string source))))
+       (verify result status)
+       (check-equal? (command-result-stderr result) #"")
+       (define report (command-result-stdout result))
+       (check-regexp-match #rx#"\nSystem: system-f-omega\nDefinitions: 1/1" report)
+       (check-regexp-match #rx#"seven : \\(forall \\(\\(: a \\(-> \\* \\*\\)\\)\\) Rat\\)" report)
+       (check-regexp-match pattern report)
+       (execute #"7"))
+     (check-omega "List" 0 #rx#"Expressions: 6/6")
+     (check-omega "(List Rat)" 1
+                  #rx#"[.]attl:3:25 .TYPE_CONFLICT.\n  Expected kind \\(-> \\* \\*\\), got \\*[.]")
      (program "(stdout \"never\") (lambda ((: x (-> Rat))) x)")
-     (for ([args '(() ("--check") ("--check=simple") ("--check=system-f"))])
+     (for ([args '(() ("--check") ("--check=simple") ("--check=system-f") ("--check=system-f-omega"))])
        (define result (run-installed (append args (list (path->string source)))))
        (verify result 65)
        (check-equal? (command-result-stdout result) #"")))
@@ -151,7 +168,7 @@
      (check-equal? (installed args 0) #"[7, 8]")
      (define default (installed (cons "--check" args) 0))
      (check-equal? (installed (cons "--check=hm" args) 0) default)
-     (for ([flag '("--check=simple" "--check=system-f")])
+     (for ([flag '("--check=simple" "--check=system-f" "--check=system-f-omega")])
        (check-regexp-match #rx#"Definitions: 5/5" (installed (cons flag args) 0)))
      (for ([bad '(("--program") ("--check" "--program") ("--program" "-a.attl")
                   ("--check=other" "--program" "main.attl") ("--program" "main.attl" "--check"))])
@@ -174,6 +191,15 @@
      (define invalid (entry "(stdout \"never\") unknown"))
      (for ([prefix '(() ("--check"))])
        (check-regexp-match #rx#"one file.attl:2:.*unknown" (installed (append prefix invalid) 65)))
+     (define (omega body expected)
+       (installed (cons "--check=system-f-omega" (entry body)) expected))
+     (check-regexp-match #rx#"System: system-f-omega\nDefinitions: 0/0"
+                         (omega "(type-apply (type-lambda ((: F (-> * *))) 7) List)" 0))
+     (check-regexp-match #rx#"Expected kind \\*, got \\(-> \\* \\*\\)"
+                         (omega "(lambda ((: x List)) x)" 1))
+     (check-regexp-match #rx#"UNSUPPORTED_DATA_DOMAIN"
+                         (omega "(type-lambda (a) (lambda ((: x (List a))) x))" 2))
+     (check-regexp-match #rx#"one file.attl:2:" (omega "(type-lambda ((: F (-> *))) 7)" 65))
      (define unused (entry "(def bad = (add 1 FALSE)) (print 7)"))
      (check-equal? (installed unused 0) #"7")
      (check-regexp-match #rx#"TYPE_CONFLICT" (installed (cons "--check" unused) 1))

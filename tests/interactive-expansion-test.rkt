@@ -59,6 +59,11 @@
                                              (def answers = (list first second)) answers)")
                             (cdr example-files)))
                      6 "five linked definitions and one entry expression")
+       ;; The same abstraction can be shared or expanded into each
+       ;; client. A static conflict cannot change the runtime grammar.
+       (for* ([macro? '(#f #t)] [callback '("some" "list")])
+         (check-bodies (load-program (transform-files macro? callback))
+                       (if macro? 6 7) "two clients and two entry expressions"))
        (for ([text '("-7/3 \"hello\" #\\A"
                      "(def x = 1) (add x 2)"
                      "(def id = (type-lambda (a) (lambda ((: x a)) x))) ((type-apply id Rat) 1)"

@@ -3,7 +3,7 @@
 (require rackunit racket/list
          "helpers/omega-source.rkt" "helpers/program.rkt" "helpers/expanded.rkt"
          "../lang/static-data.rkt" "../lang/macro-data.rkt"
-         "../runner/source-reader.rkt" "../runner/session.rkt")
+         "../runner/source-file.rkt" "../runner/source-reader.rkt" "../runner/session.rkt")
 
 (define (child node) (car (source-node-children node)))
 (define (arg type) (car (written-type-arguments type)))
@@ -119,7 +119,7 @@
                 '(quasiquote type-apply type-lambda literal))
   (check-equal? (map cadr (source-view-registry (erase-source-view view)))
                 '(quasiquote literal))
-  (check-exn exn:fail:syntax? (lambda () (trace (format "(quasiquote ((unquote ~a)))" ignored)))))
+  (check-true (source-problem? (trace (format "(quasiquote ((unquote ~a)))" ignored)))))
 
 (test-case "changing only a kind or operator cannot replace a validated projection"
   (define (trace name kind)
@@ -186,28 +186,26 @@
 (test-case "a saved rule erases once and preserves lazy demand and sharing across entries"
   (define input (open-input-bytes #"first\nsecond\n"))
   (define output (open-output-bytes))
-  (with-omega-syntax
-   (lambda ()
-     (define session (open-session #:input input #:output output))
-     (define (enter text)
-       (define shown '())
-       (evaluate-entry session (parse-source-buffer 'shell text)
-                       (lambda (value) (set! shown (cons (render-result session value) shown))))
-       (reverse shown))
-     (dynamic-wind
-       void
-       (lambda ()
-         (enter share)
-         (enter "(def ignored = (type-apply (stdout \"unused\") List))
-                 (def pair = (share (lambda (a) (List a)) (read-line UNIT)))")
-         (check-equal? (file-position input) 0)
-         (check-exn exn:fail:syntax?
-                    (lambda () (enter "(share (lambda ((: a (-> *))) a) (read-line UNIT))")))
-         (check-equal? (file-position input) 0)
-         (check-equal? (enter "pair (read-line UNIT)")
-                       '("[OK(SOME(\"first\")), OK(SOME(\"first\"))]" "OK(SOME(\"second\"))"))
-         (check-equal? (get-output-bytes output) #""))
-       (lambda () (close-session session) (close-input-port input) (close-output-port output))))))
+  (define session (open-session #:input input #:output output))
+  (define (enter text)
+    (define shown '())
+    (evaluate-entry session (parse-source-buffer 'shell text)
+                    (lambda (value) (set! shown (cons (render-result session value) shown))))
+    (reverse shown))
+  (dynamic-wind
+    void
+    (lambda ()
+      (enter share)
+      (enter "(def ignored = (type-apply (stdout \"unused\") List))
+              (def pair = (share (lambda (a) (List a)) (read-line UNIT)))")
+      (check-equal? (file-position input) 0)
+      (check-exn exn:fail:syntax?
+                 (lambda () (enter "(share (lambda ((: a (-> *))) a) (read-line UNIT))")))
+      (check-equal? (file-position input) 0)
+      (check-equal? (enter "pair (read-line UNIT)")
+                    '("[OK(SOME(\"first\")), OK(SOME(\"first\"))]" "OK(SOME(\"second\"))"))
+      (check-equal? (get-output-bytes output) #""))
+    (lambda () (close-session session) (close-input-port input) (close-output-port output))))
 
 (test-case "a recursive self annotation and a macro call in the body use the same grammar"
   (define trace

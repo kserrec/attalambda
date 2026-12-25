@@ -49,7 +49,7 @@
   (for ([source '("(type-lambda ((: a *)) 7)" "(lambda ((: x List)) x)"
                   "(type-apply 7 (lambda (a) a))" "(type-apply 7 ((Map Bool) Rat))")])
     (check-status source 'fail system-f))
-  (check-false (system-ref "system-f-omega")))
+  (check-eq? (system-ref "system-f-omega") system-f-omega))
 
 (test-case "higher-order quantification, impredicativity and equality under opaque heads"
   (define poly "(forall ((: F (-> * *))) (-> (F Rat) (F Rat)))")

@@ -5,14 +5,15 @@
          "../runner/static/analysis.rkt" "../runner/static/coverage.rkt"
          "../runner/static/report.rkt" "../runner/static/systems.rkt")
 
-(define systems (list simple-system hm-system system-f))
+(define systems (list simple-system hm-system system-f system-f-omega))
 (define (reports text check)
   (define source (source-view-for text))
   (check-true (macro-view? source) (format "~s" source))
   (for ([system (in-list systems)])
     (define result (analyze-view source #:system system))
     (define summary (summarize-analysis result))
-    (check summary (render-report summary "data.attl" system) (eq? system system-f))))
+    (check summary (render-report summary "data.attl" system)
+           (or (eq? system system-f) (eq? system system-f-omega)))))
 
 (define guard "(define-syntax guard\n  (syntax-rules () ((_ x y) (if TRUE x y))))\n")
 (define broken "(define-syntax broken\n  (syntax-rules () ((_ x) (if TRUE x (add TRUE 1)))))\n")

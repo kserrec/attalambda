@@ -2,7 +2,7 @@
 (require rackunit racket/string "helpers/program.rkt"
          "../runner/static/command.rkt" "../runner/static/systems.rkt")
 
-(define systems (list simple-system hm-system system-f))
+(define systems (list simple-system hm-system system-f system-f-omega))
 (define (report files system expected)
   (define input (open-input-string "untouched\n"))
   (define out (open-output-string))
@@ -38,7 +38,7 @@
                             (if separate? "(def copy x = x)" "")))))
 
 (test-case "one constraint environment for both clients in either import order"
-  (for* ([row '((shared 1 0 2) (separate 0 0 2) (explicit 1 0 0))] [reverse? '(#t #f)])
+  (for* ([row '((shared 1 0 2 2) (separate 0 0 2 2) (explicit 1 0 0 0))] [reverse? '(#t #f)])
     (for ([system (in-list systems)] [status (in-list (cdr row))])
       (define text (report (clients (car row) reverse?) system status))
       (check-regexp-match (if (eq? (car row) 'separate) #rx"Definitions: [0-4]/4 " #rx"Definitions: [0-3]/3 ")
@@ -109,3 +109,35 @@
                     '("lib.attl" "(module lib (import) (export f) (def f = (lambda ((: x Rat)) (add x TRUE))))"))
               system 1))
     (check-regexp-match #rx"anonymous lambda at lib.attl:2:41 " inside)))
+
+(test-case "a shared constructor abstraction counts once and blames only the failing client"
+  (for ([macro? '(#f #t)])
+    (define good (transform-files macro?))
+    (define bad (transform-files macro? "list"))
+    (define wrong-kind (transform-files macro? "some" "(Option Rat)"))
+    (define checked (report good system-f-omega 0))
+    (define conflict (report bad system-f-omega 1))
+    (define kind (report wrong-kind system-f-omega 1))
+    (define (contains text fragment)
+      (check-true (string-contains? text fragment) (string-append fragment "\n" text)))
+    (contains checked (if macro? "Definitions: 4/4" "Definitions: 5/5"))
+    (contains checked (if macro? "Expressions: 24/24" "Expressions: 33/33"))
+    (contains checked "right.attl:result : (Option Bool)")
+    (contains conflict (if macro? "Definitions: 3/4" "Definitions: 4/5"))
+    (contains conflict (if macro? "Expressions: 19/23" "Expressions: 28/32"))
+    (contains conflict "expects (-> (Option Rat) (Option Bool))")
+    (contains conflict "has type (-> (Option Rat) (List Bool))")
+    (contains kind "Expected kind (-> * *), got *.")
+    (for ([text (list conflict kind)] [column (if macro? '(28 21) '(41 33))])
+      (contains text "left.attl:result : (List Bool)")
+      (contains text (format "right.attl:4:~a [TYPE_CONFLICT] in right.attl:result" column))
+      (check-false (string-contains? text "right.attl:result : "))
+      (when macro?
+        (contains text "Macro declarations: 1\nExpansions: 2")
+        (contains text "#2 transform at right.attl:4:16, definition shared.attl:3:17, rule 1 at shared.attl:5:6")
+        (contains text "expansion #2, occurrence ")))
+    ;; Erased simple checking shares a monomorphic definition, but
+    ;; separate macro expansions each give it an independent lambda.
+    (for ([system (list simple-system hm-system system-f)] [status (list (if macro? 0 1) 0 1)])
+      (report good system status)
+      (report bad system status))))

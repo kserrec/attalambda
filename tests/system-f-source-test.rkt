@@ -45,10 +45,10 @@
     (check-true (source-problem? (view text)) text)))
 
 (test-case "malformed syntax fails during expansion even in unused code"
-  (for ([text '("(lambda ((: x (-> Rat))) x)" "(lambda ((: x (F Rat))) x)"
-                "(lambda ((: x List)) x)" "(lambda ((: x (Rat))) x)"
+  (for ([text '("(lambda ((: x (-> Rat))) x)" "(lambda ((: x (F Rat Bool))) x)"
+                "(lambda ((: x (List))) x)" "(lambda ((: x (Rat))) x)"
                 "(type-lambda (a b) 1)" "(type-lambda (Rat) 1)" "(type-apply 1 2)"
-                "(type-apply 1 (forall (a b) a))" "(type-apply 1 (Map Rat))"
+                "(type-apply 1 (forall (a b) a))" "(type-apply 1 (Map Rat Bool Char))"
                 "(def (: f Rat) = 1)" "(rec (: f Rat) (: m) = 1)"
                 "(let (: x Rat) = 1 x)" "(def f = (type-apply 1))")])
     (check-true (source-problem? (view text)) text)))

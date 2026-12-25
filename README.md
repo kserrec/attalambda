@@ -37,9 +37,12 @@ On `main` you can [inspect a call as data](#treat-a-program-as-data),
 [define a new expression form](#define-a-new-form) and
 [share it across files](#share-a-form-across-files).
 All three checkers understand these additions. The public 0.11.0
-Linux download predates them. The [System Fω design](docs/design/system-f-omega.md)
-explores a fourth checker. Its examples distinguish what works today
-from what the new checker will add.
+Linux download predates them.
+
+On the `milestone-system-f-omega` branch, `--check=system-f-omega`
+adds a fourth checker. The [System Fω examples](docs/design/system-f-omega.md#one-difference-one-rule)
+show why a function can accept `List` as a type argument and reject
+`(List Rat)` while both calls still print `7` when run.
 
 ## Try it on Linux
 

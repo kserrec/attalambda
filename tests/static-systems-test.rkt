@@ -1,11 +1,13 @@
 #lang racket/base
 (require rackunit "../runner/static/systems.rkt")
 
-(test-case "the three type systems are looked up by exact launcher token"
+(test-case "the four type systems are looked up by exact launcher token"
   (check-eq? (system-ref "hm") hm-system)
   (check-eq? (system-ref "simple") simple-system)
   (check-eq? (system-ref "system-f") system-f)
-  (for ([name '("" "HM" "Simple" "system-F" "system-f " "fancy" "hm " #f 1)])
+  (check-eq? (system-ref "system-f-omega") system-f-omega)
+  (for ([name '("system-fω" "system-f-Ω" "system-f-omega " "f-omega" "system-F-omega"
+                "" "HM" "Simple" "system-F" "system-f " "fancy" "hm " #f 1)])
     (check-false (system-ref name) (format "~s" name))))
 
 (test-case "the two inference systems differ only in whether user bindings are generalized"

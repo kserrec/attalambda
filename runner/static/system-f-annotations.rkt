@@ -45,7 +45,7 @@
 (define (invalid state) (judgment #f state #f))
 (define (valid type) (judgment type established-proof #f))
 (define (unsupported at issue)
-  (invalid (issue 'TYPE_CONFLICT at "This syntax requires System F omega.")))
+  (invalid (issue 'TYPE_CONFLICT at "This syntax requires System F omega. Use --check=system-f-omega.")))
 
 (define (check-type-binder binder issue normalize)
   (cond [(not (kinded-binder? binder)) (valid (rigid))]

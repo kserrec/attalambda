@@ -54,10 +54,6 @@
                    (syntax-line stx) (syntax-column stx)
                    (syntax-position stx) (syntax-span stx)))
 
-;; O3 and O4 exercise this grammar in private expansion namespaces only.
-;; No source property, public command or environment setting enables it.
-(define omega-syntax? #f)
-
 (define (read-kind stx)
   (define parts (syntax->list stx))
   (cond [(eq? (syntax-e stx) '*) (written-kind '* (location stx) '())]
@@ -70,7 +66,7 @@
 (define (read-type-binding stx)
   (define parts (syntax->list stx))
   (define item (and parts (= (length parts) 1) (car parts)))
-  (define fields (and item omega-syntax? (syntax->list item)))
+  (define fields (and item (syntax->list item)))
   (define id
     (if (and fields (= (length fields) 3) (eq? (syntax-e (car fields)) ':))
         (cadr fields) item))
@@ -99,19 +95,20 @@
   (define (child item) (read-type item scope))
   (cond
     [(and (identifier? stx)
-          (or (zero? arity) (and omega-syntax? (memq name '(List Option Result Map)))))
+          (or (zero? arity) (memq name '(List Option Result Map))))
      (build (hash-ref scope name name) '())]
     [(and pieces (= (length pieces) 1) (eq? name 'Symbol)) (build '(Symbol) '())]
     [(and pieces (= (length pieces) 3)
-          (or (eq? name 'forall) (and omega-syntax? (eq? name 'lambda))))
+          (memq name '(forall lambda)))
      (define-values (binder inner) (scoped-binder (cadr pieces) scope))
      (build (if (eq? name 'forall) name '(lambda))
             (list binder (read-type (caddr pieces) inner)))]
     [(and pieces (positive? arity) (= (length pieces) (add1 arity)))
      (build name (map child (cdr pieces)))]
-    ;; Preserve both children and their spans, even for an unknown
-    ;; head or an operator that will later fail a kind check.
-    [(and omega-syntax? pieces (= (length pieces) 2))
+    ;; Only Map can be partially applied among the binary forms.
+    ;; Keep malformed arrows and universals attributed to the whole
+    ;; form. Preserve both spans for applications, even of unknown heads.
+    [(and pieces (= (length pieces) 2) (or (zero? arity) (eq? name 'Map)))
      (build '(application) (map child pieces))]
     [else (raise-syntax-error #f "malformed type or wrong number of type arguments" stx)]))
 

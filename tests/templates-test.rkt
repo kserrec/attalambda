@@ -85,10 +85,10 @@
   (check-equal? (length (source-view-registry view)) 6)
   (check-equal? (length (source-view-registry (erase-source-view view))) 4)
   (check-verdicts "(print `(type-apply id Missing))" 'full)
-  (for ([system (in-list (list simple-system hm-system system-f))])
+  (for ([system (in-list (list simple-system hm-system system-f system-f-omega))])
     (define (report v)
       (render-report (summarize-analysis (analyze-view v #:system system)) "data.attl" system))
-    (check-regexp-match (if (eq? system system-f) #rx"Expressions: 6/6" #rx"Expressions: 4/4")
+    (check-regexp-match (if (or (eq? system system-f) (eq? system system-f-omega)) #rx"Expressions: 6/6" #rx"Expressions: 4/4")
                         (report view))
     (check-regexp-match #rx"data.attl:2:11 \\[TYPE_CONFLICT\\]"
                         (report (source-view-for "(print `(,@1 2))")))))

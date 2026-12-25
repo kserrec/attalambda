@@ -382,7 +382,6 @@
       node
       not
       null?
-      omega-syntax?
       operand
       or
       origin

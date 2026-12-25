@@ -140,3 +140,41 @@
        (define messages
          (transcript (cons ":load-program \"main.attl\"" lines) "" 1))
        (check-regexp-match #rx"call main.attl:3:[0-9]+, definition repl:2:1:15" messages)))))
+
+(test-case "constructor arguments erase in the shell, loaded files and linked programs"
+  (define (run mode typed?)
+    (define (poly expr)
+      (if typed? (format "(type-lambda ((: F (-> * *))) ~a)" expr) expr))
+    (define (use f type)
+      (if typed? (format "(type-apply ~a ~a)" f type) f))
+    (define (entry name forms)
+      (define file (string-append name ".attl"))
+      (case mode
+        [(shell) forms]
+        [(load) (write-module file forms) (format ":load ~s" file)]
+        [(program)
+         (write-module file (format "(module entry (import (lib make)) (export saved) ~a)" forms))
+         (format ":load-program ~s \"lib.attl\"" file)]))
+    (define read-once (poly "(read-line UNIT)"))
+    (write-module "lib.attl" (format "(module lib (import) (export make) (def make = ~a))" read-once))
+    (define messages
+      (transcript
+       (list (entry "original" (format "(def saved = ~a)" (if (eq? mode 'program) "make" read-once)))
+             ;; A bad binder must prevent output and leave the previous definition live.
+             (entry "broken" "(stdout \"NEVER\") (def saved = (type-lambda ((: F (-> *))) 0))")
+             (use "saved" "List") "first" (use "saved" "(List Rat)")
+             "(read-line UNIT)" "second" "(def keep = saved)"
+             (entry "new" (format "(def saved = ~a)" (poly "9")))
+             (use "saved" "(lambda (a) (List a))") (use "keep" "Option")
+             "(let type-apply = (lambda (x y) (add x y)) (type-apply 4 6))"
+             ":reset" ":names" ":quit")
+       (string-append "=> OK(SOME(\"first\"))\n=> OK(SOME(\"first\"))\n=> OK(SOME(\"second\"))\n"
+                      "=> 9\n=> OK(SOME(\"first\"))\n=> 10\n")
+       1))
+    (check-regexp-match #rx"invalid syntax" messages)
+    (check-regexp-match #rx"Session reset.\nNo user definitions.\n$" messages)
+    messages)
+  (with-files '()
+    (lambda ()
+      (for ([mode '(shell load program)])
+        (check-equal? (run mode #t) (run mode #f) (symbol->string mode))))))

@@ -134,7 +134,8 @@ variable; a partial contract's conditional input obligations cannot establish
 its success hint. `contracts.rkt` owns the audited public inventory, including
 data restrictions and explicit Error/unsupported-protocol gaps. Its source/test
 locators are inert strings and identifiers, not runtime imports.
-`systems.rkt` resolves the three `--check=SYSTEM` tokens. The launcher
+`systems.rkt` resolves four `--check=SYSTEM` tokens. They are
+`simple`, `hm` (the default), `system-f` and `system-f-omega`. The launcher
 passes the selected system through `command.rkt` to `analyze-view` and
 `render-report`. The two inference systems use `infer-expression` on
 the validated erasure. Under `simple` the
@@ -152,15 +153,15 @@ catalog variables at the resolved call. An incomplete contract can still
 constrain its remaining arguments. The shared proof and coverage checks
 distinguish these constraints from established signatures.
 
-The [System Fω](docs/design/system-f-omega.md) grammar is enabled only
-in isolated tests. The reader preserves kinds and operator heads as
-syntax. A type binder has its own identity even when its spelling is
-shared by a macro and its caller. Each annotation is recorded with its
-owner and source location. Validation checks that correspondence before
+The [System Fω](docs/design/system-f-omega.md) grammar is shared by
+files, linked programs and the shell. The reader preserves kinds and
+operator heads as syntax. A type binder has its own identity even
+when a macro and its caller use the same spelling. Each annotation
+is recorded with its owner and source location. Validation checks that correspondence before
 erasure. The macro trace also accounts for the origins of types and
 kinds. They add no term dependencies or expression counts.
 
-The private Fω analysis shares the explicit term rules and library
+The Fω analysis shares the explicit term rules and library
 catalog with System F. `system-f-annotations.rkt` checks written types
 in their lexical scope. System F reports a conflict on Fω syntax.
 In Fω, the builders in `system-f-omega.rkt` check kinds before
@@ -173,8 +174,7 @@ Only proper types can describe terms or instantiate catalog variables.
 After specialization, the checker inspects both the result and any
 remaining input constraints for newly exposed data restrictions.
 An incomplete call can still reveal a conflict without supplying a
-result type. The public selector still offers `simple`, `hm` and
-`system-f`. No type reduction takes place during execution.
+result type. No type reduction takes place during execution.
 
 During ordinary expansion the two type macros return their operand and
 the binder forms retain only the name. Resolving syntax in context keeps
