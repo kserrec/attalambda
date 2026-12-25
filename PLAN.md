@@ -27,8 +27,9 @@ either attempt, so both Mac installation checks were skipped.
 **Macros merged at `a86fdd7` after [M6](#phase-m6--verify-the-macro-candidate)
 and the [Lisp review](#review-of-lisp-data-and-macros).**
 [Milestone P](#lisp-milestone-3--modules-and-libraries) is complete on
-`milestone-lisp-modules`. [P6](#phase-p6--verify-the-module-candidate)
-records the verified build. Merging requires Kyle's approval.
+`milestone-lisp-modules`. The [module review](#review-of-modules-and-libraries)
+records the latest verified build after [P6](#phase-p6--verify-the-module-candidate).
+Merging requires Kyle's approval.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
@@ -828,7 +829,7 @@ commit changes only the plan.
 - [x] 2. Correct reproduced failures, check purity after linking and
   compare export lookup on identical inputs. Complete an independent
   review and verify the reviewed tree.
-- [ ] 3. Repeat [candidate verification](#candidate-verification)
+- [x] 3. Repeat [candidate verification](#candidate-verification)
   on the reviewed commit. Compare both installations with source,
   including renamed literals and cross-file diagnostic traces.
 
@@ -890,6 +891,27 @@ invocations. Eight additional cases passed in 20 invocations.
 `./run-all-tests.sh` passed all 127 files (27,800 reported tests),
 50 terminal tests, purity over 41 production files and the boundary
 check on corrected Racket CS 9.3 in 52m42s including setup.
+
+**Reviewed candidate, 2026-12-25 UTC.** The Linux x86-64 build
+manifest identifies a clean checkout of
+`ed6288978a55138df1e9b59e0a85460816c42332` and Racket CS 9.3.
+The 20,379,431-byte archive passed `sha256sum -c SHA256SUMS` with
+digest `1d33d518805946521b57a64256fbe11b03136329a62fb3f081c22803dad37a38`.
+This supersedes the P6 test build. The filename still uses 0.11.0.
+The [public release](docs/releases/0.11.0.md) is unchanged.
+
+On isolated Ubuntu 24.04 without system Racket or raco, the original
+and relocated installations each matched source stdout, stderr and
+exit status byte for byte on 325 cases and 1,519 invocations, including
+220 source rejections. Both passed 26 terminal tests, the installed
+guide, input and snapshot transcripts, and the Lisp walkthrough with
+all three checkers. The [L7 exclusions](#phase-l7--verify-the-data-candidate)
+still apply.
+
+A fresh `./run-all-tests.sh` on the reviewed commit passed all 127 files
+(27,800 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 43m31s including setup. This verification
+commit changes only the plan.
 
 ### Verification for each phase
 
