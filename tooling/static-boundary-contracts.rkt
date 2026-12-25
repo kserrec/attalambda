@@ -14,6 +14,8 @@
               (struct-out source-binding)
               (struct-out source-view)
               (struct-out written-type)
+              (struct-out written-kind)
+              (struct-out kinded-binder)
               (struct-out parameter-node)
               (struct-out recursive-binding)
               (struct-out erased-view)
@@ -21,7 +23,8 @@
               type-arity
               validate-source-view
               erase-source-view)
-     (->
+     (*
+      ->
       =
       Bool
       Byte
@@ -41,11 +44,12 @@
       and
       andmap
       annotation
+      annotations
       append
       application
-      arg
       args
       arguments
+      at
       attalambda-static-request
       attalambda-static-result
       attalambda-static-v1
@@ -62,6 +66,8 @@
       case
       changed?
       check
+      check-annotation
+      check-kind
       check-type
       child
       children
@@ -88,22 +94,35 @@
       expected-forms
       expression
       expressions
+      extend
       filter
       for
+      for-each
       for/list
       forall
       form
       forms
       global-ids
       group
+      hash
       hash-count
       hash-has-key?
       hash-ref
+      hash-remove
+      hash-set
       hash-set!
+      hash?
+      hasheq
       id
       if
+      immutable?
       in-list
+      key
       kind
+      kinded-binder
+      kinded-binder-kind
+      kinded-binder-origin
+      kinded-binder?
       lambda
       length
       let
@@ -115,6 +134,7 @@
       location?
       make-hasheq
       make-hasheqv
+      make-parameter
       map
       member
       memq
@@ -125,18 +145,22 @@
       not
       null?
       or
+      origin
       pair?
       parameter-location
       parameter-node
       parameter-node-annotation
       parameter-node-parameter-location
       parameter-node?
+      parameterize
+      pending
       position
       provide
       quasiquote
       quote
       racket/list
       reason
+      rec
       recursive-binding
       recursive-binding-annotation
       recursive-binding?
@@ -147,7 +171,9 @@
       remove-duplicates
       require
       result
+      role
       roots
+      scope
       seen
       set!
       source
@@ -174,6 +200,7 @@
       source-node-location
       source-node?
       source-view
+      source-view-annotations
       source-view-bindings
       source-view-expressions
       source-view-forms
@@ -186,10 +213,12 @@
       struct
       struct-copy
       struct-out
+      symbol-interned?
       symbol?
       type
       type-apply
       type-arity
+      type-binders
       type-lambda
       type-variable-name?
       unless
@@ -200,6 +229,11 @@
       visited
       walk
       when
+      written-kind
+      written-kind-arguments
+      written-kind-location
+      written-kind-name
+      written-kind?
       written-type
       written-type-arguments
       written-type-location
@@ -210,13 +244,19 @@
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
      (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-              location location-key walk-quotation (struct-out splice))
-     (:
+              read-type-binding location location-key walk-quotation (struct-out splice))
+     (*
+      ->
+      :
       <=
       =
       >
       Char
+      List
+      Map
+      Option
       Rat
+      Result
       String
       Symbol
       _
@@ -224,21 +264,26 @@
       add1
       and
       annotation
+      annotations
       append
       application
       application-pieces
       applications
+      args
       argument
       arguments
       arity
       assq
+      at
       atom
       begin
       begin0
+      binder
       binders
       binding
       body
       bound-name
+      build
       builtin
       builtins
       cadddr
@@ -249,6 +294,7 @@
       cdr
       char->integer
       char?
+      child
       children
       clause
       clauses
@@ -258,6 +304,7 @@
       data-list
       datum
       define
+      define-values
       definition
       definition-parts
       definitions
@@ -275,6 +322,7 @@
       exact?
       expansion-location
       expression
+      fields
       findf
       foldr
       for
@@ -290,6 +338,10 @@
       gensym
       globals
       group
+      hash
+      hash-ref
+      hash-set
+      hasheq
       head
       id
       identifier?
@@ -297,9 +349,11 @@
       in-list
       in-naturals
       index
+      inner
       insertion
       item
       kind
+      kinded-binder
       lambda
       length
       let
@@ -314,6 +368,7 @@
       location
       location-key
       lower-let
+      make-parameter
       make-source-view
       make-symbol
       map
@@ -327,19 +382,23 @@
       node
       not
       null?
+      omega-syntax?
       operand
       or
       origin
       original-location
+      owner
       pair?
       parameter-form?
       parameter-name
       parameter-node
+      parameterize
       part
       parts
       path->string
       path?
       pieces
+      positive?
       prepend
       provide
       quasiquote
@@ -350,8 +409,10 @@
       raise-syntax-error
       rational?
       raw
+      read-kind
       read-type
       read-type-binder
+      read-type-binding
       rec
       recursive-binding
       recursive?
@@ -359,6 +420,7 @@
       register
       registry
       remaining
+      remember
       remove-duplicates
       require
       rest
@@ -366,6 +428,9 @@
       result-expressions
       result-forms
       reverse
+      role
+      scope
+      scoped-binder
       self
       sequence
       set!
@@ -383,6 +448,7 @@
       static-source
       string->immutable-string
       string->symbol
+      string->uninterned-symbol
       string?
       struct
       struct-out
@@ -390,6 +456,7 @@
       sub1
       sugar-expression
       symbol->string
+      symbol-interned?
       symbol?
       syntax
       syntax->datum
@@ -403,6 +470,7 @@
       syntax-property
       syntax-source
       syntax-span
+      tag
       tail
       take
       template?
@@ -412,14 +480,18 @@
       type-arity
       type-lambda
       type-variable-name?
+      types
       unary-let
       unless
       unquote
       unquote-splicing
       value
+      values
       walk
       walk-quotation
+      written-kind
       written-type
+      written-type-name
       zero?))
     (macro-rules
      "lang/macro-rules.rkt"
@@ -499,7 +571,7 @@
       macro-use-captures macro-use-definition macro-use-id macro-use-name
       macro-use-parent macro-use-rule macro-use? macro-view macro-view-count
       macro-view-declarations macro-view-emitted macro-view-retained
-      macro-view-source macro-view-uses macro-view? make-hasheq make-hasheqv map
+      macro-view-source macro-view-uses macro-view? make-hasheqv map
       match-rule member memq memv name not null? occupied only-in or ordinary
       origin original originals originals-by-location pair pair? parameter-name
       parent parts path pattern patterns pending piece plain-location pos previous
@@ -509,7 +581,10 @@
       source-location source-location-position source-location-span
       source-location? source-view-bindings source-view-forms source-view-registry
       start static-source string->symbol struct struct-copy struct-out stx
-      syntax->list syntax-e template terms trace type-apply type-lambda unless use
+      syntax->list syntax-e template trace type-apply type-lambda unless use
+      check-kind check-origin check-type in-hash-values kind kinded-binder-kind
+      kinded-binder-origin kinded-binder? origins source-view-annotations type
+      written-kind-arguments written-kind-location written-type-arguments written-type-location
       uses validate-expansions validate-macro-view validate-projection
       validate-source-view values values-bound vector-length vector-ref view when))
     (macro-source
@@ -543,12 +618,13 @@
       exports private private-name saved-link visible? prepared-exports
       prepared prepared-attach prepared-definitions prepared-forms prepared-imports
       prepared-macros previous provide quasiquote quote racket/list
-      raise-syntax-error read-type read-type-binder rebuild rec record reference
+      raise-syntax-error read-type read-type-binding rebuild rec record reference
       reject-properties require resolve-type result retained reverse rule
       save-macros scope seen sequence serial set! site source
       source-location-column source-location-line source-location-position
       source-location-source source-location-span special? splice-value splice?
-      static-source string->symbol string->uninterned-symbol struct stx sugar
+      static-source string->symbol struct stx sugar
+      fields fresh memq written written-type-name
       symbol->string syntax->list syntax-bindings syntax-e syntax-property syntax?
       target term-id test type type-apply type-binder type-lambda types unit unless
       unquote unquote-splicing uses value values values-by-form view visit visitor

@@ -152,7 +152,15 @@ catalog variables at the resolved call. An incomplete contract can still
 constrain its remaining arguments. The shared proof and coverage checks
 distinguish these constraints from established signatures.
 
-The private [System Fω](docs/design/system-f-omega.md) algorithms in
+The [System Fω](docs/design/system-f-omega.md) grammar is enabled only
+in isolated tests. The reader preserves kinds and operator heads as
+syntax. A type binder has its own identity even when its spelling is
+shared by a macro and its caller. Each annotation is recorded with its
+owner and source location. Validation checks that correspondence before
+erasure. The macro trace also accounts for the origins of types and
+kinds. They add no term dependencies or expression counts.
+
+The private type algorithms in
 `runner/static/system-f-omega.rkt` reuse System F types wherever possible.
 Builders check kinds before reduction. The normalizer shares results
 within one analysis and refreshes bound variables during substitution

@@ -170,15 +170,19 @@
   (define actual (preview text))
   (define view (macro-view-source actual))
   ;; Keep both original type identities. Change only which one arg uses.
+  (define annotations (source-view-annotations view))
   (define (switch node [inner #f])
     (define binder
       (if (eq? (source-node-kind node) 'type-lambda)
           (written-type-name (source-node-data node))
           inner))
     (if (parameter-node? node)
-        (struct-copy parameter-node node
-                     [annotation (struct-copy written-type (parameter-node-annotation node)
-                                              [name binder])])
+        (let ([annotation (struct-copy written-type (parameter-node-annotation node)
+                                       [name binder])]
+              [owner (list 'lambda (source-node-data node)
+                           (parameter-node-parameter-location node))])
+          (set! annotations (hash-set annotations owner annotation))
+          (struct-copy parameter-node node [annotation annotation]))
         (struct-copy source-node node
                      [children (map (lambda (child) (switch child binder))
                                     (source-node-children node))])))
@@ -186,9 +190,13 @@
     (struct-copy source-view view [expressions (map switch (source-view-expressions view))]))
   (define (verdict tree) (check-summary-verdict (summarize-analysis (analyze-f-view tree))))
   (check-eq? (verdict view) 'fail)
-  (check-eq? (verdict changed) 'full)
+  (check-exn #rx"inconsistent annotation owner" (lambda () (verdict changed)))
+  ;; Even a consistent replacement of both fields must fail against
+  ;; the expansion snapshot, before the incorrect pass can be used.
+  (define replaced (struct-copy source-view changed [annotations annotations]))
+  (check-eq? (verdict replaced) 'full)
   (check-exn #rx"invalid macro expansion metadata"
-             (lambda () (validate-macro-view (struct-copy macro-view actual [source changed])
+             (lambda () (validate-macro-view (struct-copy macro-view actual [source replaced])
                                              (parse text)))))
 
 (test-case "a shadowed name still needs the exact binding chosen by expansion"

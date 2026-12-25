@@ -236,16 +236,29 @@
   (check (list? retained))
   (for ([serial (in-list retained)]) (claim! (site serial)))
   (check (= (+ (length retained) (hash-count consumed)) (length emitted)))
-  (define terms (hash))
-  (for ([entry (in-list (source-view-registry view))])
-    (define at (caddr entry))
-    (check (and (lookup at) (not (hash-has-key? terms at))))
-    (set! terms (hash-set terms at #t))
+  ;; An operator head or kind can come from a captured argument while
+  ;; the surrounding annotation comes from the rule. Check each origin
+  ;; against the retained syntax before either projection discards it.
+  (define origins (hash))
+  (define (check-origin at)
+    (check (and (lookup at) (not (hash-has-key? origins at))))
+    (set! origins (hash-set origins at #t))
     (if (expansion-site? at)
         (check (and (hash-has-key? occupied at)
                     (not (hash-has-key? consumed (expansion-site-serial at)))
                     (equal? at (site (expansion-site-serial at)))))
-        (claim! at))))
+        (claim! at)))
+  (define (check-kind kind)
+    (check-origin (written-kind-location kind))
+    (for-each check-kind (written-kind-arguments kind)))
+  (define (check-type type)
+    (check-origin (written-type-location type))
+    (when (kinded-binder? type)
+      (check-origin (kinded-binder-origin type))
+      (check-kind (kinded-binder-kind type)))
+    (for-each check-type (written-type-arguments type)))
+  (for ([entry (in-list (source-view-registry view))]) (check-origin (caddr entry)))
+  (for ([type (in-hash-values (source-view-annotations view))]) (check-type type)))
 
 ;; Erasure can remove type wrappers, but it cannot invent, merge or
 ;; relocate judgments. Every call must own a surviving term in both views.
@@ -258,6 +271,8 @@
               (equal? (struct-copy macro-view trace [snapshot #f])
                       (car (macro-view-snapshot trace)))))
   (check (equal? view (if (erased-view? view) (erase-source-view source) source)))
+  (when (erased-view? view)
+    (validate-source-view view (length (source-view-forms source))))
   (define original (source-view-registry source))
   (define registry (source-view-registry view))
   (check (equal? registry

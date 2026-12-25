@@ -1,6 +1,6 @@
 #lang racket/base
 
-(require rackunit racket/list racket/runtime-path
+(require rackunit racket/list racket/runtime-path "helpers/expanded.rkt"
          "../runner/static/frontend.rkt" "../runner/source-file.rkt"
          "../runner/source-reader.rkt" "../lang/static-data.rkt")
 (define-runtime-path facade "../lang/expander.rkt")
@@ -74,17 +74,6 @@
   (invalid (struct-copy source-view result [bindings (append (source-view-bindings result)
                                                             (source-view-bindings result))])))
 
-;; Compare expanded terms, ignoring syntax properties and consistently renaming
-;; generated uninterned binders. Binding-aware source fixtures are separate.
-(define (alpha-datum syntax)
-  (define names (make-hasheq))
-  (define (walk datum)
-    (cond [(and (symbol? datum) (not (symbol-interned? datum)))
-           (hash-ref! names datum (lambda () (list 'fresh (hash-count names))))]
-          [(pair? datum) (cons (walk (car datum)) (walk (cdr datum)))]
-          [(vector? datum) (list->vector (map walk (vector->list datum)))]
-          [else datum]))
-  (walk (syntax->datum syntax)))
 (define (expand-for-view text requested?)
   (define parsed (parse-source-buffer 'same.attl text))
   (define body (datum->syntax #f (cons '#%module-begin (source-buffer-forms parsed))))

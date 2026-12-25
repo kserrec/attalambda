@@ -2,11 +2,13 @@
 
 ## Current work
 
-The [System Fω design](docs/design/system-f-omega.md) and
-[private type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately)
+The [System Fω design](docs/design/system-f-omega.md),
+[type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately) and
+[private frontend](#phase-o3--preserve-syntax-and-erasure-through-the-frontend)
 are complete on `milestone-system-f-omega`.
-[Phase O3](#phase-o3--preserve-syntax-and-erasure-through-the-frontend)
-comes next. Public syntax and the fourth checker wait until
+[Phase O4](#phase-o4--integrate-explicit-judgments-and-library-obligations)
+will connect these pieces to the explicit checker. Public syntax and
+the fourth checker wait until
 [O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together).
 The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
@@ -1007,19 +1009,44 @@ files and the boundary check in 38m11s. O3 takes up the frontend.
 
 #### Phase O3 — Preserve syntax and erasure through the frontend
 
-- [ ] 1. Extend the [mechanical type reader](lang/static-source.rkt) and
+- [x] 1. Extend the [mechanical type reader](lang/static-source.rkt) and
   [validated source data](lang/static-data.rkt) for the approved syntax.
   Keep the public grammar gated until O5. Preserve every source location,
   binder identity and annotation owner. Validate type and kind fields,
   including repeated, missing, cyclic and substituted metadata. Check
   term dependencies and typed and erased expression counts.
-- [ ] 2. Resolve operator heads and binder scopes through
+- [x] 2. Resolve operator heads and binder scopes through
   [hygienic expansion](lang/macro-source.rkt) and validate both
   [projections](lang/macro-data.rkt). Test caller and template variables
   with the same spelling, quoted and discarded syntax, live insertions,
   renamed imports and saved macros. Compare expanded computation against
   hand erasure, including an unused expression and a shared read.
   No kind computation may enter expansion or execution.
+
+**O3 verification, 2026-12-25 UTC.** The reader records type and kind
+syntax and resolves binders by identity. Validation checks each
+annotation against its owner and the macro trace checks each origin.
+The grammar stays closed in production. The [private fixture](tests/helpers/omega-source.rkt)
+enables it in isolated test namespaces. Remove that fixture's gate
+when opening the public grammar in O5.
+
+All 207 focused tests passed. The [reader tests](tests/system-f-omega-source-test.rkt)
+check positions, shadowing, dependencies, counts and invalid metadata.
+The [macro tests](tests/system-f-omega-macro-test.rkt) distinguish four
+binders spelled `F` across a renamed import. Both projections passed
+validation. Expanded computation matched hand erasure. In the shell,
+a saved macro shared one read across two uses, the next read saw
+the second line and an unused definition produced no output.
+
+With the private grammar, all 15 [design examples](docs/design/system-f-omega.md#acceptance-cases)
+matched the specified execution, simple and HM results in 45 launcher
+invocations. On the public path all 280 invocations on the 56 O1
+programs matched the baseline in stdout, stderr and exit status.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 130 files
+(27,829 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 42m32s including setup. O4 connects
+type checking and library obligations to this validated syntax.
 
 #### Phase O4 — Integrate explicit judgments and library obligations
 

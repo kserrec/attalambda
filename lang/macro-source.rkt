@@ -18,10 +18,16 @@
 ;; Written types use symbols as context keys. Give a bound variable a
 ;; distinct identity with the same spelling, even under nested quantifiers.
 (define (type-binder binder types)
-  (read-type-binder binder)
-  (define name (car (syntax->list binder)))
-  (define key (string->uninterned-symbol (symbol->string (syntax-e name))))
-  (values (rebuild binder (list (rebuild name key))) (bind-name types name key)))
+  (define-values (name written) (read-type-binding binder))
+  (define key (written-type-name written))
+  (define item (car (syntax->list binder)))
+  (define fields (syntax->list item))
+  (define fresh (rebuild name key))
+  (define result
+    (if fields
+        (rebuild item (list (car fields) fresh (caddr fields)))
+        fresh))
+  (values (rebuild binder (list result)) (bind-name types name key)))
 
 (define (resolve-type type types)
   (read-type type)
@@ -31,10 +37,13 @@
       [(not parts)
        (define key (binding-of env stx))
        (if key (rebuild stx key) stx)]
-      [(eq? (syntax-e (car parts)) 'forall)
+      [(and (= (length parts) 3) (memq (syntax-e (car parts)) '(forall lambda)))
        (define-values (binder inner) (type-binder (cadr parts) env))
        (rebuild stx (list (car parts) binder (walk (caddr parts) inner)))]
-      [else (rebuild stx (cons (car parts) (map (lambda (arg) (walk arg env)) (cdr parts))))]))
+      ;; (Symbol) is the nullary base type. In (Symbol T) and (lambda T)
+      ;; the head is a variable, with the same scope rules as the operand.
+      [(null? (cdr parts)) stx]
+      [else (rebuild stx (map (lambda (arg) (walk arg env)) parts))]))
   (walk type types))
 
 (define (bind-parameter param scope types)

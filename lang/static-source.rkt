@@ -5,7 +5,7 @@
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
 (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-         location location-key walk-quotation (struct-out splice))
+         read-type-binding location location-key walk-quotation (struct-out splice))
 
 ;; All three consumers see the same active operands. Only a direct
 ;; element can be a splice, never a whole template or a marker operand.
@@ -54,29 +54,66 @@
                    (syntax-line stx) (syntax-column stx)
                    (syntax-position stx) (syntax-span stx)))
 
-(define (read-type-binder stx)
-  (define pieces (syntax->list stx))
-  (unless (and pieces (= (length pieces) 1) (type-variable-name? (syntax-e (car pieces))))
-    (raise-syntax-error #f "expected a single type variable in parentheses" stx))
-  (read-type (car pieces)))
+;; O3 and O4 exercise this grammar in private expansion namespaces only.
+;; No source property, public command or environment setting enables it.
+(define omega-syntax? #f)
 
-(define (read-type stx)
+(define (read-kind stx)
+  (define parts (syntax->list stx))
+  (cond [(eq? (syntax-e stx) '*) (written-kind '* (location stx) '())]
+        [(and parts (= (length parts) 3) (eq? (syntax-e (car parts)) '->))
+         (written-kind '-> (location stx) (map read-kind (cdr parts)))]
+        [else (raise-syntax-error #f "expected * or (-> kind kind)" stx)]))
+
+;; The macro expander needs the syntax identifier as well as the inert
+;; binder. Preserve any identity it has already assigned to a name.
+(define (read-type-binding stx)
+  (define parts (syntax->list stx))
+  (define item (and parts (= (length parts) 1) (car parts)))
+  (define fields (and item omega-syntax? (syntax->list item)))
+  (define id
+    (if (and fields (= (length fields) 3) (eq? (syntax-e (car fields)) ':))
+        (cadr fields) item))
+  (unless (and id (type-variable-name? (syntax-e id)))
+    (raise-syntax-error #f "expected a single type variable in parentheses" stx))
+  (define raw (syntax-e id))
+  (define name (if (symbol-interned? raw) (string->uninterned-symbol (symbol->string raw)) raw))
+  (values id
+          (if fields
+              (kinded-binder name (location id) '() (location item) (read-kind (caddr fields)))
+              (written-type name (location id) '()))))
+
+(define (read-type-binder stx)
+  (define-values (_ binder) (read-type-binding stx))
+  binder)
+
+(define (scoped-binder stx scope)
+  (define-values (id binder) (read-type-binding stx))
+  (values binder (hash-set scope (syntax-e id) (written-type-name binder))))
+
+(define (read-type stx [scope (hasheq)])
   (define pieces (syntax->list stx))
   (define name (if (pair? pieces) (syntax-e (car pieces)) (syntax-e stx)))
   (define arity (type-arity name))
-  (unless (and (symbol? name)
-               (if (zero? arity)
-                   (or (identifier? stx)
-                       (and (eq? name 'Symbol) pieces (= (length pieces) 1)))
-                   (and pieces (= (length pieces) (add1 arity)))))
-    (raise-syntax-error #f "malformed type or wrong number of type arguments" stx))
-  ;; Preserve (Symbol) as a distinct syntactic name. Bare Symbol can
-  ;; be a type variable even in a scope that uses the constructor.
-  (written-type (if (and pieces (eq? name 'Symbol)) '(Symbol) name) (location stx)
-                (cond [(eq? name 'forall)
-                       (list (read-type-binder (cadr pieces)) (read-type (caddr pieces)))]
-                      [pieces (map read-type (cdr pieces))]
-                      [else '()])))
+  (define (build tag args) (written-type tag (location stx) args))
+  (define (child item) (read-type item scope))
+  (cond
+    [(and (identifier? stx)
+          (or (zero? arity) (and omega-syntax? (memq name '(List Option Result Map)))))
+     (build (hash-ref scope name name) '())]
+    [(and pieces (= (length pieces) 1) (eq? name 'Symbol)) (build '(Symbol) '())]
+    [(and pieces (= (length pieces) 3)
+          (or (eq? name 'forall) (and omega-syntax? (eq? name 'lambda))))
+     (define-values (binder inner) (scoped-binder (cadr pieces) scope))
+     (build (if (eq? name 'forall) name '(lambda))
+            (list binder (read-type (caddr pieces) inner)))]
+    [(and pieces (positive? arity) (= (length pieces) (add1 arity)))
+     (build name (map child (cdr pieces)))]
+    ;; Preserve both children and their spans, even for an unknown
+    ;; head or an operator that will later fail a kind check.
+    [(and omega-syntax? pieces (= (length pieces) 2))
+     (build '(application) (map child pieces))]
+    [else (raise-syntax-error #f "malformed type or wrong number of type arguments" stx)]))
 
 (define (parameter-form? stx)
   (syntax-case stx ()
@@ -90,14 +127,20 @@
      (and (eq? (syntax-e #'marker) ':) (identifier? #'name))
      (begin (read-type #'type) #'name)]
     [_ (raise-syntax-error #f "expected a name or (: name type)" stx)]))
-(define (annotation stx)
-  (and (not (identifier? stx)) (read-type (caddr (syntax->list stx)))))
 
 (define (make-source-view forms definitions definition-parts bound-name
                           dependencies sugar-expression syntax-bindings builtins)
   (define next-binding 0)
   (define next-expression 0)
   (define registry '())
+  (define types (make-parameter (hasheq)))
+  (define annotations (hash))
+  (define (remember role id at type)
+    (set! annotations (hash-set annotations (list role id at) type))
+    type)
+  (define (annotation role id stx [owner stx])
+    (and (not (identifier? stx))
+         (remember role id (location owner) (read-type (caddr (syntax->list stx)) (types)))))
   (define (fresh-binding)
     (begin0 next-binding (set! next-binding (add1 next-binding))))
   (define (register stx kind)
@@ -131,7 +174,8 @@
     (for/fold ([value value]) ([entry (in-list (reverse binders))]
                                [argument (in-list (reverse arguments))])
       (parameter-node (and (eq? entry (car binders)) id) 'lambda (location stx)
-                      (cdr entry) (list value) (location argument) (annotation argument))))
+                      (cdr entry) (list value) (location argument)
+                      (annotation 'lambda (cdr entry) argument))))
   ;; Sequential let lowering is supplied by the language, retaining each binding
   ;; boundary instead of translating it further into lambda application.
   (define (lower-let stx environment origin)
@@ -181,10 +225,15 @@
        (literal-node stx (cdr (syntax->datum stx)))]
       [(not pieces) (literal-node stx datum)]
       [(and (pair? pieces) (special? (car pieces) 'type-lambda environment))
-       (node (register stx 'type-lambda) 'type-lambda stx (read-type-binder (cadr pieces))
-             (list (translate (caddr pieces) environment)))]
+       (define id (register stx 'type-lambda))
+       (define-values (binder inner) (scoped-binder (cadr pieces) (types)))
+       (node id 'type-lambda stx (remember 'type-lambda id (location stx) binder)
+             (parameterize ([types inner])
+               (list (translate (caddr pieces) environment))))]
       [(and (pair? pieces) (special? (car pieces) 'type-apply environment))
-       (node (register stx 'type-apply) 'type-apply stx (read-type (caddr pieces))
+       (define id (register stx 'type-apply))
+       (node id 'type-apply stx
+             (remember 'type-apply id (location stx) (read-type (caddr pieces) (types)))
              (list (translate (cadr pieces) environment)))]
       [(and (pair? pieces) (special? (car pieces) 'lambda environment))
        (abstraction (register stx 'lambda) stx (syntax->list (cadr pieces))
@@ -237,7 +286,7 @@
        (define recursive? (free-identifier=? (car (syntax->list form)) (cdr (assq 'rec syntax-bindings))))
        (define id (cdr (binding name globals)))
        (define raw (syntax->list form))
-       (define self (and recursive? (annotation (cadr raw))))
+       (define self (and recursive? (annotation 'rec id (cadr raw) name)))
        (define body (abstraction #f form (take (cddr raw) (length arguments)) (caddr definition) globals))
        (define edges
          (remove-duplicates
@@ -254,4 +303,4 @@
        (set! result-expressions (cons value result-expressions))
        (set! result-forms (cons (list 'expression (source-node-id value)) result-forms))]))
   (source-view (reverse result-bindings) (reverse result-expressions)
-               (reverse registry) (reverse result-forms)))
+               (reverse registry) (reverse result-forms) annotations))

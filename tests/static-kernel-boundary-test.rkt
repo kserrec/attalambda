@@ -9,6 +9,8 @@
    void
    (lambda ()
      (for ([entry '((program "program.rkt")
+                    (static-data "static-data.rkt")
+                    (static-source "static-source.rkt")
                     (macro-rules "macro-rules.rkt")
                     (macro-expansion "macro-expansion.rkt")
                     (macro-data "macro-data.rkt")
@@ -32,7 +34,8 @@
        (define name (cadr entry))
        (define base
          (cond [(eq? class 'program) (build-path checker 'up)]
-               [(memq class '(macro-rules macro-expansion macro-data macro-source)) language]
+               [(memq class '(static-data static-source macro-rules macro-expansion
+                                          macro-data macro-source)) language]
                [else checker]))
        (define original
          (call-with-input-file (build-path base name)
@@ -47,7 +50,8 @@
                         (define-syntax x (syntax-rules () ((_) 1)))
                         (print "source output") (read-line)
                         (getenv "ATTALAMBDA_TEST") (require racket/tcp)
-                        (require "../../runtime/host.rkt") (provide eval))])
+                        (require "../../runtime/host.rkt")
+                        (require "../runner/static/system-f-omega.rkt") (provide eval))])
          (define mutated (list (car original) (cadr original) (caddr original)
                                (append (cadddr original) (list injected))))
          (check-not-equal? (check mutated) '() (format "~a: ~s" name injected)))))

@@ -6,7 +6,8 @@
 (provide analysis-request-key analysis-result-key analysis-request
          (struct-out source-location) (struct-out source-node)
          (struct-out source-binding) (struct-out source-view)
-         (struct-out written-type) (struct-out parameter-node)
+         (struct-out written-type) (struct-out written-kind) (struct-out kinded-binder)
+         (struct-out parameter-node)
          (struct-out recursive-binding) (struct-out erased-view)
          type-variable-name? type-arity validate-source-view erase-source-view)
 
@@ -16,8 +17,12 @@
 (struct source-location (source line column position span) #:prefab)
 (struct source-node (id kind location data children) #:prefab)
 (struct source-binding (id name location value recursive? dependencies) #:prefab)
-(struct source-view (bindings expressions registry forms) #:prefab)
+(struct source-view (bindings expressions registry forms annotations) #:prefab)
+;; List tags (lambda) and (application) distinguish type syntax from
+;; type variables with those spellings. (Symbol) retains its old meaning.
 (struct written-type (name location arguments) #:prefab)
+(struct written-kind (name location arguments) #:prefab)
+(struct kinded-binder written-type (origin kind) #:prefab)
 (struct parameter-node source-node (parameter-location annotation) #:prefab)
 (struct recursive-binding source-binding (annotation) #:prefab)
 (struct erased-view source-view () #:prefab)
@@ -66,18 +71,63 @@
     (hash-set! registered (car entry) entry))
   (define seen (make-hasheqv))
   (define visited (make-hasheq))
+  (define annotations (source-view-annotations view))
+  (check (and (hash? annotations) (immutable? annotations)) "missing annotation owners")
+  (define pending annotations)
+  (define type-binders (make-hasheq))
+  (define scope (make-parameter (hasheq)))
+  (define (extend binder)
+    (hash-set (scope) (written-type-name binder) #t))
+  (define (check-kind kind)
+    (check (and (written-kind? kind) (not (hash-has-key? visited kind)))
+           "missing, shared or cyclic kind")
+    (hash-set! visited kind #t)
+    (define args (written-kind-arguments kind))
+    (check (and (location? (written-kind-location kind))
+                (list? args)
+                (case (written-kind-name kind)
+                  [(*) (null? args)]
+                  [(->) (= (length args) 2)]
+                  [else #f])) "malformed kind")
+    (for-each check-kind args))
   (define (check-type type [variable? #f])
     (check (and (written-type? type) (not (erased-view? view))
                 (not (hash-has-key? visited type))) "missing, shared or cyclic type")
     (hash-set! visited type #t)
     (define name (written-type-name type))
     (define args (written-type-arguments type))
-    (check (and (location? (written-type-location type))
-                (or (symbol? name) (equal? name '(Symbol)))
-                (or (not variable?) (type-variable-name? name))
-                (list? args) (= (length args) (type-arity name))) "malformed type")
-    (for ([arg (in-list args)])
-      (check-type arg (and (eq? name 'forall) (eq? arg (car args))))))
+    (check (and (location? (written-type-location type)) (list? args)) "malformed type")
+    (cond
+      [variable?
+       (check (and (type-variable-name? name) (null? args)
+                   (not (symbol-interned? name)) (not (hash-has-key? type-binders name)))
+              "invalid type binder")
+       (hash-set! type-binders name #t)
+       (when (kinded-binder? type)
+         (check (location? (kinded-binder-origin type)) "missing kind annotation location")
+         (check-kind (kinded-binder-kind type)))]
+      [(kinded-binder? type) (check #f "kind outside binder")]
+      [(or (eq? name 'forall) (equal? name '(lambda)))
+       (check (= (length args) 2) "invalid type abstraction")
+       (check-type (car args) #t)
+       (parameterize ([scope (extend (car args))]) (check-type (cadr args)))]
+      [else
+       (check (cond [(equal? name '(application)) (= (length args) 2)]
+                    [(equal? name '(Symbol)) (null? args)]
+                    [(symbol? name)
+                     ;; Interned free names survive for a checker diagnostic.
+                     (and (or (symbol-interned? name) (hash-has-key? (scope) name))
+                          (or (= (length args) (type-arity name))
+                              (and (null? args) (memq name '(List Option Result Map)))))]
+                    [else #f]) "malformed type")
+       (for-each check-type args)]))
+  ;; The original immutable types are shared with their owner records.
+  ;; Reject a well-formed replacement or omission before erasing it.
+  (define (check-annotation role id at type)
+    (check-type type (eq? role 'type-lambda))
+    (define key (list role id at))
+    (check (equal? type (hash-ref pending key #f)) "inconsistent annotation owner")
+    (set! pending (hash-remove pending key)))
   (define (binder id)
     (check (and (exact-nonnegative-integer? id) (not (hash-has-key? binder-ids id)))
            "duplicate lexical binder")
@@ -93,7 +143,9 @@
     (when (parameter-node? node)
       (check (and (eq? kind 'lambda) (location? (parameter-node-parameter-location node)))
              "invalid parameter metadata")
-      (when (parameter-node-annotation node) (check-type (parameter-node-annotation node))))
+      (when (parameter-node-annotation node)
+        (check-annotation 'lambda data (parameter-node-parameter-location node)
+                          (parameter-node-annotation node))))
     (check (and (location? (source-node-location node)) (list? children)) "malformed node fields")
     (when id
       (check (and (exact-nonnegative-integer? id) (hash-has-key? registered id)
@@ -114,8 +166,10 @@
                    (memv data bound)) "unresolved binding token")]
       [(type-lambda type-apply)
        (check (and id (= (length children) 1)) "invalid typed expression")
-       (check-type data (eq? kind 'type-lambda))
-       (walk (car children) bound)]
+       (check-annotation kind id (source-node-location node) data)
+       (if (eq? kind 'type-lambda)
+           (parameterize ([scope (extend data)]) (walk (car children) bound))
+           (walk (car children) bound))]
       [(lambda)
        (check (= (length children) 1) "invalid lambda arity")
        (binder data)
@@ -147,9 +201,11 @@
            "invalid declaration")
     (when (recursive-binding? binding)
       (check (source-binding-recursive? binding) "annotation on nonrecursive name")
-      (check-type (recursive-binding-annotation binding)))
+      (check-annotation 'rec (source-binding-id binding) (source-binding-location binding)
+                        (recursive-binding-annotation binding)))
     (walk (source-binding-value binding) global-ids))
   (for ([node (in-list expressions)]) (walk node global-ids))
+  (check (zero? (hash-count pending)) "unaccounted annotation")
   (check (= (hash-count seen) (hash-count registered)) "unaccounted source expression")
   (define expected
     (append (map (lambda (id) (list 'binding id)) global-ids)
@@ -189,5 +245,6 @@
                            (source-view-registry view))
                    (for/list ([form (in-list forms)])
                      (if (eq? (car form) 'expression)
-                         (list 'expression (hash-ref roots (cadr form))) form)))
+                         (list 'expression (hash-ref roots (cadr form))) form))
+                   (hash))
       view))
