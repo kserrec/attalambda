@@ -14,10 +14,13 @@ public surface. The [release ledger](#public-release-ledger) records the
 published artifacts.
 
 <a id="macro-candidate-builds"></a>
+<a id="module-candidate-builds"></a>
 
-## Module candidate builds
+## Local candidate builds
 
-Build from a clean `main` checkout using the same isolated
+Use a clean checkout of `main` for modules or the
+[O6 preparation commit](../../PLAN.md#phase-o6--teach-and-prepare-the-executable-candidate)
+on `milestone-system-f-omega` for System Fω. Build using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
 
@@ -52,6 +55,14 @@ checks the program in every mode, changes a helper to produce a type
 conflict, and loads the program at the prompt. Module sources are
 temporary fixtures. The archive keeps its original example inventory.
 
+The System Fω candidate keeps those five bundled examples. Its
+[guide](../../distribution/GETTING_STARTED.md.in) adds a System F
+comparison, a constructor argument and a two-file callback. The consumer
+creates these files in a temporary directory. It checks the original and
+edited programs, runs them separately and loads the library in the shell.
+[O7](../../PLAN.md#phase-o7--verify-the-system-f-omega-candidate)
+covers the clean build and relocation of this candidate.
+
 ## Current public support
 
 Linux x86-64 is the sole supported public binary target. The supported
@@ -78,8 +89,8 @@ the corresponding downloaded-user path.
 
 ## Source and command contract
 
-[`runner/attalambda.rkt`](../../runner/attalambda.rkt) implements the complete
-command surface:
+The [launcher](../../runner/attalambda.rkt) supports the following
+commands from the published 0.11.0 release.
 
 ```text
 attalambda
@@ -96,6 +107,13 @@ attalambda --help
 attalambda --version
 ```
 
+On `main` and the milestone branch, any file operand above can also be
+replaced by `--program ENTRY.attl [LIB.attl ...]` to supply a
+[closed program](modules.md). Only the milestone branch adds
+`attalambda --check=system-f-omega FILE.attl` and
+`attalambda --check=system-f-omega --program ENTRY.attl [LIB.attl ...]`.
+The default remains `hm`.
+
 The shell forms are released in 0.8.0. The exact Linux archive and fresh public
 download pass isolated terminal and relocation checks; the
 [handoff](../../HANDOFF.md) records delivery evidence. Older 0.7.0
@@ -108,7 +126,7 @@ Optional checking first shipped in 0.9.0. In 0.10.0, `--check` and
 binding one type across all its uses. Both systems retain polymorphic
 built-ins. Version 0.11.0 adds `--check=system-f` for checking explicit
 type annotations. The inference systems check the erasure.
-Any other system name is command misuse (64).
+A system name outside the selected version’s list is command misuse (64).
 
 In the published release each check form accepts exactly one source path and no accompanying flags. It uses
 the same source validation and restricted reader, then expansion-only type

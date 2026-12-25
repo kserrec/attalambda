@@ -181,6 +181,14 @@ the binder forms retain only the name. Resolving syntax in context keeps
 ordinary bindings named `type-apply` or `type-lambda` working. No checker
 module is imported into the language, core, effects or runtime.
 
+Consider the [callback example](README.md#keep-the-same-container).
+When checking `(type-apply transform List)`, Fω substitutes `List` for
+the constructor `F` in both sides of the callback type. It compares
+`change` with `(-> (List Rat) (List Bool))`. During execution that same
+type application erases to `transform`. Its body still applies the
+callback to the input. There is no runtime argument for `List` and no
+extra test of the callback's result.
+
 `coverage.rkt` validates every final definition and registered source node,
 checks dependency/child closure, and derives exact counts and verdicts. It
 retains one memoized explanation path per incomplete binding. `report.rkt`
@@ -369,7 +377,7 @@ Units without declared or imported macros follow the existing path.
   its exact erasure. This checks consistency across a trusted expansion.
 
 Checking stops before the program runs. Each expanded expression gets
-a separate judgment. System F keeps the type syntax. The inference
+a separate judgment. System F and Fω keep the type syntax. The inference
 systems erase it and retain the identities of surviving expressions.
 [Coverage](runner/static/coverage.rkt) combines judgments only after
 the verdict is known. A written expression needs every live copy to
@@ -393,8 +401,8 @@ accepts a splice. Only active operands return to ordinary term processing.
 - The source view registers the outer quotation and the live expressions.
   Nonempty data Lists retain element and splice locations without
   inventing source IDs. Both inference modes constrain each against
-  one List contract. System F checks the written operands independently,
-  using the resulting element type only for generated constructors.
+  one List contract. Both explicit systems check the written operands
+  independently, using the resulting element type only for generated constructors.
   Type erasure visits active terms. Quoted type syntax is ordinary data.
 
 For long Lists the expander divides the syntax into halves until each

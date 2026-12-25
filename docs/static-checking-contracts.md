@@ -1,9 +1,8 @@
 # Optional static checking: audited built-in contracts
 
-The `main` branch has 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
+`main` and `milestone-system-f-omega` share 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
 
-The [macro branch](API.md#hygienic-macros) has the same 136 bindings.
-A macro declaration supplies syntax rules and has no term signature.
+A [macro declaration](API.md#hygienic-macros) supplies syntax rules and has no term signature.
 Each checker applies these contracts to the calls that survive expansion.
 The [coverage rules](design/hygienic-macros.md#what-gets-checked) explain
 how a report accounts for copied, discarded and generated expressions.
@@ -17,6 +16,28 @@ Complete contracts are trusted, audited input preconditions and normal result sh
 Generic rendering and print use the restricted data contract. Direct Error rendering has the explicit `error-to-string` contract; broader overloads are not silently inferred. Lists are homogeneous, String is nominally distinct from List(Char), and zip returns two-element Lists, not a Pair. Flatten's arbitrary change in nesting is outside the finite type relationship.
 
 The four complete I/O wrappers were traced through facade injection, pure wrappers, host branches, and canonical codec construction. Expected I/O failures return Result Err. TCP numeric validation can instead return Error before host dispatch, so those contracts remain partial. The HTTP parser and response renderer use Result Err for malformed requests or unsupported status values; the factories with an explicitly injected host retain an unsupported-protocol gap.
+
+## Constructors and data
+
+[System Fω](API.md#system-f-omega) uses the same contracts as System F.
+There are two separate questions. Is the type argument complete? Can
+the operation handle values of that type? For example, `NIL` needs
+an element type that satisfies the data restriction above.
+
+| Expression | `--check=system-f-omega` | Why |
+| --- | --- | --- |
+| `(type-apply NIL Rat)` | FULL PASS | The empty list has type `(List Rat)`. |
+| `(type-apply NIL List)` | FAIL | `List` has kind `(-> * *)`. The element type must have kind `*`. |
+| `(type-apply NIL ((lambda (a) (List a)) Rat))` | FULL PASS | The element type reduces to `(List Rat)`. The result has type `(List (List Rat))`. |
+| `(type-apply NIL (-> Rat Rat))` | PARTIAL | A function type has kind `*`, but functions fall outside this data contract. |
+
+When only the kind of `F` is known, `(F Rat)` can be a complete type
+without any proof that `print` supports it. Choosing a constructor can
+also expose a new restriction. For example, choosing `List` for `F` in
+`(F (-> Rat Rat))` reveals a list of functions. The [library tests](../tests/system-f-omega-library-test.rkt)
+check these obligations in results and remaining arguments.
+
+## Built-in inventory
 
 Implementation locators below name actual definitions, checked by `tests/static-contracts-test.rkt`. The focused tests cover valid and invalid runtime domains separately from static analysis; no user program is executed to infer its type. Additional static counterexamples are in `tests/static-*-test.rkt`. Focused and checkpoint commands/results are recorded in [PLAN.md](../PLAN.md).
 

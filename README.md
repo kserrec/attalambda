@@ -3,8 +3,9 @@
 AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
-rules explain a different result. Choose `simple`, `hm`, or
-[explicit System F](#try-system-f-from-source). The
+rules explain a different result. The release offers `simple`, `hm` and
+[explicit System F](#try-system-f-from-source). This development branch
+also offers [System Fω](#try-system-fω-from-source). The
 [guided lessons](https://attalambda.com/learn) start with one function call.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
@@ -195,11 +196,12 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The commands below use `main`, which includes symbols, quotation,
-macros and modules.
-The full source suite and fresh public Linux download pass their tests,
-including terminal interaction and relocation. [HANDOFF.md](HANDOFF.md) records
-the tagged build revision and the later publication records.
+The commands below use `milestone-system-f-omega` for all four checkers.
+For the three checkers on `main`, replace the branch name with `main`.
+Both branches include symbols, quotation, macros and modules.
+[PLAN.md](PLAN.md#system-f-omega) records the branch tests.
+[HANDOFF.md](HANDOFF.md) records the published 0.11.0 binary and its
+installation and relocation tests.
 
 Use an isolated Racket CS 9.3 installation with the milestone's
 [reviewed dependency corrections](tooling/patches/README.md). They preserve shared
@@ -209,7 +211,7 @@ installation; do not apply it to a personal or system runtime. The install comma
 below registers the checkout in that environment's Racket package registry:
 
 ```sh
-git clone --branch main https://github.com/kserrec/attalambda.git
+git clone --branch milestone-system-f-omega https://github.com/kserrec/attalambda.git
 cd attalambda
 racket tooling/prepare-racket-runtime.rkt --apply
 racket tooling/prepare-racket-runtime.rkt --check
@@ -217,7 +219,7 @@ raco pkg install --auto --name attalambda .
 racket runner/attalambda.rkt examples/hello.attl
 ```
 
-This release is tested with the corrected Racket CS 9.3 and Linux Python 3 for terminal
+The source suite uses corrected Racket CS 9.3 and Linux Python 3 for terminal
 acceptance. Runtime dependencies are `base`, `lazy`, `expeditor-lib`, and
 `syntax-color-lib`; tests also use `rackunit-lib` and `net-lib`. The maintained
 Expeditor and lexer packages supply terminal editing and S-expression handling.
@@ -238,6 +240,87 @@ To run the complete test and structural-purity suite:
 ./run-all-tests.sh
 ```
 
+## Try System Fω from source
+
+Use the [source setup](#run-it-from-source) on `milestone-system-f-omega`.
+The public 0.11.0 download includes System F and predates Fω.
+
+### Choose a result type
+
+Suppose you want to turn `7` into a one-element List or an Option.
+System F can do this already. Save the following as `at-seven.attl`.
+
+```lisp
+#lang attalambda
+(def at-seven =
+  (type-lambda (b)
+    (lambda ((: inject (-> Rat b))) (inject 7))))
+(def singleton (: n Rat) = (list n))
+(def present (: n Rat) = (some n))
+(print ((type-apply at-seven (List Rat)) singleton))
+(print ((type-apply at-seven (Option Rat)) present))
+```
+
+`at-seven` takes a function called `inject` and calls it on `7`.
+The first caller chooses `(List Rat)` for `b` and supplies `singleton`.
+The second chooses `(Option Rat)` and supplies `present`.
+
+```sh
+racket runner/attalambda.rkt --check=system-f at-seven.attl
+racket runner/attalambda.rkt at-seven.attl
+```
+
+The check passes. Running prints `[7]SOME(7)`.
+
+### Keep the same container
+
+Now change the element type from `Rat` to `Bool`. Can we require the
+callback to keep the *same* container, whichever one the caller chooses?
+Save this as `transform.attl`.
+
+```lisp
+#lang attalambda
+(def transform =
+  (type-lambda ((: F (-> * *)))
+    (lambda ((: change (-> (F Rat) (F Bool))) (: xs (F Rat)))
+      (change xs))))
+(def change (: xs (List Rat)) = (list (is-nil xs)))
+(print ((type-apply transform List) change (list 7)))
+```
+
+A **kind** tells us how to use a type expression. A complete type like
+`Rat` has kind `*`. The constructor `List` takes one complete type and
+produces another, so its kind is `(-> * *)`. The binder `(: F (-> * *))`
+lets us choose such a constructor once. Choosing `List` makes the
+required callback type `(-> (List Rat) (List Bool))`.
+
+```sh
+racket runner/attalambda.rkt --check=system-f-omega transform.attl
+racket runner/attalambda.rkt transform.attl
+```
+
+The check passes and the program prints `[FALSE]`. Now replace
+`(list (is-nil xs))` with `(some (is-nil xs))` and try both commands
+again. The checker points to `change` because it returns `(Option Bool)`.
+Running the edited file prints `SOME(FALSE)`.
+
+To try any column below, put its name after `--check=` in the checking
+command. For example, `--check=simple` selects the first column.
+
+| Program | `simple` | `hm` | `system-f` | `system-f-omega` |
+| --- | --- | --- | --- | --- |
+| `at-seven.attl` | Fail | Pass | Pass | Pass |
+| `transform.attl` | Pass | Pass | Fail | Pass |
+| Edited `transform.attl` | Pass | Pass | Fail | Fail |
+
+After erasure, `simple` needs one result type for both uses of
+`at-seven`. HM can generalize it. Both inference systems accept the
+edited callback because the erased code lets the input and output
+types vary independently. System F rejects the constructor binder in
+both versions. It can [check a fixed List version](docs/design/system-f-omega.md#where-the-extra-power-matters).
+Fω lets one definition enforce the relationship for any such constructor.
+See the [syntax and checking rules](docs/API.md#system-f-omega).
+
 ## Treat a program as data
 
 Use the [source setup](#run-it-from-source) on `main`.
@@ -254,12 +337,12 @@ one value and `,@` inserts the elements of a List.
 (print `(1 ,n ,@(list 3 4)))
 ```
 
-This prints `[1, 2, 3, 4]` and passes all three checks. Putting the name
+This prints `[1, 2, 3, 4]` and passes every check. Putting the name
 `add` into the same List would mix a Symbol with numbers. That List still
 runs, but each checker requires a single element type. Try the
 [recursive expression walker](docs/design/lisp-data.md#walking-a-mixed-tree)
 to see how to replace a name in a nested call, then compare it with
-a version all three checkers accept. The [reference](docs/API.md#symbols-and-quotation)
+a version every checker accepts. The [reference](docs/API.md#symbols-and-quotation)
 covers quoting, templates and the six new operations on data.
 
 ## Define a new form
@@ -278,7 +361,7 @@ example, suppose you want to give one value a local name.
 The pattern `(_ (x value) body)` takes a name, an expression and a body
 from the call. The template puts them in a `let`. The first addition
 uses the outer `x`, giving 21. The second uses the new `x`, giving 23.
-All three checks pass. At the prompt, enter the same two forms without
+Every checker accepts it. At the prompt, enter the same two forms without
 the `#lang` line, then try `(bind-one (y 3) (mult y y))` to get `=> 9`.
 
 What if the macro needs a temporary name of its own? Try the
@@ -381,6 +464,7 @@ particular, `file-round-trip.attl` creates or replaces
 ## Project status
 
 Version 0.11.0 adds explicit System F to the two inference systems.
+The [development checker](#try-system-fω-from-source) adds higher kinds.
 The default checker, runtime tags and pure lambda calculus remain in place.
 The language also supports `list-case`, interactive use, file execution,
 pure value renderers and generic `print` through the stdout boundary. See

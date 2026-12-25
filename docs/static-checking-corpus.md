@@ -1,5 +1,15 @@
 # Optional static checking: measured example corpus
 
+## System Fω from source
+
+On `milestone-system-f-omega`, checking each of the same five files
+with `--check=system-f-omega` reproduced the System F statuses and
+counts below. The reports matched byte for byte after replacing the
+`System:` line. Plain `--check` matched `--check=hm` on all five.
+These files contain no higher-kinded parameters. See the
+[callback comparison](../README.md#keep-the-same-container) for an
+example where the two explicit systems differ.
+
 ## System F in 0.11.0
 
 The source launcher processed each of the five unchanged files with

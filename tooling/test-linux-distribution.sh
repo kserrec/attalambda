@@ -542,14 +542,19 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
         assert result.returncode == status, (arguments, result.returncode, result.stdout, result.stderr)
         return result
 
-    def check_file(path, status, reason=None, *, flag="--check", **options):
-        result = invoke([flag, path], status, **options)
+    def check_report(arguments, status, reason=None, *, flag="--check", **options):
+        result = invoke([flag, *arguments], status, **options)
+        system = flag.partition("=")[2] or "hm"
+        assert f"System: {system}".encode() in result.stdout.splitlines(), result.stdout
         header = {0: b"FULL PASS", 1: b"FAIL", 2: b"PARTIAL"}[status]
         assert result.stdout.startswith(b"Static type check: " + header + b"\n"), result.stdout
         assert result.stderr == b"", result.stderr
         if reason:
             assert reason in result.stdout, result.stdout
         return result
+
+    def check_file(path, status, reason=None, **options):
+        return check_report([path], status, reason, **options)
 
     def check(body, status, reason=None, **options):
         return check_file(source(body), status, reason, **options)
@@ -566,29 +571,83 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     assert b"identity : Rat -> Rat" in simple.stdout, simple.stdout
     assert invoke(["--check=unknown", identity], 64).stdout == b""
 
-    # Compare all three systems on exactly the same source after relocation.
+    # The two explicit checkers agree on the shared System F fragment.
     f = "--check=system-f"
+    omega = "--check=system-f-omega"
+    inference = ("--check=simple", "--check=hm")
+    systems = (*inference, f, omega)
     poly = '(def identity = (type-lambda (a) (lambda ((: x a)) x)))\n'
     both = ('(def use-both (: f (forall (a) (-> a a))) = '
             '(if ((type-apply f Bool) TRUE) ((type-apply f Rat) 1) 0))\n')
     higher = source(poly + both + '(print (use-both identity))')
     explicit = check_file(higher, 0, b"use-both : (-> (forall (a) (-> a a)) Rat)", flag=f)
     assert explicit.stdout.splitlines()[2] == b"System: system-f", explicit.stdout
+    extended = check_file(higher, 0, flag=omega)
+    assert extended.stdout.replace(b"System: system-f-omega\n", b"System: system-f\n") == explicit.stdout
     assert b"Expressions: 19/19 fully checked" in explicit.stdout, explicit.stdout
-    for flag in ("--check=hm", "--check=simple"):
+    for flag in inference:
         older = check_file(higher, 1, b"Input: erased", flag=flag)
         assert b"Expressions: 11/16 fully checked" in older.stdout, older.stdout
     assert invoke([higher], 0).stdout == b"1"
-    check(both + '(def inc (: n Rat) = (add n 1)) (use-both inc)', 1, b"TYPE_CONFLICT", flag=f)
-    check_file(identity, 2, b"MISSING_ANNOTATION", flag=f)
-    check(poly + '((type-apply identity (forall (b) (-> b b))) identity)', 0, flag=f)
-    check('(type-lambda (a) (stdout "unexecuted"))', 0, flag=f)
-    assert invoke([f, source('(lambda ((: x (-> Rat))) x)')], 65).stdout == b""
+    for flag in (f, omega):
+        check(both + '(def inc (: n Rat) = (add n 1)) (use-both inc)', 1, b"TYPE_CONFLICT", flag=flag)
+        check_file(identity, 2, b"MISSING_ANNOTATION", flag=flag)
+        check(poly + '((type-apply identity (forall (b) (-> b b))) identity)', 0, flag=flag)
+        check('(type-lambda (a) (stdout "unexecuted"))', 0, flag=flag)
+        assert invoke([flag, source('(lambda ((: x (-> Rat))) x)')], 65).stdout == b""
 
-    # Exercise both examples from the delivered guide, in the original
-    # installation and after relocation. Use only ordinary public source.
+    # Exercise the delivered examples at both installation paths.
     guide = (Path(executable).parent.parent / "GETTING_STARTED.md").read_text(encoding="utf-8")
-    section = guide.split("## Lisp data candidate\n", 1)[1].split("\n## ", 1)[0]
+    def guide_section(heading):
+        return guide.split("## " + heading + "\n", 1)[1].split("\n## ", 1)[0]
+
+    def write_examples(section, filenames):
+        blocks = [x.split("```", 1)[0] for x in section.split("```lisp\n")[1:]]
+        assert len(blocks) == len(filenames)
+        for name, block in zip(filenames, blocks):
+            (work / name).write_text(block, encoding="utf-8")
+        return blocks
+
+    # Check each row of the guide's comparison table, then run without a checker.
+    def compare(arguments, statuses, output):
+        reports = {}
+        for flag, status in zip(systems, statuses, strict=True):
+            report = check_report(arguments, status, flag=flag).stdout
+            assert (b"Input: erased\n" in report) == (flag in inference), report
+            reports[flag] = report
+        assert check_report(arguments, 0).stdout == reports["--check=hm"]
+        run = invoke(arguments, 0)
+        assert (run.stdout, run.stderr) == (output, b""), run
+        return reports[omega]
+
+    lesson = guide_section("System F and System Fω")
+    files = ["at-seven.attl", "seven.attl", "transform.attl", "client.attl"]
+    _, seven, _, client = write_examples(lesson, files)
+    assert b"Expressions: 22/22" in compare(["at-seven.attl"], (1, 0, 0, 0), b"[7]SOME(7)")
+    assert b"Expressions: 6/6" in compare(["seven.attl"], (0, 0, 1, 0), b"7")
+    (work / "seven.attl").write_text(seven.replace("seven List", "seven (List Rat)"))
+    kind = compare(["seven.attl"], (0, 0, 1, 1), b"7")
+    assert b"seven.attl:3:25 [TYPE_CONFLICT]" in kind, kind
+    assert b"Expected kind (-> * *), got *." in kind, kind
+
+    linked = ["--program", "client.attl", "transform.attl"]
+    good = compare(linked, (0, 0, 1, 0), b"[FALSE]")
+    assert b"Expressions: 18/18" in good and b"client.attl:answer : (List Bool)" in good, good
+    caller = work / "client.attl"
+    caller.write_text(client.replace("(list (is-nil xs))", "(some (is-nil xs))"))
+    bad = compare(linked, (0, 0, 1, 1), b"SOME(FALSE)")
+    assert b"client.attl:4:45 [TYPE_CONFLICT]" in bad and b"Expressions: 15/19" in bad, bad
+    assert b"expects (-> (List Rat) (List Bool))" in bad, bad
+    assert b"has type (-> (List Rat) (Option Bool))" in bad, bad
+    caller.write_text(client)
+    repl = ["--repl", "--no-history"]
+    transcript = lesson.split("```text\n", 1)[1].split("```", 1)[0].encode()
+    loaded = invoke(repl, 0, input=transcript)
+    assert loaded.stdout == b"[FALSE]\n=> [FALSE]\n", loaded
+    assert loaded.stderr == b"Loaded program.\nSession reset.\nNo user definitions.\n", loaded
+    print("packaged_system_f_omega=passed")
+
+    section = guide_section("Lisp data candidate")
     walker, flat = [source(block.split("\n```", 1)[0])
                     for block in section.split("```lisp\n#lang attalambda\n")[1:]]
     assert invoke([walker], 0).stdout == (
@@ -602,12 +661,12 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     assert invoke([collision], 0).stdout == b"5"
     invalid = source('(stdout "unreachable") `,@(list 1)')
     assert invoke([invalid], 65).stdout == b""
-    for flag in ("--check=simple", "--check=hm", f):
+    for flag in systems:
         check_file(walker, 1, b":8:32 [TYPE_CONFLICT]", flag=flag)
         check_file(flat, 0, flag=flag)
         check_file(collision, 0, flag=flag)
         assert b"Input: erased" not in check_file(inert, 0, flag=flag).stdout
-        assert (b"Input: erased" in check_file(live, 0, flag=flag).stdout) == (flag != f)
+        assert (b"Input: erased" in check_file(live, 0, flag=flag).stdout) == (flag in inference)
         assert invoke([flag, invalid], 65).stdout == b""
     transcript = invoke(["--repl", "--no-history"], 0, input=b"``,x\n`(1 ,@(list 2))\n:quit\n")
     assert transcript.stdout == (
@@ -616,11 +675,10 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     print("packaged_lisp_data=passed")
 
     # Read the actual guide examples, including the shell snapshot transcript.
-    macros = guide.split("## Hygienic macros\n", 1)[1].split("\n## ", 1)[0]
+    macros = guide_section("Hygienic macros")
     worked, binder, guard = [source(block.split("\n```", 1)[0])
                              for block in macros.split("```lisp\n#lang attalambda\n")[1:]]
     shell = macros.split("```text\n", 1)[1].split("```", 1)[0].encode()
-    repl = ["--repl", "--no-history"]
     snapshot = invoke(repl, 0, input=shell)
     assert snapshot.stdout == b"=> 5\n=> 5\n=> 6\n" and not snapshot.stderr, snapshot
     retry = shell.removesuffix(b":quit\n") + (
@@ -650,10 +708,10 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     for path in (worked, binder, guard, broken, kept, wrap, captured):
         result = invoke([path], 0)
         assert result.stdout == (b"23" if path == binder else b"7") and not result.stderr, result
-    for flag in ("--check=simple", "--check=hm", f, "--check"):
+    for flag in (*systems, "--check"):
         for path in (worked, binder, wrap):
             check_file(path, 0, b"Expansions: 1", flag=flag)
-        check_file(captured, 1 if flag == f else 0, flag=flag)
+        check_file(captured, 1 if flag in (f, omega) else 0, flag=flag)
         check_file(kept, 0, b"Expressions: 4/4", flag=flag)
         for path, point in ((guard, b":4:21"), (broken, b":3:42")):
             report = check_file(path, 1, point + b" [TYPE_CONFLICT]", flag=flag)
@@ -670,18 +728,14 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
          b"work limit (1048576)"),
     ):
         invalid = source('(stdout "skip")\n' + code)
-        for flags in ([], ["--check=simple"], ["--check=hm"], [f], ["--check"]):
+        for flags in ([], *([flag] for flag in systems), ["--check"]):
             failed = invoke([*flags, invalid], 65)
             assert not failed.stdout and reason in failed.stderr, failed
     print("packaged_hygienic_macros=passed")
 
     # Run the four files from the installed guide together and separately.
-    modules = guide.split("## Share a macro across files\n", 1)[1].split("\n## ", 1)[0]
-    filenames = ["numbers.attl", "left.attl", "right.attl", "main.attl"]
-    blocks = [x.split("\n```", 1)[0] + "\n" for x in modules.split("```lisp\n")[1:]]
-    assert len(blocks) == len(filenames)
-    for name, block in zip(filenames, blocks):
-        (work / name).write_text(block, encoding="utf-8")
+    modules = guide_section("Share a macro across files")
+    blocks = write_examples(modules, ["numbers.attl", "left.attl", "right.attl", "main.attl"])
     inspect, load = [x.split("```", 1)[0].encode() for x in modules.split("```text\n")[1:]]
     assert invoke(repl, 0, input=inspect).stdout == b'=> [SYMBOL("if-zero"), 0, 7, 9]\n'
     program = ["--program", "main.attl", "left.attl", "right.attl", "numbers.attl"]
@@ -689,8 +743,8 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     default = invoke(["--check", *program], 0)
     assert not default.stderr and b"main (main.attl) -> left, right" in default.stdout
     assert invoke(["--check=hm", *program], 0).stdout == default.stdout
-    for flag in ("--check=simple", f):
-        report = invoke([flag, *program], 0)
+    for flag in ("--check=simple", f, omega):
+        report = check_report(program, 0, flag=flag)
         assert b"Definitions: 5/5" in report.stdout and b"Expansions: 2" in report.stdout
     for client, name, value in (("left", "first", b"7"), ("right", "second", b"8")):
         entry = source(f"(module use (import ({client} {name})) (export) (print {name}))")
@@ -702,15 +756,15 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     missing = invoke(["--program", "main.attl"], 65)
     assert not missing.stdout and b"missing module" in missing.stderr
     (work / "numbers.attl").write_text(blocks[0].replace("(eq n 0)", "(eq n TRUE)"))
-    for flag in ("--check", "--check=simple", f):
-        conflict = invoke([flag, *program], 1)
+    for flag in ("--check", *systems):
+        conflict = check_report(program, 1, flag=flag)
         assert b"numbers.attl:" in conflict.stdout and b"[TYPE_CONFLICT]" in conflict.stdout
     print("packaged_modules=passed")
 
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
                        '(print (sum (list 1 2 3)))')
-    for flag in ("--check=hm", "--check=simple"):
+    for flag in inference:
         check_file(summation, 0, b"sum : List(Rat) -> Rat", flag=flag)
     rendered = invoke([summation], 0)
     assert (rendered.stdout, rendered.stderr) == (b"6", b""), rendered

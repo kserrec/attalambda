@@ -2,15 +2,20 @@
 
 This guide covers the self-contained AttaLambda release archive and
 local builds for the target named above.
-`BUILD-MANIFEST.txt` records its source commit and working tree status.
+**This build is the System Fω candidate.** Its version string and
+archive name still use @VERSION@. The public 0.11.0 download predates
+the fourth checker, modules, macros and quotation. Check
+`BUILD-MANIFEST.txt` for the source commit and working tree status.
+The help for this build lists `system-f-omega`.
 Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
 register a package.
 
 ## Download, verify, and extract
 
-Obtain both `@ARCHIVE_NAME@` and its sibling `SHA256SUMS` from the same
-AttaLambda GitHub Release, and keep them in the same directory. Before
+For this candidate, use `@ARCHIVE_NAME@` and its sibling `SHA256SUMS`
+from the same local build. For a published archive, use both files
+from that GitHub Release and follow the guide inside it. Before
 extracting the archive, verify that its bytes match the supplied checksum:
 
 ```@COMMAND_LANGUAGE@
@@ -100,7 +105,8 @@ executes the program, consumes its answers, performs program effects, or
 accesses shell history. Select a system with `--check=SYSTEM`. The default
 `hm` generalizes definitions. `simple` gives each definition one type.
 Both infer types after erasing annotations. The report says `Input: erased`
-when it encounters type syntax. Only `system-f` checks the annotations.
+when it encounters live type syntax. Both `system-f` and `system-f-omega`
+check written types. System F reports a conflict on syntax requiring Fω.
 
 Save this program as `identity.attl`.
 
@@ -117,8 +123,8 @@ Save this program as `identity.attl`.
 
 The first command checks the universal type `(forall (a) (-> a a))`.
 The second prints `7`. Change the call to `(print (identity 7))` and
-System F reports a missing type application. The other systems still
-accept it and execution still prints `7`.
+both explicit checkers report a missing type application. Both inference
+systems accept it and execution still prints `7`.
 
 | Check status | Meaning |
 | ---: | --- |
@@ -160,6 +166,125 @@ runtime tags or guards and is not a formal-verification claim.
 Running afterward is a separate invocation that reads the file again. A check
 applies to the captured snapshot, not subsequent edits; checking and running
 are not an atomic operation.
+
+## System F and System Fω
+
+This candidate adds `--check=system-f-omega`. The published 0.11.0
+command supports `--check=system-f` and the two inference systems.
+Run each command separately. Checking never runs the program.
+
+### What System F can already do
+
+Save this as `at-seven.attl`. It calls a function on `7`. Each caller
+chooses a complete result type for `b` and supplies a function that
+produces that type.
+
+```lisp
+#lang attalambda
+(def at-seven =
+  (type-lambda (b)
+    (lambda ((: inject (-> Rat b))) (inject 7))))
+(def singleton (: n Rat) = (list n))
+(def present (: n Rat) = (some n))
+(print ((type-apply at-seven (List Rat)) singleton))
+(print ((type-apply at-seven (Option Rat)) present))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=system-f at-seven.attl
+@EXECUTABLE@ at-seven.attl
+```
+
+The check passes. The program prints `[7]SOME(7)`. One call chooses
+`(List Rat)`, the other `(Option Rat)`.
+
+### What kind of argument does a type need?
+
+Save this as `seven.attl`. The result stays `7` so we can vary just
+the type argument.
+
+```lisp
+#lang attalambda
+(def seven = (type-lambda ((: F (-> * *))) 7))
+(print (type-apply seven List))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=system-f-omega seven.attl
+@EXECUTABLE@ seven.attl
+```
+
+The check passes and the run prints `7`. Change the final `List` to
+`(List Rat)`. The check now reports `Expected kind (-> * *), got *.`
+and exits 1. The run still prints `7`.
+
+A *kind* describes how a type expression can be used. `Rat` is a
+complete type of kind `*`. `List` is a constructor of kind `(-> * *)`.
+Give it a complete type and you get another complete type. Once you
+supply `Rat`, the result `(List Rat)` has kind `*`. The binder for
+`F` asks for the constructor itself.
+
+### Keep the same constructor across a callback
+
+Save this library as `transform.attl`. The callback changes the
+element type from `Rat` to `Bool`. Both sides use the same `F`.
+
+```lisp
+#lang attalambda
+(module transforms (import) (export transform)
+  (def transform =
+    (type-lambda ((: F (-> * *)))
+      (lambda ((: change (-> (F Rat) (F Bool))) (: xs (F Rat)))
+        (change xs)))))
+```
+
+Save the caller as `client.attl` in the same directory.
+
+```lisp
+#lang attalambda
+(module client (import (transforms transform)) (export answer)
+  (def change (: xs (List Rat)) = (list (is-nil xs)))
+  (def answer = ((type-apply transform List) change (list 7)))
+  (print answer))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=system-f-omega --program client.attl transform.attl
+@EXECUTABLE@ --program client.attl transform.attl
+```
+
+The check passes. Running prints `[FALSE]`. Replace `(list (is-nil xs))`
+with `(some (is-nil xs))` in the caller. The checker points to `change`.
+Choosing `List` requires the callback to return `(List Bool)`. The
+edited function returns `(Option Bool)` and execution prints `SOME(FALSE)`.
+
+| Program | `simple` | `hm` | `system-f` | `system-f-omega` |
+| --- | --- | --- | --- | --- |
+| `at-seven.attl` | Fail | Pass | Pass | Pass |
+| `seven.attl` with `List` | Pass | Pass | Fail | Pass |
+| `seven.attl` with `(List Rat)` | Pass | Pass | Fail | Fail |
+| Original client and library | Pass | Pass | Fail | Pass |
+| Edited client and library | Pass | Pass | Fail | Fail |
+
+`simple` needs one result type for both calls to `at-seven`. HM can
+generalize it. Both inference systems erase the type argument and the
+callback annotation, so they allow the change of container. System F
+can check an explicitly List-specific callback. Fω lets the caller
+choose which constructor the callback must preserve.
+
+Restore the original caller. Start `@EXECUTABLE@` in that directory
+and enter the following at the prompt.
+
+```text
+:load-program "client.attl" "transform.attl"
+answer
+:reset
+:names
+:quit
+```
+
+Loading prints `[FALSE]`. The exported `answer` displays as `=> [FALSE]`.
+Reset clears the binding. Types have no runtime arguments or effects.
 
 ## Interactive shell and program input
 
@@ -244,11 +369,12 @@ in a nested List. The String `"x"` keeps its original value.
 [SYMBOL("add"), SYMBOL("y"), [SYMBOL("mult"), SYMBOL("y"), 2], "x", []]
 ```
 
-Try `--check=simple`, `--check=hm` and `--check=system-f` before the
-filename. All three report a conflict and exit 1. Each List needs a single
+Try `--check=simple`, `--check=hm`, `--check=system-f` and
+`--check=system-f-omega` before the filename. All four report a
+conflict and exit 1. Each List needs a single
 element type. The inner List alone contains symbols and a number. The
 predicates guide execution, but the checkers cannot use them to narrow
-the type of `node`. The following version passes all three and prints
+the type of `node`. The following version passes all four and prints
 `[SYMBOL("y"), SYMBOL("z")]`.
 
 ```lisp
@@ -268,7 +394,7 @@ value of `x`. The same rule applies to the other punctuation names.
 ## Hygienic macros
 
 This candidate supports macros in files, at the prompt and in `:load`.
-The published 0.11.0 command predates both Lisp milestones. A macro
+A macro
 defines a new way to write an expression. AttaLambda expands each use
 before checking or running the program.
 
@@ -297,10 +423,11 @@ Predict the result before running these commands.
 @EXECUTABLE@ --check=simple if-zero.attl
 @EXECUTABLE@ --check=hm if-zero.attl
 @EXECUTABLE@ --check=system-f if-zero.attl
+@EXECUTABLE@ --check=system-f-omega if-zero.attl
 @EXECUTABLE@ if-zero.attl
 ```
 
-All three checks pass. The program prints `7`. The macro's `tmp` holds
+All four checks pass. The program prints `7`. The macro's `tmp` holds
 the test value `0`. The caller's `tmp` still means `7`, and the macro
 uses the original `zero?` even though the caller redefines it. This
 protection against accidental capture is called **hygiene**.
@@ -314,7 +441,7 @@ A caller can also supply a name to bind. Save this as `bind-one.attl`.
 (print (let ((x 20)) (bind-one (x (add x 1)) (add x 2))))
 ```
 
-All three checks pass. Running this file prints `23`. The initializer
+All four checks pass. Running this file prints `23`. The initializer
 adds 1 to the outer `x`, giving 21. The body adds 2 to the new `x`.
 At the prompt, `:load "bind-one.attl"` runs the file and makes
 `bind-one` available for further calls.
@@ -348,11 +475,11 @@ Here is a case where checking and execution tell you different things.
 (print (guard 7 (add TRUE 1)))
 ```
 
-This prints `7`. All three checkers still examine the skipped branch.
+This prints `7`. All four checkers still examine the skipped branch.
 They report a conflict at `4:21`, the `TRUE` supplied to `add`. The
 report also shows the call, definition and selected rule. Replacing
 the rule with `((_ x _) x)` discards the second argument entirely.
-All three checks then pass.
+All four checks then pass.
 
 A unit can have at most 64 active calls, 1,048,576 units of expansion
 work and 65,536 emitted syntax nodes. A rule that calls itself forever
@@ -433,6 +560,7 @@ to the executable if necessary.
 @EXECUTABLE@ --check --program main.attl left.attl right.attl numbers.attl
 @EXECUTABLE@ --check=simple --program main.attl left.attl right.attl numbers.attl
 @EXECUTABLE@ --check=system-f --program main.attl left.attl right.attl numbers.attl
+@EXECUTABLE@ --check=system-f-omega --program main.attl left.attl right.attl numbers.attl
 ```
 
 Execution prints `[7, 8]`. Each checker gives a full pass. Read the

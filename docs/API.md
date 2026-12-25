@@ -4,6 +4,7 @@ This reference covers AttaLambda 0.11.0 and marks additions available
 from source. [Symbols and quotation](#symbols-and-quotation) are on
 `main` together with [hygienic macros](#hygienic-macros).
 [Modules and libraries](#modules-and-libraries) are also on `main`.
+[System Fω](#system-f-omega) is available on `milestone-system-f-omega`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -42,7 +43,7 @@ From the extracted 0.11.0 archive:
 
 From a registered source checkout, the equivalent command is
 `racket runner/attalambda.rkt --check examples/hello.attl`.
-Single-file checks take exactly one path. The launcher accepts four spellings.
+Single-file checks take exactly one path. Version 0.11.0 accepts four spellings.
 
 ```sh
 attalambda --check FILE.attl          # same as --check=hm
@@ -51,9 +52,10 @@ attalambda --check=simple FILE.attl
 attalambda --check=system-f FILE.attl
 ```
 
-Any other `--check=` token is command misuse (status 64). The third line
-identifies the system. When type syntax is present, the two inference
-systems add `Input: erased` after that line. All existing
+The development branch adds [`--check=system-f-omega`](#system-f-omega).
+An unknown system is command misuse (status 64). The `System:` line
+follows the scope and any module list. When type syntax is present,
+the two inference systems add `Input: erased` after that line. All existing
 source-path, lowercase-extension, UTF-8, declaration, reader, binding, symlink,
 and dotenv restrictions remain in force. Checking reads one validated snapshot,
 expands it through the real language frontend, and checks types without
@@ -100,7 +102,8 @@ self assumption remain monomorphic. Ordinary finite-typed `rec` works, even
 when it diverges; raw self-application can require unsupported recursive types.
 Higher-rank types, polymorphic recursion, unions, and refinements are outside the inference systems.
 
-Static base types are Rat, Bool, String, Char, Byte, Unit, and Error. Containers
+Static base types are Rat, Bool, String, Char, Byte, Unit and Error.
+The source language also includes `(Symbol)`. Containers
 are `List(a)`, `Option(a)`, `Result(a)`, and `Map(k, v)`; Result's Err payload is
 always Error. String is distinct from List(Char), and Rat from Byte. List
 elements and `if`/`cond` result branches must have a common static type, including
@@ -184,7 +187,59 @@ Files and REPL entries erase types before execution. Only shape errors,
 such as an arrow missing its result type, invalidate syntax in all modes.
 `hm` and `simple` check the erasure and add `Input: erased` to the report
 when type syntax was present. They never certify written types.
-See [one file under all three systems](../README.md#try-system-f-from-source).
+See [one file under the three released systems](../README.md#try-system-f-from-source).
+
+### System F Omega
+
+**Available on `milestone-system-f-omega`.** Use the [source setup](../README.md#run-it-from-source)
+or a build of that branch. The selector is exactly `--check=system-f-omega`.
+It works before a single file or before `--program`. The report says
+`System: system-f-omega`. Plain `--check` still selects HM.
+
+Save this as `seven.attl`. The function always returns `7`. Its one
+type argument lets us isolate the rule for constructors.
+
+```lisp
+#lang attalambda
+(def seven = (type-lambda ((: F (-> * *))) 7))
+(print (type-apply seven List))
+```
+
+```sh
+racket runner/attalambda.rkt --check=system-f-omega seven.attl
+racket runner/attalambda.rkt seven.attl
+```
+
+The check passes and running prints `7`. Replace `List` with `(List Rat)`.
+The checker reports `Expected kind (-> * *), got *.` at the argument.
+Running still prints `7`. A kind describes the type arguments an
+expression needs. `List` needs one. `(List Rat)` is complete.
+
+| Syntax in a type or binder position | Meaning |
+| --- | --- |
+| `*` | The kind of a complete type, including function and universal types. Every value parameter must have a type of this kind. |
+| `(-> K J)` | In a kind position, accept kind `K` and return kind `J`. Kinds can nest. In a type position `->` still forms a function type. |
+| `(a)` or `((: a K))` | A single binder for `type-lambda`, `forall` or a type-level `lambda`. The short form defaults to `*`. |
+| `(F A)` | Apply the type operator `F` to one type argument. `List`, `Option` and `Result` have kind `(-> * *)`. |
+| `(Map String)` | A partially applied constructor. `Map` has kind `(-> * (-> * *))`. Both `((Map String) Rat)` and `(Map String Rat)` denote the same complete type. |
+| `(lambda (a) (List a))` | A function on types. Applying it to `Rat` yields `(List Rat)`. The same spelling in a term still binds a value. |
+
+The [term rules](#explicit-system-f) stay explicit. `type-apply` checks
+the supplied argument against the kind of the universal's binder.
+Types agree up to renaming bound variables, applying type-level lambdas
+and removing a forwarding lambda such as `(lambda (a) (List a))` in
+favor of `List`. This is [αβη equality](design/system-f-omega.md#checking-and-equality).
+Even an argument discarded by a type-level function must be well-kinded.
+
+A kind mismatch, unbound variable or incompatible callback gives
+`FAIL`. Missing parameter types and unsupported [data domains](static-checking-contracts.md#constructors-and-data)
+can leave a `PARTIAL` result. A malformed binder or arrow is invalid
+source in every mode. System F reports a conflict on live Fω syntax,
+including an explicit kind `((: a *))`. Use `(a)` in shared code.
+
+Both explicit systems count each term `type-lambda` and `type-apply`
+once. Type expressions and kinds add no term counts. The two inference
+systems check the erasure. See the [same four checks on a callback](../README.md#keep-the-same-container).
 
 ### Type systems
 
@@ -390,7 +445,7 @@ after `syntax-rules` names literal identifiers to match by binding.
 Here that list is empty. A local value called `twice` takes precedence
 in its scope. A macro by itself cannot be passed as a function.
 
-All three file checkers examine both copies without running either one.
+Every file checker examines both copies without running either one.
 The report counts each written expression once. Both copies must
 pass for the argument to count as checked. A discarded argument
 contributes nothing. A branch that survives expansion still gets
@@ -446,8 +501,8 @@ A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
 
 This prints `[1, 2, 3, 4]`. It runs like
 `(print (cons 1 (cons n (append (list 3 4) NIL))))`. The template
-passes all three checks. The hand-written `NIL` needs
-`(type-apply NIL Rat)` for a full System F pass. A splice always uses
+passes all four checks on the milestone branch. The hand-written `NIL` needs
+`(type-apply NIL Rat)` for a full pass in either explicit system. A splice always uses
 `append`, even in the last position. A non-List such as `1` there
 fails all checks and produces an `append` Error if run.
 

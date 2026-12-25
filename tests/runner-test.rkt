@@ -144,13 +144,14 @@
      (check-omega "(List Rat)" 1
                   #rx#"[.]attl:3:25 .TYPE_CONFLICT.\n  Expected kind \\(-> \\* \\*\\), got \\*[.]")
      (program "(stdout \"never\") (lambda ((: x (-> Rat))) x)")
-     (for ([args '(() ("--check") ("--check=simple") ("--check=system-f") ("--check=system-f-omega"))])
+     (for ([args '(() ("--check") ("--check=hm") ("--check=simple")
+                      ("--check=system-f") ("--check=system-f-omega"))])
        (define result (run-installed (append args (list (path->string source)))))
        (verify result 65)
        (check-equal? (command-result-stdout result) #"")))
 
    (test-case "explicit programs in a separate working directory through the installed launcher"
-     (define (installed args status [input #""])
+     (define (installed args status [input #""] #:stderr [expected-stderr #""])
        (define result
          (run-command environment racket-executable
                       (append '("-l" "attalambda/runner/attalambda" "--") args)
@@ -159,7 +160,8 @@
        (check-equal? (command-result-status result) status (result-diagnostic result))
        (if (>= status 64)
            (begin (check-equal? (command-result-stdout result) #"") (command-result-stderr result))
-           (begin (check-equal? (command-result-stderr result) #"") (command-result-stdout result))))
+           (begin (check-equal? (command-result-stderr result) expected-stderr)
+                  (command-result-stdout result))))
      (define (stage files)
        (parameterize ([current-directory working-directory])
          (for ([file (in-list files)]) (apply write-module file)))
@@ -200,6 +202,27 @@
      (check-regexp-match #rx#"UNSUPPORTED_DATA_DOMAIN"
                          (omega "(type-lambda (a) (lambda ((: x (List a))) x))" 2))
      (check-regexp-match #rx#"one file.attl:2:" (omega "(type-lambda ((: F (-> *))) 7)" 65))
+     ;; Two clients choose different constructors from the same library.
+     (define shared (stage (transform-files #f)))
+     (define (check-shared flag status)
+       (installed (cons flag shared) status))
+     (check-regexp-match #rx#"System: simple\nInput: erased" (check-shared "--check=simple" 1))
+     (check-equal? (check-shared "--check=hm" 0) (check-shared "--check" 0))
+     (check-regexp-match #rx#"Use --check=system-f-omega" (check-shared "--check=system-f" 1))
+     (check-regexp-match #rx#"System: system-f-omega\nDefinitions: 5/5.*Expressions: 33/33"
+                         (check-shared "--check=system-f-omega" 0))
+     (check-equal? (installed shared 0) #"[FALSE]SOME(TRUE)")
+     ;; The edited callback violates its annotation. File and shell execution
+     ;; both erase the type arguments, including the ones introduced by a macro.
+     (define edited (stage (transform-files #t "list")))
+     (check-regexp-match #rx#"right.attl:4:28 .TYPE_CONFLICT."
+                         (installed (cons "--check=system-f-omega" edited) 1))
+     (check-equal? (installed edited 0) #"[FALSE][TRUE]")
+     (check-equal?
+      (installed '("--repl" "--no-history") 0
+                 #":load-program \"main.attl\" \"left.attl\" \"right.attl\" \"shared.attl\"\n:quit\n"
+                 #:stderr #"Loaded program.\n")
+      #"[FALSE][TRUE]")
      (define unused (entry "(def bad = (add 1 FALSE)) (print 7)"))
      (check-equal? (installed unused 0) #"7")
      (check-regexp-match #rx#"TYPE_CONFLICT" (installed (cons "--check" unused) 1))

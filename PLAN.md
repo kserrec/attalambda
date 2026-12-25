@@ -7,7 +7,10 @@ The [System Fω checker](docs/design/system-f-omega.md) is available on
 [Phase O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
 enabled the grammar and `--check=system-f-omega` together.
 [Phase O6](#phase-o6--teach-and-prepare-the-executable-candidate)
-will update the teaching material and prepare the executable candidate.
+added the four-system comparison and prepared the installation checks.
+[Phase O7](#phase-o7--verify-the-system-f-omega-candidate) is next.
+It will build the Linux candidate from the clean O6 commit and verify
+it before and after relocation.
 The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
@@ -1146,16 +1149,46 @@ distribution checks. No new archive was built or published in O5.
 
 #### Phase O6 — Teach and prepare the executable candidate
 
-- [ ] 1. Update the API, README, architecture, checker contracts,
+- [x] 1. Update the API, README, architecture, checker contracts,
   acceptance evidence and installed guide. Demonstrate both the
   [System F solution and the stronger constraint](docs/design/system-f-omega.md#one-operation-two-containers).
   Verify every example against the command it names. Keep development
   instructions separate from the released download.
-- [ ] 2. Extend the fresh-install and distribution checks for all four
+- [x] 2. Extend the fresh-install and distribution checks for all four
   modes, a kind error, an erased run, a library and the shell. Compare
   old valid inputs, report counts and output bytes with the reviewed
   baseline. Review source and installation coverage before committing
   the [candidate inputs](#candidate-preparation).
+
+**O6 preparation, 2026-12-25 UTC.** The [source lesson](README.md#try-system-fω-from-source)
+compares System F's choice of a complete result type with Fω's
+ability to require one constructor on both sides of a callback.
+The [installed guide](distribution/GETTING_STARTED.md.in) splits that
+callback example across a library and a caller. The edited program
+fails Fω at `client.attl:4:45` and still prints `SOME(FALSE)` when run.
+All five bundled files retain their [measured counts](docs/static-checking-corpus.md).
+
+Checked the lessons, edits and shell transcript through the source
+launcher. The 15 design cases passed all 180 invocations as files and
+single-module programs. The Linux guide checks passed against the
+rendered guide and source launcher, including the older data, macro
+and module examples in all four systems. Fresh installation, contract
+and distribution tests passed (562 reported tests).
+
+Compared the launcher with the recorded results of the reviewed Linux
+build from `ed62889` after relocation. All 1,519 invocations on 325 cases
+matched status, stdout and stderr exactly. The 1,024 checker reports
+included 740 passes, 172 failures and 112 partial results. All coverage
+counts matched. The separate 56 O1 inputs retained exact results for
+41 previously valid programs and two malformed inputs. The same 13
+programs as O5 exercise the newly accepted type grammar.
+
+Verified local documentation links and specification hashes. On
+corrected Racket CS 9.3, `./run-all-tests.sh` passed all 132 files
+(27,854 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 34m19s including setup. O6 changed
+documentation and tests only. O7 builds and verifies the executable.
+No archive was built or published in O6.
 
 #### Phase O7 — Verify the System F Omega candidate
 

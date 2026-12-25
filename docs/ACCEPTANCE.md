@@ -7,6 +7,26 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## System Fω on the development branch
+
+The [four-checker comparison](../README.md#keep-the-same-container)
+uses the source launcher on `milestone-system-f-omega`. The
+[published 0.11.0 command](#published-0110--explicit-system-f)
+has three checkers.
+
+| Behavior | Executable evidence |
+| --- | --- |
+| Constructor kinds, capture-free substitution, αβη equality and agreement with System F on shared types | [Type operations](../tests/system-f-omega-test.rkt) |
+| Scope, erasure, shadowing, quoted syntax and expansion origins | [Source](../tests/system-f-omega-source-test.rkt) and [macros](../tests/system-f-omega-macro-test.rkt) |
+| Conflicts, missing annotations, data restrictions after specialization and coverage | [Terms](../tests/system-f-omega-core-test.rkt) and [library calls](../tests/system-f-omega-library-test.rkt) |
+| One constructor shared across files, bad callbacks, incorrect kinds and shell loads | [Program reports](../tests/program-check-test.rkt) and [shell](../tests/program-shell-test.rkt) |
+| Public commands, report bytes, status codes and execution after erasure | [Fresh installation](../tests/runner-test.rkt) and [measured files](static-checking-corpus.md) |
+
+The [Linux installation test](../tooling/test-linux-distribution.sh)
+uses the [guide](../distribution/GETTING_STARTED.md.in) as input.
+[Candidate verification](../PLAN.md#phase-o7--verify-the-system-f-omega-candidate)
+covers running the compiled executable at both installation paths.
+
 ## Modules and libraries
 
 [Modules and libraries](design/modules.md) are on `main`.

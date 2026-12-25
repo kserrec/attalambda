@@ -5,7 +5,9 @@ The [source launcher](../../runner/attalambda.rkt) on this branch
 accepts `--check=system-f-omega` for files and linked programs.
 The public 0.11.0 download and `main` offer `simple`, `hm` and
 `system-f`. See the [implementation plan](../../PLAN.md#system-f-omega)
-for the verification record.
+for the verification record. To try the examples, follow the
+[source setup](../../README.md#run-it-from-source) and the
+[comparison of all four systems](../../README.md#keep-the-same-container).
 
 ## What can vary?
 
