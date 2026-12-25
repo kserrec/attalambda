@@ -10,7 +10,8 @@ enabled the grammar and `--check=system-f-omega` together.
 added the four-system comparison and prepared the installation checks.
 [Phase O7](#phase-o7--verify-the-system-f-omega-candidate) verified
 the Linux x86-64 candidate from `7fe8c9e` before and after relocation.
-The milestone is complete on its branch. Merging, releasing and
+The [post-milestone review](#review-of-system-f-omega) verified the
+updated candidate from `d3b10b7`. The milestone is complete on its branch. Merging, releasing and
 updating the website require separate approval. The next proposed
 milestone is [practical Lisp programs](#after-the-lisp-foundations).
 The [Lisp roadmap](#lisp-roadmap) has
@@ -1254,7 +1255,7 @@ specification hashes. This commit records the results in the plan only.
   simplifying it. Preserve earlier reports and the untyped runtime.
 - [x] 2. Obtain an independent review of fixes and tests, run the
   [phase checks](#verification-for-each-phase) and commit the reviewed inputs.
-- [ ] 3. Repeat [candidate verification](#candidate-verification) if an
+- [x] 3. Repeat [candidate verification](#candidate-verification) if an
   input changed. Record the reviewed build separately from O7.
 
 **Review findings.** Tested six deliberate changes in isolated copies
@@ -1305,13 +1306,43 @@ anchors and specification hashes.
 The source launcher matched O7 on all 2,520 invocations and passed
 383 more invocations on 75 review cases. The [two calls to `first-in`](docs/static-checking-contracts.md#constructors-and-data)
 both printed `7` when run. Only the wrong constructor argument produced
-a conflict in Fω. The next step is a clean build of the reviewed commit.
+a conflict in Fω. The reviewed commit supplied the clean build below.
 
 **Compatibility limit.** Older forms keep their original System F
 reports. This includes a partial result when a missing proof hides a
 returned universal, and repeated diagnostics in some recursive checks
 of a polymorphic callback. Changing the earlier checker and its reports
 would require a separate compatibility decision.
+
+**Reviewed Linux candidate, 2026-12-25 UTC.** The build manifest
+identifies a clean checkout of
+`d3b10b7fb9d1306e6038fdfc43395266d4bf9aa8`, Linux x86-64 and
+corrected Racket CS 9.3. The 20,477,800-byte archive passed
+`sha256sum -c SHA256SUMS` with digest
+`88d3de05fef0aa6607f0b12793f7fb3c82d7483742162dbc3e8a812ce88f674a`.
+Like O7 it uses the 0.11.0 filename and remains unpublished.
+The [public download](docs/releases/0.11.0.md) is unchanged.
+
+The [installation tests](tooling/test-linux-distribution.sh) passed on
+Ubuntu 24.04 without a system Racket or raco. Both the original and
+relocated installations passed 26 terminal tests, all four checker
+workflows and the runtime input and snapshot transcripts. The bundled
+examples matched the source files.
+
+Across **526 cases and 2,903 invocations per path**, the source launcher
+and both installed locations agreed byte for byte on standard output,
+diagnostics and exit statuses. Each path included 417 file or program
+runs, 36 shell sessions and 490 checks under each named selector and
+plain `--check`. Default checking matched HM throughout. The 2,170
+completed reports and 336 invalid-source rejections across checking and
+execution include the O7 controls and the additional review cases.
+
+The complete suite passed again on the reviewed commit in 1h00m50s
+including setup, with the same 132 files, 27,874 reported tests,
+50 terminal tests, 41 production files in the purity check and a
+passing boundary check. The [L7 exclusions](#phase-l7--verify-the-data-candidate)
+still apply. This verification record changes only the plan. Merge,
+publication and website work remain separate decisions.
 
 ### Verification for each phase
 
