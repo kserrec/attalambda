@@ -3,7 +3,8 @@
 ;; Final source-accounting validation. Counts describe discharged source
 ;; obligations, never library implementation coverage or execution probability.
 (require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
-         "analysis.rkt" "inference.rkt" "proof.rkt" "types.rkt" "contracts.rkt" "system-f-types.rkt")
+         "analysis.rkt" "inference.rkt" "proof.rkt" "types.rkt" "contracts.rkt"
+         "system-f-types.rkt" "system-f-omega.rkt")
 (provide (struct-out check-summary) summarize-analysis coverage-percentage)
 (struct check-summary (analysis verdict definitions-checked definitions-total
                                 expressions-checked expressions-total problems paths) #:transparent)
@@ -44,9 +45,13 @@
   (define (check condition reason)
     (unless condition (error 'static-coverage "invalid final analysis: ~a" reason)))
   (check (analysis? result) "missing analysis")
-  (define explicit? (system-f-analysis? result))
-  (define type? (if explicit? f-type? monotype?))
-  (define signature? (if explicit? well-scoped? scheme?))
+  (define omega? (omega-analysis? result))
+  (define explicit? (or omega? (system-f-analysis? result)))
+  (define type? (cond [omega? omega-proper?] [explicit? f-type?] [else monotype?]))
+  (define (signature? type)
+    (cond [omega? (and (omega-proper? type) (omega-well-scoped? type))]
+          [explicit? (well-scoped? type)]
+          [else (scheme? type)]))
   (validate-catalog catalog)
   (define view (analysis-view result))
   (check (source-view? view) "missing source view")
@@ -110,7 +115,7 @@
   (for ([node (in-list (source-view-expressions view))] [item (in-list expressions)])
     (walk node)
     (when (and explicit? (judgment-type item))
-      (check (well-scoped? (judgment-type item)) "free type variable at top level"))
+      (check (signature? (judgment-type item)) "free type variable at top level"))
     (check (equal? item (hash-ref nodes (source-node-id node))) "inconsistent top-level classification"))
 
   ;; One memoized explanation per binding, not an enumeration of paths through

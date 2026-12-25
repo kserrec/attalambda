@@ -165,6 +165,7 @@
     (static-command "runner/static/command.rkt")
     (static-system-f-types "runner/static/system-f-types.rkt")
     (static-system-f-omega "runner/static/system-f-omega.rkt")
+    (static-system-f-annotations "runner/static/system-f-annotations.rkt")
     (static-system-f "runner/static/system-f.rkt")
     (static-system-f-library "runner/static/system-f-library.rkt")
     (source-file "runner/source-file.rkt")

@@ -3,16 +3,18 @@
 ;; Dependency order is for analysis only. No runtime module is reordered or run.
 (require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "inference.rkt" "proof.rkt" "types.rkt" "substitution.rkt" "unification.rkt"
-         "contracts.rkt" "systems.rkt" "system-f.rkt")
+         "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt")
 (provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
-         analyze-f-view system-f-analysis? analysis-macros)
+         analyze-f-view system-f-analysis? omega-analysis? analysis-macros)
 (struct definition-result (binding signature proof) #:transparent)
 (struct analysis (view definitions expressions nodes) #:transparent)
 (struct system-f-analysis analysis () #:transparent)
+(struct omega-analysis analysis (trace) #:transparent)
 (struct expanded-analysis analysis (trace) #:transparent)
 (struct expanded-f-analysis system-f-analysis (trace) #:transparent)
 (define (analysis-macros result)
-  (cond [(expanded-analysis? result) (expanded-analysis-trace result)]
+  (cond [(omega-analysis? result) (omega-analysis-trace result)]
+        [(expanded-analysis? result) (expanded-analysis-trace result)]
         [(expanded-f-analysis? result) (expanded-f-analysis-trace result)]
         [else #f]))
 (define (analysis-proof result)
@@ -22,6 +24,7 @@
 
 (define (analyze-view original #:system [system hm-system])
   (cond [(equal? system system-f) (analyze-f-view original)]
+        [(equal? system system-f-omega) (analyze original system #t)]
         [(or (equal? system hm-system) (equal? system simple-system))
          (analyze original system #f)]
         [else (error 'static-analysis "unknown checking system")]))
@@ -29,13 +32,15 @@
 (define (analyze-f-view view) (analyze view #f #t))
 
 (define (analyze original system explicit?)
+  (define normalize (and (equal? system system-f-omega) (make-omega-normalizer)))
   (define trace (and (macro-view? original) original))
   (define typed (if trace (macro-view-source trace) original))
   (when (and explicit? (erased-view? typed)) (error 'static-analysis "missing typed source"))
   (define view (if explicit? typed (erase-source-view typed)))
   (when trace (validate-projection trace view))
   (define (finish definitions expressions nodes)
-    (cond [trace ((if explicit? expanded-f-analysis expanded-analysis)
+    (cond [normalize (omega-analysis view definitions expressions nodes trace)]
+          [trace ((if explicit? expanded-f-analysis expanded-analysis)
                   view definitions expressions nodes trace)]
           [else ((if explicit? system-f-analysis analysis) view definitions expressions nodes)]))
   (define generalize? (and system (type-system-generalize? system)))
@@ -131,7 +136,7 @@
         (visit dependency (cons id visiting)))
       (define-values (item classified state)
         (if explicit?
-            (let-values ([(item nodes) (check-f (source-binding-value source) environment source)])
+            (let-values ([(item nodes) (check-f (source-binding-value source) environment source normalize)])
               (values item nodes #f))
             (infer-binding source)))
       (unless explicit? (advance! state))
@@ -151,7 +156,7 @@
     (for/list ([source (in-list (source-view-expressions view))])
       (define-values (item classified)
         (if explicit?
-            (check-f source environment)
+            (check-f source environment #f normalize)
             (let-values ([(item classified state)
                           (infer-expression source environment #:fresh fresh #:system system
                                             #:initial (initial-state))])

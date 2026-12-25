@@ -23,6 +23,7 @@
                     (static-systems "systems.rkt")
                     (static-system-f-types "system-f-types.rkt")
                     (static-system-f-omega "system-f-omega.rkt")
+                    (static-system-f-annotations "system-f-annotations.rkt")
                     (static-system-f "system-f.rkt")
                     (static-system-f-library "system-f-library.rkt")
                     (static-contracts "contracts.rkt")

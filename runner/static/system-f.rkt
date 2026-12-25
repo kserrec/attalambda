@@ -4,50 +4,31 @@
 ;; lowering. Terms are indexed by the frontend's binding IDs. Type binders
 ;; introduce new, rigid identities in a separate lexical environment.
 (require racket/list "../../lang/static-data.rkt" "inference.rkt" "proof.rkt"
-         "system-f-types.rkt" "system-f-library.rkt" "types.rkt" "contracts.rkt")
+         "system-f-types.rkt" "system-f-omega.rkt" "system-f-annotations.rkt"
+         "system-f-library.rkt" "types.rkt" "contracts.rkt")
 (provide check-f)
 
 (define (complete? state) (eq? (proof-status state) 'established))
 (define (finish type [state established-proof] [inputs #f])
-  (when (and (complete? state) (not (f-type? type)))
+  (when (and (complete? state) (not (omega-proper? type)))
     (error 'system-f "missing type for a completed judgment"))
   (judgment (and (complete? state) type) state inputs))
 
-(define (check-f root environment [source #f])
+(define (check-f root environment [source #f] [normalize #f])
   (define owner (and source (source-binding-id source)))
   (define nodes (hasheqv))
   (define (issue code location detail [expected #f] [actual #f])
     (proof (list (problem code location owner detail expected actual)) '()))
+  (define (same? left right)
+    (if normalize (omega=? left right normalize) (alpha=? left right)))
+  (define (check expected item at)
+    (check-input expected item at issue same?))
   (define (compare expected actual at detail)
-    (if (and expected actual (not (alpha=? expected actual)))
+    (if (and expected actual (not (same? expected actual)))
         (issue 'TYPE_CONFLICT at detail expected actual)
         established-proof))
-  (define (annotation type context)
-    (define name (written-type-name type))
-    (define args (written-type-arguments type))
-    (cond
-      [(equal? name '(Symbol)) (finish (constructor 'Symbol '()))]
-      [(type-variable-name? name)
-       (hash-ref context name
-                 (lambda ()
-                   (finish #f (issue 'TYPE_CONFLICT (written-type-location type)
-                                     (format "Unbound type variable ~s." name)))))]
-      [(eq? name 'forall)
-       (define var (rigid))
-       (define body (annotation (cadr args)
-                                (hash-set context (written-type-name (car args)) (finish var))))
-       (finish (and (judgment-type body) (universal var (judgment-type body)))
-               (judgment-proof body))]
-      [else
-       (define parts (map (lambda (part) (annotation part context)) args))
-       (define state
-         (apply proof-join
-                (for/list ([part (in-list parts)] [arg (in-list args)])
-                  (if (and (memq name '(List Map Option Result))
-                           (judgment-type part) (not (data-type? (judgment-type part))))
-                      (issue 'UNSUPPORTED_DATA_DOMAIN (written-type-location arg) (format "~a" name))
-                      (judgment-proof part)))))
-       (finish (and (complete? state) (constructor name (map judgment-type parts))) state)]))
+  (define (annotation type context [kind '*])
+    (check-annotation type context kind issue normalize))
 
   (define (record node item)
     (define id (source-node-id node))
@@ -59,35 +40,53 @@
   (define (application function argument operator operand)
     (define type (judgment-type operator))
     (define inputs (judgment-inputs operator))
-    (define remaining (and (pair? inputs) (pair? (cdr inputs)) (cdr inputs)))
+    (define remaining (and (pair? inputs) (not (null? (cdr inputs))) (cdr inputs)))
     (define state (proof-join (judgment-proof operator) (judgment-proof operand)))
     (cond
       [(not type)
        (finish #f (proof-join state
                     (if (pair? inputs)
-                        (check-input (car inputs) operand (source-node-location argument) issue)
+                        (check (car inputs) operand (source-node-location argument))
                         established-proof)) remaining)]
-      [(and (constructor? type) (eq? (constructor-name type) '->))
-       (define parts (constructor-arguments type))
+      [(eq? (omega-head type) '->)
+       (define parts (omega-parts type))
        (finish (cadr parts)
-               (proof-join state (check-input (car parts) operand (source-node-location argument) issue))
+               (proof-join state (check (car parts) operand (source-node-location argument)))
                remaining)]
       [else
        (finish #f (proof-join state
                     (issue 'TYPE_CONFLICT (source-node-location function)
-                           (if (universal? type)
+                           (if (omega-binder type)
                                "Apply a polymorphic function to a type with type-apply first."
                                "Value application requires a function.") #f type)))]))
 
-  (define (instantiate node operator argument)
+  (define (instantiate node operator types)
     (define type (judgment-type operator))
+    (define inputs (judgment-inputs operator))
+    (define var (if type (omega-binder type)
+                    (and (abstract-inputs? inputs) (abstract-inputs-variable inputs))))
+    (define written (source-node-data node))
+    (define at (written-type-location written))
+    (define argument (annotation written types (and var (type-kind var))))
+    (define arg (judgment-type argument))
     (define state (proof-join (judgment-proof operator) (judgment-proof argument)))
-    (cond [(and type (not (universal? type)))
-           (finish #f (proof-join state
-                        (issue 'TYPE_CONFLICT (source-node-location node)
-                               "Type application requires a universal type." #f type)))]
-          [else (finish (and (complete? state) (specialize type (judgment-type argument))) state
-                        (specialize-inputs (judgment-inputs operator) (judgment-type argument)))]))
+    (cond
+      [(and type (not var))
+       (finish #f (proof-join state
+                    (issue 'TYPE_CONFLICT (source-node-location (car (source-node-children node)))
+                           "Type application requires a universal type." #f type)))]
+      [else
+       (define (replace universal-type)
+         (define result
+           (if normalize (omega-specialize universal-type arg normalize)
+               (specialize universal-type arg)))
+         (define gap (and normalize (unsupported-container result)))
+         (when gap
+           (set! state (proof-join state (issue 'UNSUPPORTED_DATA_DOMAIN at (format "~a" gap)))))
+         (and (not gap) result))
+       (define result (and type arg (replace type)))
+       (define remaining (and arg (specialize-inputs inputs replace)))
+       (finish result state remaining)]))
 
   ;; Gather one left-associated call. Only leading type arguments and the
   ;; first contiguous value arguments can determine a catalog instance.
@@ -100,15 +99,15 @@
         (define children (source-node-children current))
         (record current
                 (if (type-step? step)
-                    (instantiate (car children) operator (cdr step))
+                    (instantiate current operator types)
                     (application (car children) (cadr children) operator (cdr step))))))
     (let collect ([head node] [steps '()])
       (define children (source-node-children head))
       (case (source-node-kind head)
         [(application type-apply)
+         ;; A type argument's expected kind comes from its operator.
          (define operand
-           (if (eq? (source-node-kind head) 'application)
-               (child (cadr children)) (annotation (source-node-data head) types)))
+           (and (eq? (source-node-kind head) 'application) (child (cadr children))))
          (collect (car children) (cons (cons head operand) steps))]
         [(builtin)
          (define row (contract-ref (source-node-data head)))
@@ -117,7 +116,10 @@
          (define explicit (take leading (min count (length leading))))
          (define remaining (drop steps (length explicit)))
          (define operands (takef remaining (lambda (step) (not (type-step? step)))))
-         (define initial (library-instance head explicit operands issue))
+         (define arguments
+           (for/list ([step (in-list explicit)])
+             (cons (car step) (annotation (source-node-data (car step)) types))))
+         (define initial (library-instance head arguments operands issue))
          (record head initial)
          (for ([step (in-list explicit)]) (record (car step) initial))
          (apply-steps initial remaining)]
@@ -146,8 +148,8 @@
            (define value (child (car (source-node-children item))))
            (define type (judgment-type value))
            (cond [(not type) value]
-                 [(and (constructor? type) (eq? (constructor-name type) 'List))
-                  (finish (car (constructor-arguments type)))]
+                 [(eq? (omega-head type) 'List)
+                  (finish (car (omega-parts type)))]
                  [else (finish #f (issue 'TYPE_CONFLICT (source-node-location item)
                                          "A splice requires a List."))])]
           [else (child item)])))
@@ -160,7 +162,15 @@
                            (compare element (judgment-type result) at "list element")
                            (if (and (judgment-type result) (not (data-type? (judgment-type result))))
                                (issue 'UNSUPPORTED_DATA_DOMAIN at "list element") established-proof)))))
-    (finish (and element (constructor 'List (list element))) state))
+    (finish (and (complete? state) (constructor 'List (list element))) state))
+
+  ;; System F retains consecutive value inputs up to a returned
+  ;; universal. A returned constructor abstraction also fixes the
+  ;; kind of a later argument, even if it has no proved result.
+  (define (constructor-inputs? inputs)
+    (and (abstract-inputs? inputs)
+         (or (kind-arrow? (type-kind (abstract-inputs-variable inputs)))
+             (constructor-inputs? (abstract-inputs-inputs inputs)))))
 
   (define (walk node terms types)
     (define data (source-node-data node))
@@ -178,14 +188,19 @@
                                 "Give this parameter a type with (: name type)."))))
          (define body (walk (car children) (hash-set terms data input) types))
          (define state (proof-join (judgment-proof input) (judgment-proof body)))
-         (finish (and (complete? state) (f-arrow (judgment-type input) (judgment-type body))) state
+         (define more (judgment-inputs body))
+         (finish (and (complete? state) (omega-arrow (judgment-type input) (judgment-type body))) state
                  (cons (judgment-type input)
-                       (if (list? (judgment-inputs body)) (judgment-inputs body) '())))]
+                       (if (or (pair? more) (constructor-inputs? more)) more '())))]
         [(type-lambda)
-         (define var (rigid))
-         (define body (walk (car children) terms (hash-set types (written-type-name data) (finish var))))
-         (finish (and (judgment-type body) (universal var (judgment-type body))) (judgment-proof body)
-                 (and (judgment-inputs body) (abstract-inputs var (judgment-inputs body))))]
+         (define binder (check-type-binder data issue normalize))
+         (define var (judgment-type binder))
+         (define body (walk (car children) terms (hash-set types (written-type-name data) binder)))
+         (finish (and var (judgment-type body) (omega-forall var (judgment-type body)))
+                 (proof-join (judgment-proof binder) (judgment-proof body))
+                 ;; Even a body without a result or known inputs fixes
+                 ;; the kind required by the next type application.
+                 (and var (abstract-inputs var (judgment-inputs body))))]
         [(application type-apply builtin) (call node child types)]
         [(let)
          (define initial (child (car children)))
@@ -202,7 +217,13 @@
         result (record node result)))
 
   (define (monomorphic? type)
-    (and (constructor? type) (andmap monomorphic? (constructor-arguments type))))
+    ;; A closed normal form with no quantifier contains only
+    ;; saturated constructors. Both sides of an arrow can share a type.
+    (define seen (make-hasheq))
+    (define (visit t)
+      (hash-ref! seen t
+        (lambda () (and (constructor? t) (andmap visit (constructor-arguments t))))))
+    (visit type))
   (define (check-recursive)
     (define self
       (if (recursive-binding? source)
@@ -221,7 +242,7 @@
       (proof-join (judgment-proof assumption) (judgment-proof body)
                   (if (judgment-type body)
                       (compare expected (judgment-type body) location "recursive definition")
-                      (check-input expected body location issue))))
+                      (check expected body location))))
     ;; Recheck without a failed assumption. This also withdraws evidence
     ;; through local aliases of self, which a lexical tree walk would miss.
     (when (and expected (not (complete? state)))

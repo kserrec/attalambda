@@ -160,13 +160,21 @@ owner and source location. Validation checks that correspondence before
 erasure. The macro trace also accounts for the origins of types and
 kinds. They add no term dependencies or expression counts.
 
-The private type algorithms in
-`runner/static/system-f-omega.rkt` reuse System F types wherever possible.
-Builders check kinds before reduction. The normalizer shares results
-within one analysis and refreshes bound variables during substitution
-to avoid capture. Equality compares the reduced types up to renaming
-of bound variables. These algorithms have no path from the public
-checker or evaluator yet.
+The private Fω analysis shares the explicit term rules and library
+catalog with System F. `system-f-annotations.rkt` checks written types
+in their lexical scope. System F reports a conflict on Fω syntax.
+In Fω, the builders in `system-f-omega.rkt` check kinds before
+reduction and reuse ordinary System F types wherever possible. Each
+analysis shares a normalizer that refreshes bound variables during
+substitution to avoid capture. Equality compares βη-normal forms up
+to renaming of bound variables.
+
+Only proper types can describe terms or instantiate catalog variables.
+After specialization, the checker inspects both the result and any
+remaining input constraints for newly exposed data restrictions.
+An incomplete call can still reveal a conflict without supplying a
+result type. The public selector still offers `simple`, `hm` and
+`system-f`. No type reduction takes place during execution.
 
 During ordinary expansion the two type macros return their operand and
 the binder forms retain only the name. Resolving syntax in context keeps

@@ -5,7 +5,7 @@
 (require racket/list racket/string "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "analysis.rkt"
          "coverage.rkt" "inference.rkt" "proof.rkt" "type-display.rkt" "systems.rkt"
-         "system-f-types.rkt")
+         "system-f-types.rkt" "system-f-omega.rkt")
 (provide render-report)
 (define (safe text)
   (apply string-append
@@ -78,11 +78,16 @@
 
 (define (render-report summary source-name [system hm-system] [modules '()])
   (define result (check-summary-analysis summary))
-  (define explicit? (system-f-analysis? result))
-  (unless (eq? explicit? (equal? system system-f))
+  (unless (and (eq? (system-f-analysis? result) (equal? system system-f))
+               (eq? (omega-analysis? result) (equal? system system-f-omega)))
     (error 'static-report "inconsistent checking system"))
+  (define display-types
+    (cond [(omega-analysis? result) omega-types->strings]
+          [(system-f-analysis? result) f-types->strings]
+          [else types->strings]))
   (define (signature-text signature)
-    (if explicit? (car (f-types->strings (list signature))) (scheme->string signature)))
+    (if (or (system-f-analysis? result) (omega-analysis? result))
+        (car (display-types (list signature))) (scheme->string signature)))
   (define view (analysis-view result))
   (define trace (analysis-macros result))
   (define uses (and trace (list->vector (macro-view-uses trace))))
@@ -110,8 +115,7 @@
       [(TYPE_CONFLICT)
        (define expected (problem-expected issue))
        (define actual (problem-actual issue))
-       (define types ((if explicit? f-types->strings types->strings)
-                      (filter values (list expected actual))))
+       (define types (display-types (filter values (list expected actual))))
        (cond [(and expected actual)
               (format "~a expects ~a; this expression has type ~a." prefix (car types) (cadr types))]
              [actual (format "~a This expression has type ~a." prefix (car types))]

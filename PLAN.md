@@ -3,13 +3,12 @@
 ## Current work
 
 The [System Fω design](docs/design/system-f-omega.md),
-[type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately) and
+[type algorithms](#phase-o2--check-kinds-and-compare-type-operators-privately),
 [private frontend](#phase-o3--preserve-syntax-and-erasure-through-the-frontend)
+and [private checker](#phase-o4--integrate-explicit-judgments-and-library-obligations)
 are complete on `milestone-system-f-omega`.
-[Phase O4](#phase-o4--integrate-explicit-judgments-and-library-obligations)
-will connect these pieces to the explicit checker. Public syntax and
-the fourth checker wait until
-[O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together).
+[Phase O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
+will enable the public syntax and fourth checker together.
 The [Lisp roadmap](#lisp-roadmap) has
 delivered [symbols and quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
@@ -1050,18 +1049,46 @@ type checking and library obligations to this validated syntax.
 
 #### Phase O4 — Integrate explicit judgments and library obligations
 
-- [ ] 1. Extend [explicit checking](runner/static/system-f.rkt) privately.
+- [x] 1. Extend [explicit checking](runner/static/system-f.rkt) privately.
   Carry kinds through `type-lambda`, `forall` and `type-apply`. Use the
   new comparison at every Fω equality site. Preserve impredicativity,
   exact term types and dependency invalidation. Classify Fω-only
   syntax as a conflict in System F. Exercise missing annotations and
   independent conflicts, including unused code and unselected branches.
-- [ ] 2. Adapt [catalog matching](runner/static/system-f-library.rkt)
+- [x] 2. Adapt [catalog matching](runner/static/system-f-library.rkt)
   without adding term contracts. Check data obligations after substitution,
   partial inputs through aliases, list and quotation checking, and
   recursive assumptions with hidden universals. Test all four analyses
   on one validated view. Require the old systems to agree with their
   earlier reports and Fω to match System F on the existing fragment.
+
+**O4 verification, 2026-12-25 UTC.** The private Fω analysis shares
+the explicit term rules and catalog with System F. The
+[annotation checker](runner/static/system-f-annotations.rkt) checks
+kinds before reducing types. Both the result and the remaining inputs
+of a specialization must satisfy any data restrictions it exposes.
+The public grammar, selector, library contracts and evaluator retain
+their previous behavior.
+
+All 231 focused tests passed. The [term tests](tests/system-f-omega-core-test.rkt)
+cover kind conflicts, equality, impredicativity and invalidation.
+The [library tests](tests/system-f-omega-library-test.rkt) check the
+two matching callbacks and the List to Option mismatch. They also
+cover partial inputs through aliases, quotation, recursion and all
+four analyses of one validated program.
+
+All 15 [design examples](docs/design/system-f-omega.md#acceptance-cases)
+matched the expected outcomes through the private frontend. Four
+analyses ran on each valid view. The malformed arrow failed during
+expansion. For 87 programs in the original fragment, System F and Fω
+agreed on all 458 node types or gaps and on the reports apart from the
+system name. All 280 public launcher invocations on the 56 O1 programs
+matched the baseline in stdout, stderr and exit status.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 132 files
+(27,845 reported tests), 50 terminal tests, purity over 41 production
+files and the boundary check in 31m50s including setup. O5 opens the
+grammar and selector together and verifies the public commands.
 
 #### Phase O5 — Enable the public syntax and fourth checker together
 

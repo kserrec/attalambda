@@ -5,6 +5,8 @@
 ;; whenever all the children fit, including after specialization.
 (require racket/list racket/string "system-f-types.rkt")
 (provide (struct-out kind-arrow) kind? kind->string type-kind
+         omega-proper? omega-binder omega-head omega-children omega-construct
+         (rename-out [parts omega-parts])
          omega-variable omega-constant omega-arrow omega-forall
          type-lambda type-apply
          omega-normalize make-omega-normalizer omega-specialize omega=?
@@ -36,6 +38,8 @@
         [(application? t) (application-kind t)]
         [(compound? t) (compound-kind t)]
         [else #f]))
+
+(define (omega-proper? t) (eq? (known-kind t) '*))
 
 (define (type-kind t)
   (or (known-kind t) (raise-argument-error 'type-kind "type expression" t)))
@@ -106,6 +110,27 @@
 (define (parts t)
   (if (constructor? t) (constructor-arguments t) (compound-arguments t)))
 
+;; Read-only views for the checker. Higher-order variables and neutral
+;; applications never have an established constructor head.
+(define (omega-binder t)
+  (and (or (universal? t) (quantified? t)) (binding t)))
+(define (omega-head t) (and (or (constructor? t) (compound? t)) (head t)))
+(define (omega-children t)
+  (cond [(variable? t) '()]
+        [(binding t) (list (body-of t))]
+        [(application? t) (list (application-function t) (application-argument t))]
+        [else (parts t)]))
+
+;; Saturated forms in annotations and the catalog must be proper types.
+(define (omega-construct name args)
+  (cond [(andmap f-type? args) (constructor name args)]
+        [(eq? name '->) (apply omega-arrow args)]
+        [else
+         (define result
+           (for/fold ([fn (omega-constant name)]) ([arg (in-list args)]) (type-apply fn arg)))
+         (expect-kind 'omega-construct result '*)
+         result]))
+
 ;; Each table belongs to one traversal or lexical environment. Cache
 ;; only completed answers. A break propagates without leaving a result.
 (define (memo compute)
@@ -121,12 +146,7 @@
      (lambda (t)
        (cond [(variable? t) (list t)]
              [(binding t) => (lambda (v) (remq v (free (body-of t))))]
-             [else
-              (define children
-                (if (application? t)
-                    (list (application-function t) (application-argument t))
-                    (parts t)))
-              (remove-duplicates (append-map free children) eq?)]))))
+             [else (remove-duplicates (append-map free (omega-children t)) eq?)]))))
   free)
 
 (define (omega-well-scoped? t [context '()])
@@ -193,9 +213,9 @@
 
 (define (omega-specialize type argument [normalize (make-omega-normalizer)])
   (define t (normalize type))
-  (unless (or (universal? t) (quantified? t))
-    (raise-argument-error 'omega-specialize "universal type" t))
-  (normalize (type-apply (type-lambda (binding t) (body-of t)) argument)))
+  (define v (omega-binder t))
+  (unless v (raise-argument-error 'omega-specialize "universal type" t))
+  (normalize (type-apply (type-lambda v (body-of t)) argument)))
 
 ;; A pair of shared nodes can compare differently under distinct
 ;; binders. Start a fresh comparison table whenever the scope changes.

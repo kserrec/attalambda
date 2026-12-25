@@ -1074,7 +1074,7 @@
     (static-systems
      "runner/static/systems.rkt"
      ()
-     (provide (struct-out type-system) hm-system simple-system system-f system-ref)
+     (provide (struct-out type-system) hm-system simple-system system-f system-f-omega system-ref)
      (cond
       define
       else
@@ -1087,6 +1087,7 @@
       struct
       struct-out
       system-f
+      system-f-omega
       system-ref
       type-system))
     (static-contracts
@@ -1555,9 +1556,10 @@
                "unification.rkt"
                "contracts.rkt"
                "systems.rkt"
-               "system-f.rkt"))
+               "system-f.rkt"
+               "system-f-omega.rkt"))
      (provide (struct-out definition-result) (struct-out analysis)
-              analyze-view analysis-proof analyze-f-view system-f-analysis? analysis-macros)
+              analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros)
      (<
       =
       actual
@@ -1670,6 +1672,7 @@
       macro-view-source
       macro-view?
       make-fresh
+      make-omega-normalizer
       map
       memv
       new
@@ -1678,6 +1681,9 @@
       normalize
       not
       obligations
+      omega-analysis
+      omega-analysis-trace
+      omega-analysis?
       or
       original
       ormap
@@ -1726,6 +1732,7 @@
       system-f
       system-f-analysis
       system-f-analysis?
+      system-f-omega
       trace
       type
       type-system-generalize?
@@ -1752,7 +1759,8 @@
                "proof.rkt"
                "types.rkt"
                "contracts.rkt"
-               "system-f-types.rkt"))
+               "system-f-types.rkt"
+               "system-f-omega.rkt"))
      (provide (struct-out check-summary) summarize-analysis coverage-percentage)
      (*
       +
@@ -1863,6 +1871,10 @@
       nodes
       not
       ok?
+      omega-analysis?
+      omega-proper?
+      omega-well-scoped?
+      omega?
       or
       ormap
       pair?
@@ -1923,6 +1935,7 @@
       tenths
       total
       trace
+      type
       type?
       unless
       use
@@ -1953,9 +1966,11 @@
                "proof.rkt"
                "type-display.rkt"
                "systems.rkt"
-               "system-f-types.rkt"))
+               "system-f-types.rkt"
+               "system-f-omega.rkt"))
      (provide render-report)
-     (for/hash macro-declaration-location modules binding source-binding-location imports
+     (display-types omega-analysis? omega-types->strings system-f-omega
+      for/hash macro-declaration-location modules binding source-binding-location imports
       +
       <
       <=
@@ -2027,13 +2042,11 @@
       expansion-text
       expected
       explanation
-      explicit?
       f-types->strings
       fail
       filter
       for
-      for/hasheq
-      for/hasheqv
+            for/hasheqv
       for/list
       format
       full
@@ -2066,7 +2079,6 @@
       macro-capture-copies
       macro-capture-location
       macro-capture-name
-      macro-declaration-name
       macro-declaration-rules
       macro-report
       macro-use-call
@@ -2377,29 +2389,52 @@
      "runner/static/system-f-omega.rkt"
      ((require racket/list racket/string "system-f-types.rkt"))
      (provide (struct-out kind-arrow) kind? kind->string type-kind
+              omega-proper? omega-binder omega-head omega-children omega-construct
+              (rename-out (parts omega-parts))
               omega-variable omega-constant omega-arrow omega-forall type-lambda type-apply
               omega-normalize make-omega-normalizer omega-specialize omega=?
               omega-well-scoped? omega-types->strings)
      (* -> = => List Map Option Result Symbol a actual add1 and andmap append append-map
-      application application-argument application-function application-kind application? arg
-      args argument arguments b beta bind binder-kind binding body body-of build cache
-      candidate car case cdr child children compound compound-arguments compound-kind
+      application application-argument application-function application-kind application?
+      apply arg args argument arguments b beta bind binder-kind binding body body-of build
+      cache candidate car case cdr child compound compound-arguments compound-kind
       compound-name compound? compute cond cons constructor constructor-arguments
       constructor-name constructor? context define descend domain else env eq? equal? eta
-      expect-kind expected f-type? f-variable-name fn for/and for/hasheq format free fresh
-      function hash-ref hash-ref! hash-set hash-set! hasheq head higher higher-kind higher?
-      if in-list in-naturals index index-of item k kind kind->string kind-arrow
+      expect-kind expected f-type? f-variable-name fn for/and for/fold for/hasheq format free
+      fresh function hash-ref hash-ref! hash-set hash-set! hasheq head higher higher-kind
+      higher? if in-list in-naturals index index-of item k kind kind->string kind-arrow
       kind-arrow-domain kind-arrow-range kind-arrow? kind? known-kind lambda last left length
       list make-free make-hasheq make-omega-normalizer map memo memo-pairs memq name names
-      normal normalize not null? omega-arrow omega-constant omega-forall omega-normalize
+      normal normalize not null? omega-arrow omega-binder omega-children omega-constant
+      omega-construct omega-forall omega-head omega-normalize omega-parts omega-proper?
       omega-specialize omega-types->strings omega-variable omega-well-scoped? omega=?
       operator operator-body operator-kind operator-variable operator? or pair? parts provide
       quantified quantified-body quantified-variable quantified? quote racket/list
       racket/string raise-argument-error raise-arguments-error range remove-duplicates remq
-      render require result right rigid rigid? rows same? scope step string-join struct
-      struct-out symbol->string t type type-apply type-kind type-lambda types unary under
-      universal universal-body universal-variable universal? unless v values variable
+      rename-out render require result right rigid rigid? rows same? scope step string-join
+      struct struct-out symbol->string t type type-apply type-kind type-lambda types unary
+      under universal universal-body universal-variable universal? unless v values variable
       variable? variables walk who x xs y ys))
+    (static-system-f-annotations
+     "runner/static/system-f-annotations.rkt"
+     ((require "../../lang/static-data.rkt" "system-f-types.rkt" "system-f-omega.rkt"
+               "inference.rkt" "proof.rkt"))
+     (provide check-annotation check-type-binder data-type? unsupported-container)
+     (* Bool Byte Char List Map Option Rat Result String Symbol TYPE_CONFLICT
+      UNSUPPORTED_DATA_DOMAIN Unit and andmap application apply arg args at binder body build
+      cadr car check-annotation check-type-binder cond conflict constructor
+      constructor-arguments constructor-name constructor? container? context data-type? data?
+      defer-data? define else eq? equal? established established-proof expect expected
+      extension extra fn for/list forall format gap hash-ref hash-ref! hash-set if in-list
+      inner invalid issue item judgment judgment-proof judgment-type k kind->string
+      kind-arrow kind-arrow-domain kind-arrow? kinded-binder-kind kinded-binder-origin
+      kinded-binder? lambda make-hasheq map memq name normal normalize not null?
+      omega-children omega-constant omega-construct omega-forall omega-head omega-proper?
+      omega-variable operand operator or ormap param part parts proof-join proof-status
+      provide quote read-kind require rigid scope seen state t text type type-apply type-kind
+      type-lambda type-variable-name? unsupported unsupported-container valid value variable
+      visit walk want written written-kind-arguments written-kind-name written-type-arguments
+      written-type-location written-type-name))
     (static-system-f
      "runner/static/system-f.rkt"
      ((require racket/list
@@ -2407,22 +2442,24 @@
                "inference.rkt"
                "proof.rkt"
                "system-f-types.rkt"
+               "system-f-omega.rkt"
+               "system-f-annotations.rkt"
                "system-f-library.rkt"
                "types.rkt"
                "contracts.rkt"))
      (provide check-f)
-     (->
+     (*
+      ->
       List
       MISSING_ANNOTATION
-      Map
       NIL
-      Option
-      Result
-      Symbol
       TYPE_CONFLICT
       UNSUPPORTED_CONTRACT
       UNSUPPORTED_DATA_DOMAIN
       abstract-inputs
+      abstract-inputs-inputs
+      abstract-inputs-variable
+      abstract-inputs?
       actual
       alpha=?
       and
@@ -2432,10 +2469,11 @@
       apply
       apply-steps
       arg
-      args
       argument
+      arguments
       assumption
       at
+      binder
       body
       builtin
       cadr
@@ -2443,9 +2481,12 @@
       car
       case
       cdr
+      check
+      check-annotation
       check-f
       check-input
       check-recursive
+      check-type-binder
       child
       children
       code
@@ -2456,7 +2497,7 @@
       cons
       constructor
       constructor-arguments
-      constructor-name
+      constructor-inputs?
       constructor?
       context
       contract-ref
@@ -2473,25 +2514,23 @@
       else
       environment
       eq?
-      equal?
       error
       established
       established-proof
       expected
       explicit
-      f-arrow
-      f-type?
       finish
       for
       for/fold
       for/list
-      forall
       format
       function
+      gap
       generated?
       group
       hash-has-key?
       hash-ref
+      hash-ref!
       hash-set
       hasheq
       hasheqv
@@ -2511,35 +2550,46 @@
       judgment-proof
       judgment-type
       kind
+      kind-arrow?
       lambda
       leading
+      left
       length
       let
       library-contract-signature
       library-instance
       list
       list-group
-      list?
       literal
       location
-      map
+      make-hasheq
       memq
       min
       monomorphic?
+      more
       n
-      name
       node
       nodes
+      normalize
       not
+      null?
+      omega-arrow
+      omega-binder
+      omega-forall
+      omega-head
+      omega-parts
+      omega-proper?
+      omega-specialize
+      omega=?
       operand
       operands
       operator
+      or
       ormap
       owner
       pair?
       parameter-node-annotation
       parameter-node-parameter-location
-      part
       parts
       problem
       proof
@@ -2553,13 +2603,16 @@
       recursive-binding?
       reference
       remaining
+      replace
       require
       result
       results
-      rigid
+      right
       root
       row
+      same?
       scheme-variables
+      seen
       self
       set!
       source
@@ -2578,25 +2631,26 @@
       step
       steps
       system-f
+      t
       tail
       take
       takef
       terms
       type
       type-apply
+      type-kind
       type-lambda
       type-step?
-      type-variable-name?
       types
-      universal
-      universal?
+      universal-type
+      unsupported-container
       value
       values
       var
+      visit
       walk
       when
       written
-      written-type-arguments
       written-type-location
       written-type-name))
     (static-system-f-library
@@ -2605,40 +2659,27 @@
                "../../lang/static-data.rkt"
                "types.rkt"
                "contracts.rkt"
-               "system-f-types.rkt"
+               "system-f-omega.rkt"
+               "system-f-annotations.rkt"
                "proof.rkt"
                "inference.rkt"))
-     (provide data-type?
-              library-instance
+     (provide library-instance
               check-input
               (struct-out abstract-inputs)
               specialize-inputs)
      (->
       Arrow
-      Bool
-      Byte
-      Char
-      List
       MISSING_TYPE_ARGUMENT
-      Map
-      Option
-      Rat
-      Result
-      String
-      Symbol
       TYPE_CONFLICT
       UNSUPPORTED_DATA_DOMAIN
-      Unit
       abstract-inputs
       abstract-inputs-inputs
       abstract-inputs-variable
       abstract-inputs?
       actual
-      alpha=?
       and
       andmap
       args
-      argument
       arity
       assign!
       at
@@ -2651,10 +2692,6 @@
       complete
       cond
       cons
-      constructor
-      constructor-arguments
-      constructor-name
-      constructor?
       contract-ref
       convert
       count
@@ -2669,7 +2706,6 @@
       established-proof
       expected
       explicit
-      f-type?
       for
       format
       hash-has-key?
@@ -2690,6 +2726,7 @@
       judgment-proof
       judgment-type
       lambda
+      left
       let
       library-contract-arity
       library-contract-gap-code
@@ -2697,17 +2734,21 @@
       library-contract-signature
       library-contract-status
       library-instance
-      list?
       location
       loop
       make-hasheqv
       map
       match!
-      memq
       memv
       name
       node
       not
+      null?
+      omega-construct
+      omega-forall
+      omega-head
+      omega-parts
+      omega-proper?
       operands
       or
       origin
@@ -2725,7 +2766,9 @@
       racket/list
       replace
       require
+      right
       row
+      same?
       scheme-restricted
       scheme-type
       scheme-variables
@@ -2734,12 +2777,12 @@
       source-node-children
       source-node-data
       source-node-location
-      specialize
       specialize-inputs
       state
       struct
       struct-out
       sub1
+      substitute
       template
       type
       type-form-arguments
@@ -2747,7 +2790,6 @@
       type-form?
       type-variable-id
       type-variable?
-      universal
       unless
       value
       variable
