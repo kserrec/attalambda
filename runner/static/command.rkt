@@ -18,7 +18,8 @@
     ;; A failed diagnostic sink must not change a failure into process success.
     (with-handlers ([(lambda (failure) #t) (lambda (failure) (void))])
       (define path (if (program-problem? issue) (program-problem-path issue) source-name))
-      (display (format-source-problem path issue) (current-error-port))
+      (display (format-source-problem path issue #:program? (program-problem? issue))
+               (current-error-port))
       (flush-output (current-error-port)))
     status)
   (with-handlers

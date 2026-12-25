@@ -459,6 +459,7 @@
       hash-set! head header home id identifier? identity ids if in-list initial
       inner introduce introduced item items key lambda length let link list list*
       literal literals macro macro-error macro-unit macro-unit-output
+      in-program? macro-unit-program? program? saved-program?
       macro-unit-rules macro-unit-scope macro-unit-work make-hasheq
       make-immutable-bound-id-table make-syntax-introducer map mark marked
       match-rule measure member memq message name names next not null? on-use
@@ -562,7 +563,7 @@
       body by-name cadddr caddr cadr car case cddddr
       cdr claim! clause complete cond cons declaration-heads def
       define defined dependencies dependency dependency-items dependency-name done duplicate?
-      edge else entry entry? eq? exn:fail:syntax-exprs export exported
+      edge else entry entry? eq? exn:fail:syntax-exprs export export-index
       exports exprs failure files first for for/list for/or
       form format forms group hash hash-has-key? hash-ref hash-set
       hash-set! head id identifier identifier? if import imports
@@ -570,14 +571,15 @@
       lambda length links list local macro-keyword make-hasheq make-hasheqv
       make-syntax-introducer map memq message modules name names not
       or ordered pair? parse-source-buffer parsed parts path paths
-      exports for/hasheq values program program-body program-entry program-exports program-links program-modules program-problem program-problem-path program-problem?
+      for/hasheq values program program-body program-entry program-exports program-links
+      program-modules program-problem program-problem-path program-problem?
       program-syntax-problem program? provide quote raise raw read-program read-unit
       rec reject remote rename require reverse root scope
       selected selection selection-local selection-remote set! sorted source source-buffer
       source-buffer-column source-buffer-forms source-buffer-line source-buffer-message source-buffer-status source-problem source-problem-column source-problem-kind
       source-problem-line source-problem-reason source-problem? source-syntax state string->symbol struct stx
       syntax->list syntax-column syntax-e syntax-failure-expression syntax-failure-reason syntax-line syntax-property syntax-source
-      table target terms typed unit unit-body unit-exports unit-imports
+      table target terms typed unit unit-body unit-export-index unit-exports unit-imports
       unit-name unit-path units unless validated-source-column validated-source-line validated-source-position validated-source-text
       visit visiting void when zero?))
     (static-types

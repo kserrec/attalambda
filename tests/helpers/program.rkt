@@ -1,7 +1,7 @@
 #lang racket/base
 
 (require racket/file "../../runner/program.rkt" "../../runner/source-reader.rkt")
-(provide with-files write-module load-program example-files read-files)
+(provide with-files write-module load-program example-files read-files macro-error-files)
 
 (define (write-module path body)
   (call-with-output-file path #:exists 'truncate
@@ -35,6 +35,18 @@
                        (define-syntax if-zero
                          (syntax-rules ()
                            ((_ test yes no) (let ((tmp test)) (if (zero? tmp) yes no))))))")))
+
+;; The nested call fails in a third file. Longer names exercise the space
+;; needed for all six locations in a two-rule expansion trace.
+(define (macro-error-files [rule "((_ x) (unknown x))"] [prefix (make-string 54 #\x)])
+  (list (list (string-append prefix "main.attl")
+              "(module main (import (lib outer)) (export) (print (outer 1)))")
+        (list (string-append prefix "lib.attl")
+              "(module lib (import (other inner)) (export outer)
+                 (define-syntax outer (syntax-rules () ((_ x) (inner x)))))")
+        (list (string-append prefix "other.attl")
+              (format "(module other (import) (export inner)
+                         (define-syntax inner (syntax-rules () ~a)))" rule))))
 
 (define (read-files demand? independent?)
   (list

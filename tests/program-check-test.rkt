@@ -48,7 +48,9 @@
 (test-case "definition, rule and caller locations survive renaming and colliding names"
   (for ([system (in-list systems)])
     (define text (report example-files system 0))
-    (for ([detail '("main (main.attl) -> left, right" "Definitions: 5/5" "Expressions: 23/23"
+    (for ([detail '("numbers (numbers.attl)" "left (left.attl) -> numbers"
+                    "right (right.attl) -> numbers" "main (main.attl) -> left, right"
+                    "Definitions: 5/5" "Expressions: 23/23"
                     "numbers.attl:zero?" "right.attl:zero?" "Expansions: 2"
                     "at right.attl:3:64, definition numbers.attl:4:38, rule 1 at numbers.attl:6:27")])
       (check-true (string-contains? text detail) detail))
@@ -72,3 +74,38 @@
     (check-regexp-match #rx"lib.attl:3:[0-9]+ .TYPE_CONFLICT. in lib.attl:private"
                         (unused "(add 1 TRUE)" 1))
     (check-regexp-match #rx"lib.attl:3:15:" (unused "unknown" 65))))
+
+(test-case "cross-module syntax errors name every call, definition and selected rule"
+  (define (failure rule [prefix ""])
+    (report (macro-error-files rule prefix) hm-system 65))
+  (define invalid-rule "((_ x) (unknown x))")
+  (define invalid (failure invalid-rule))
+  ;; At normal directory depths the six locations exceed the single-file limit.
+  (define prefix (make-string 54 #\x))
+  (define long (failure invalid-rule prefix))
+  (check-equal? (string-replace long prefix "") invalid)
+  ;; A very long name must still have bounded, visibly truncated output.
+  (define huge (failure (format "((_ x) (~a x))" (make-string 5000 #\z)) prefix))
+  (check-true (< (string-length huge) 1800))
+  (check-true (string-suffix? huge "...\n"))
+  (define mismatch (failure "((_) 1)"))
+  (for ([text (list invalid mismatch)])
+    (check-regexp-match #rx"call main.attl:2:50, definition lib.attl:3:[0-9]+, rule lib.attl:3:" text)
+    (check-regexp-match #rx"call lib.attl:3:[0-9]+, definition other.attl:3:" text))
+  (check-regexp-match #rx"other.attl:3:[0-9]+: unknown .*rule other.attl:3:" invalid)
+  (check-regexp-match #rx"lib.attl:3:[0-9]+: no matching macro rule" mismatch))
+
+(test-case "matching offsets in a different file cannot supply an enclosing lambda"
+  ;; The TRUE in main lies inside the numeric span of lib's lambda.
+  (define files
+    '(("main.attl" "(module main (import (lib f)) (export) (def bad = (add 1 TRUE)))")
+      ("lib.attl" "(module lib (import) (export f) (def f = (lambda ((: x Rat)) (add x 1))))")))
+  (for ([system (in-list systems)])
+    (define outside (report files system 1))
+    (check-regexp-match #rx"main.attl:2:57 .TYPE_CONFLICT" outside)
+    (check-false (string-contains? outside "anonymous lambda"))
+    (define inside
+      (report (list (car files)
+                    '("lib.attl" "(module lib (import) (export f) (def f = (lambda ((: x Rat)) (add x TRUE))))"))
+              system 1))
+    (check-regexp-match #rx"anonymous lambda at lib.attl:2:41 " inside)))

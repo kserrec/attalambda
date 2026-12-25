@@ -1,7 +1,7 @@
 #lang racket/base
 
 (require rackunit racket/list racket/promise racket/runtime-path
-         "../runner/source-reader.rkt")
+         "../runner/source-reader.rkt" "../runner/program.rkt" "helpers/program.rkt")
 
 (define-runtime-path facade "../lang/expander.rkt")
 (define-runtime-path tests-directory ".")
@@ -18,13 +18,13 @@
 (define output (open-output-bytes))
 
 ;; Test the private expander protocol directly, independently of shell execution.
-(define (entry-syntax name text [imports '()] [language `(file ,(path->string facade))])
-  (define parsed (parse-source-buffer 'repl:1 text))
+(define (entry-syntax name source [imports '()] [language `(file ,(path->string facade))])
+  (define parsed (if (program? source) source (parse-source-buffer 'repl:1 source)))
   (define forms (source-buffer-forms parsed))
   (define body
-    (syntax-property (datum->syntax #f (cons '#%module-begin forms))
+    (syntax-property (program-body parsed (datum->syntax #f (cons '#%module-begin forms)))
                      'attalambda-interaction
-                     (list imports (map (lambda (_) (gensym 'result)) forms))))
+                     (list imports (map (lambda (_) (gensym 'result)) forms) name)))
   (datum->syntax #f `(module ,name ,language ,body)))
 
 (dynamic-wind
@@ -41,6 +41,24 @@
             (define parts (syntax->list form))
             (and parts (eq? (syntax-e (car parts)) 'define-values)))
           (cdr (syntax->list (fourth (syntax->list expanded))))))
+       ;; The purity checker resolves project imports relative to the tests directory.
+       (define (check-bodies source expected label)
+         (define bodies
+           (parameterize ([current-load-relative-directory tests-directory])
+             (definitions
+               (expand (entry-syntax (gensym 'pure) source '() "../lang/expander.rkt")))))
+         (check-equal? (length bodies) expected label)
+         (for ([definition (in-list bodies)])
+           (check-equal?
+            (expression-violations (third (syntax->list definition)) templates)
+            '() label)))
+       ;; Include private helpers, renamed imports and the entry result suspension.
+       (check-bodies (load-program
+                      (cons '("main.attl" "(module main (import (left first) (right second))
+                                             (export answers)
+                                             (def answers = (list first second)) answers)")
+                            (cdr example-files)))
+                     6 "five linked definitions and one entry expression")
        (for ([text '("-7/3 \"hello\" #\\A"
                      "(def x = 1) (add x 2)"
                      "(def id = (type-lambda (a) (lambda ((: x a)) x))) ((type-apply id Rat) 1)"
@@ -50,19 +68,7 @@
                      "(rec sum n = (if (eq n 0) 0 (add n (sum (sub n 1))))) (sum 3)"
                      "(list 1 (some TRUE)) (lambda (x y) (add x y))"
                      "(let ((x 1) (y (add x 1))) y) (cond (FALSE 1) (else 2))")])
-         ;; The core checker's import policy expects relative project paths.
-         ;; Only spell the trusted facade relatively here, as sugar-test does;
-         ;; the actual private transformer still generates every checked body.
-         (define bodies
-           (parameterize ([current-load-relative-directory tests-directory])
-             (definitions
-               (expand (entry-syntax (gensym 'pure) text '() "../lang/expander.rkt")))))
-         (check-equal? (length bodies)
-                       (length (source-buffer-forms (parse-source-buffer 'test text))))
-         (for ([definition (in-list bodies)])
-           (check-equal?
-            (expression-violations (third (syntax->list definition)) templates)
-            '() text)))
+         (check-bodies text (length (source-buffer-forms (parse-source-buffer 'test text))) text))
        ;; The exact same gate and binding-aware templates reject native
        ;; computation; excluding module scaffolding must not exclude bodies.
        (define forbidden

@@ -59,14 +59,16 @@
 (define (format-user-name name)
   (diagnostic-fragment (format "~s" name) #f))
 
-(define (format-source-problem source-name problem)
+(define (format-source-problem source-name problem #:program? [program? #f])
   (define source
     (diagnostic-fragment
      (cond [(path? source-name) (path->string source-name)]
            [(symbol? source-name) (symbol->string source-name)]
            [(string? source-name) source-name]
            [else "source"]) 200))
-  (define reason (diagnostic-fragment (source-problem-reason problem) 240))
+  ;; Two nested calls can each cite three locations with 200-character paths.
+  ;; Leave space for the coordinates and labels while bounding deep traces.
+  (define reason (diagnostic-fragment (source-problem-reason problem) (if program? 1536 240)))
   (define line (source-problem-line problem))
   (define column (source-problem-column problem))
   (if (and line column)

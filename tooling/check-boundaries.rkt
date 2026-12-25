@@ -1857,7 +1857,7 @@
     expected expected-source expression failure failure->source-problem for/list
     format format-source-problem format-user-name if in-string invalid lambda limit line location
     locations matched memq min native number->string only-in pair? path->string path?
-    name phase problem provide quote raise read reason render rendering require same-source?
+    name phase problem program? provide quote raise read reason render rendering require same-source?
     size source source-name source-problem source-problem-column source-problem-line
     source-problem-reason source-problem? srcloc-column srcloc-line srcloc-source string
     string-append string-length string? symbol->string symbol? syntax-column

@@ -121,7 +121,7 @@
       (define target (binding-of scope (id remote)))
       (unless target (error 'static-source "missing module binding"))
       (bind-name env (id local) target)))
-  (define unit (prepare-macros declarations base (if program link values)))
+  (define unit (prepare-macros declarations base (and program link)))
   (define home (macro-unit-scope unit))
   ;; A template may refer to a term superseded since its declaration.
   ;; Import that exact export in a fresh scope, invisible to user syntax.

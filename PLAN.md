@@ -819,6 +819,78 @@ A fresh `./run-all-tests.sh` on the P5 inputs passed all 127 files
 files and the boundary check in 41m33s including setup. This verification
 commit changes only the plan.
 
+#### Review of modules and libraries
+
+- [x] 1. Trace the 44-file P change from `a86fdd7` through `953e935`
+  against the [module contract](docs/design/modules.md). Repeat the
+  original tests, compare file and interactive use, and check the
+  assertions with isolated changes to the implementation.
+- [x] 2. Correct reproduced failures, check purity after linking and
+  compare export lookup on identical inputs. Complete an independent
+  review and verify the reviewed tree.
+- [ ] 3. Repeat [candidate verification](#candidate-verification)
+  on the reviewed commit. Compare both installations with source,
+  including renamed literals and cross-file diagnostic traces.
+
+**Review, 2026-12-25 UTC.** Reviewed the reader, graph, expansion,
+checker reports, shell and tests against the three specifications.
+P5, P6 and a repeat on `953e935` passed the same 127 test files
+(27,794 reported tests), 50 terminal tests, purity and boundaries.
+The [tests for saved macros](tests/program-shell-test.rkt) reproduced
+a change from `[1, 2, 2]` at load time to `[2, 2, 2]` at the prompt.
+A saved term included its local spelling in the comparison. The
+[matcher](lang/macro-expansion.rkt) now compares the defining module
+and export. Two aliases match. A different export and a shadowing
+local with the same value still select the other rule.
+
+**Diagnostics.** Nested expansion errors lost the file names of
+callers, definitions and rules. The expander now keeps the program
+context even when a library template calls a macro supplied at the
+prompt. Independent review reproduced that last case and identified
+a display limit that cut off the inner call with absolute paths.
+Program runs, checks and loads now allow 1,536 characters for the
+reason before escaping, enough for two calls with six ordinary paths.
+Longer traces can still end in an ellipsis. Ordinary files and prompt
+entries retain their 240-character limit. Tests cover all three
+program entry points.
+
+**Test strength and purity.** Six isolated changes tested the
+assertions. Existing tests caught accepting an extra module,
+publishing private bindings and using an alias as the target name.
+[Checker tests](tests/program-check-test.rkt) now also catch using
+the entry path for every module and attributing an error to a lambda
+at overlapping offsets in another file. In the sixth case, all five
+runtime tests still passed with an unused host Boolean in a linked
+definition. The [expansion test](tests/interactive-expansion-test.rkt)
+now checks all five linked definitions and the entry result before
+instantiation. It rejected the Boolean as `forbidden-host-datum`.
+This extends the [project rule](AGENTS.md) on structural purity to
+linked programs. Each isolated change was then undone.
+
+**Efficiency.** The [linker](runner/program.rkt) reuses the export
+index it already built for duplicate checks. Looking up each import
+no longer scans the export list. The ordered list still records the
+original export order. After the other tests finished, median CPU
+time to read and link 8,000 exports and imports went from 144.5 ms
+to 88 ms. The same comparison during testing gave 216.5 ms and
+167.5 ms. Each comparison used six local samples per version in
+alternating groups on Racket CS 9.3. Sizes from 100 to 8,000
+preserved link counts and export order. These timings measure
+preparation only.
+
+**Scope.** Checked the existing source restrictions, snapshot use,
+diagnostic escaping, session publication and host boundary. P added
+no runtime primitive, package, workflow permission or host operation.
+The review covered the documented controls and their tests. It did
+not include vulnerability discovery or exploit testing.
+
+**Verification.** Independent reviewers checked the changes and
+regressions. The source command matched P6 on all 1,499 previous
+invocations. Eight additional cases passed in 20 invocations.
+`./run-all-tests.sh` passed all 127 files (27,800 reported tests),
+50 terminal tests, purity over 41 production files and the boundary
+check on corrected Racket CS 9.3 in 52m42s including setup.
+
 ### Verification for each phase
 
 1. Add focused tests with each unit. Exercise valid and invalid input,

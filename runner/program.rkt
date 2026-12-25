@@ -8,7 +8,9 @@
 
 (struct program source-buffer (entry modules links exports) #:transparent)
 (struct program-problem source-problem (path) #:transparent)
-(struct unit (name path imports exports body))
+;; Preserve declaration order for metadata and index each export once
+;; for the clients that select it.
+(struct unit (name path imports exports export-index body))
 (struct dependency (name items))
 (struct selection (remote local))
 
@@ -95,13 +97,13 @@
        (bind! id)
        (hash-set! defined (syntax-e id) #t)]
       [(not entry?) (reject form "only the entry module may contain expressions")]))
-  (define exported (make-hasheq))
+  (define export-index (make-hasheq))
   (define exports (clause (cadddr parts) 'export))
   (for ([id (in-list exports)])
-    (claim! exported id)
+    (claim! export-index id)
     (unless (hash-has-key? defined (syntax-e id))
       (reject id "export requires a local definition")))
-  (unit name path imports (map syntax-e exports) body))
+  (unit name path imports (map syntax-e exports) export-index body))
 
 (define (read-program paths)
   (define files (make-hasheqv))
@@ -131,7 +133,7 @@
         [else (visit target)])
       (for ([binding (in-list (dependency-items edge))])
         (define id (selection-remote binding))
-        (unless (memq (syntax-e id) (unit-exports target))
+        (unless (hash-has-key? (unit-export-index target) (syntax-e id))
           (reject id (format "~s does not export ~s" (syntax-e name) (syntax-e id))))
         (set! links (hash-set links
                               (cons (unit-path item) (syntax-e (selection-local binding)))

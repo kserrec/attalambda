@@ -16,11 +16,11 @@
 (define (binding-of scope id)
   (and (identifier? id) (bound-id-table-ref scope id #f)))
 
-(struct macro-unit (scope rules [work #:mutable] [output #:mutable]))
+(struct macro-unit (scope rules program? [work #:mutable] [output #:mutable]))
 ;; Entries expand in distinct phase instances. Prefabs carry only the
 ;; checked pattern, template and lexical links between those instances.
 (struct rule (source pattern template pattern-size template-size) #:prefab)
-(struct saved (definition bindings) #:prefab)
+(struct saved (definition bindings program?) #:prefab)
 (define depth-limit 64)
 (define work-limit 1048576)
 (define output-limit 65536)
@@ -85,7 +85,7 @@
 
 ;; The caller supplies the unit's ordinary bindings and classified declarations.
 ;; Collect all keywords first so forward and recursive references resolve.
-(define (prepare-macros forms [base empty-scope] [link values])
+(define (prepare-macros forms [base empty-scope] [link #f])
   (define names (map header forms))
   (define seen empty-scope)
   (define scope
@@ -94,7 +94,8 @@
         (macro-error "duplicate macro name" name))
       (set! seen (bind-name seen name #t))
       (bind-name env name)))
-  (define unit (macro-unit (link scope) (make-hasheq) work-limit output-limit))
+  (define unit
+    (macro-unit (if link (link scope) scope) (make-hasheq) (and link #t) work-limit output-limit))
   (for ([name (in-list names)] [form (in-list forms)])
     (hash-set! (macro-unit-rules unit) (binding-of scope name)
                (cons name (compile-declaration unit form name))))
@@ -110,7 +111,7 @@
     (for/list ([form (in-list forms)])
       (define name (header form))
       (define key (binding-of scope name))
-      (define macro (saved (hash-ref (macro-unit-rules unit) key) (make-hasheq)))
+      (define macro (saved (hash-ref (macro-unit-rules unit) key) (make-hasheq) (macro-unit-program? unit)))
       (hash-set! group key macro)
       (list (syntax-e name) #f macro)))
   (for ([form (in-list forms)] [entry (in-list entries)])
@@ -133,8 +134,11 @@
   (define (same-binding? literal argument)
     (define expected (home literal))
     (define actual (binding-of scope argument))
-    (if expected (or (eq? expected actual) (and (pair? expected) (equal? expected actual)))
-        (and (not actual) (eq? (syntax-e literal) (syntax-e argument)))))
+    ;; A saved term link is (local module export). Only the last two
+    ;; fields identify it. Each importing module can choose a local name.
+    (cond [(not expected) (and (not actual) (eq? (syntax-e literal) (syntax-e argument)))]
+          [(and (pair? expected) (pair? actual)) (equal? (cdr expected) (cdr actual))]
+          [else (eq? expected actual)]))
   (define size (measure call (macro-unit-work unit) fail))
   (let try ([rules (cdr definition)])
     (when (null? rules) (fail "no matching macro rule"))
@@ -175,7 +179,7 @@
 (define (expand-macros unit expression visit [initial (macro-unit-scope unit)]
                        #:on-use [on-use #f])
   (define (point stx) (format "~a:~a" (syntax-line stx) (syntax-column stx)))
-  (define (walk stx scope depth parents parent visitor)
+  (define (walk stx scope depth parents parent visitor in-program?)
     (define parts (syntax-e stx))
     (define head (if (pair? parts) (car parts) stx))
     (define key (binding-of scope head))
@@ -188,12 +192,17 @@
        ;; check, even through nested calls into still older definitions.
        (define caller (or (syntax-property stx 'attalambda-macro-call)
                           (and (saved? key) (datum->syntax #f 'call stx))))
+       ;; Keep file names throughout a linked expansion, even when the
+       ;; template invokes a keyword supplied by a later shell entry.
+       (define program? (or in-program? (and (saved? key) (saved-program? key))))
        (define (origin piece)
-         (if (saved? key) (format "~a:~a" (syntax-source piece) (point piece))
+         (if (or program? (saved? key))
+             (format "~a:~a" (syntax-source piece) (point piece))
              (point piece)))
        (define (where source)
          (string-append (or (syntax-property stx 'attalambda-macro-context) "")
-                        (format " (call ~a, definition ~a~a)" (point stx) (origin (car definition))
+                        (format " (call ~a, definition ~a~a)"
+                                (if program? (origin stx) (point stx)) (origin (car definition))
                                 (if source (format ", rule ~a" (origin source)) ""))))
        (define (fail message [source #f] #:piece [piece #f])
          (define context (if source (cons source parents) parents))
@@ -214,9 +223,9 @@
        (define-values (result extended source id)
          (substitute unit definition (and (saved? key) (saved-bindings key)) stx scope fail selected))
        (walk result extended (add1 depth) (list* stx (car definition) source parents)
-             id visitor)]
+             id visitor program?)]
       [else
        (visitor stx scope
                 (lambda (child [inner scope] [next visitor])
-                  (walk child inner depth parents parent next)))]))
-  (walk expression initial 0 '() #f visit))
+                  (walk child inner depth parents parent next in-program?)))]))
+  (walk expression initial 0 '() #f visit (macro-unit-program? unit)))

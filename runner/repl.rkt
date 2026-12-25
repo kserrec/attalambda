@@ -61,7 +61,7 @@
       [else (read-plain source)]))
   (define (show problem source)
     (prepare-ui)
-    (display (format-source-problem source problem) error)
+    (display (format-source-problem source problem #:program? (program-problem? problem)) error)
     (flush-output error))
   (define (recover problem source)
     ;; Exception handlers disable breaks; custom-port writes can also queue a

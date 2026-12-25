@@ -88,3 +88,55 @@
                           ":names" ":quit")
                     answer 0)
         "Loaded program.\nNo user definitions.\n")))))
+
+(test-case "saved literal matching compares the defining binding across import aliases"
+  (with-files
+   '(("main.attl" "(module main (import (lib (rename marker here) different) (rules pick))
+                     (export choose)
+                     (define-syntax choose
+                       (syntax-rules () ((_) (list (pick here) (pick different)
+                                                  (let ((here 3)) (pick here))))))
+                     (print (choose)))")
+     ("rules.attl" "(module rules (import (lib (rename marker there))) (export pick)
+                      (define-syntax pick (syntax-rules (there) ((_ there) 1) ((_ _) 2))))")
+     ("lib.attl" "(module lib (import) (export marker different)
+                    (def marker = 3) (def different = 3))"))
+   (lambda ()
+     (check-equal?
+      (transcript '(":load-program \"main.attl\" \"rules.attl\" \"lib.attl\""
+                    "(def here = 3) (def there = 3)" "(choose)" ":quit")
+                  "[1, 2, 2]\n=> [1, 2, 2]\n" 0)
+      "Loaded program.\n"))))
+
+(test-case "a failed program load retains the innermost rule after long file names"
+  (define files (macro-error-files))
+  (define command
+    (string-join (cons ":load-program" (map (lambda (file) (format "~s" (car file))) files))))
+  (with-files files
+    (lambda ()
+      (define messages (transcript (list command ":quit") "" 1))
+      (check-regexp-match #rx"rule x+other[.]attl:3:" messages))))
+
+(test-case "a saved macro reports the location of a nested call in another file"
+  (with-files
+   '(("main.attl" "(module a (import (lib inner)) (export outer)
+                     (define-syntax outer (syntax-rules () ((_) (inner)))))")
+     ("lib.attl" "(module lib (import) (export inner)
+                    (define-syntax inner (syntax-rules () ((_ x) x))))"))
+   (lambda ()
+     (define messages
+       (transcript '(":load-program \"main.attl\" \"lib.attl\"" "(outer)" ":quit") "" 1))
+     (check-regexp-match #rx"repl:2:1:0: .*no matching macro rule" messages)
+     (check-regexp-match #rx"call main.attl:3:[0-9]+, definition lib.attl:3:" messages))))
+
+(test-case "program context follows a template calling a macro supplied at the prompt"
+  (with-files
+   '(("main.attl" "(module m (import) (export outer)
+                     (define-syntax outer (syntax-rules () ((_ f) (list (f))))))"))
+   (lambda ()
+     (define inner "(define-syntax inner (syntax-rules () ((_ x) x)))")
+     (for ([lines (list (list inner "(outer inner)")
+                        (list (string-append inner " (outer inner)")))])
+       (define messages
+         (transcript (cons ":load-program \"main.attl\"" lines) "" 1))
+       (check-regexp-match #rx"call main.attl:3:[0-9]+, definition repl:2:1:15" messages)))))

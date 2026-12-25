@@ -168,7 +168,8 @@
           [program-problem?
            (lambda (issue)
              (with-handlers ([exn:fail? void])
-               (display (format-source-problem (program-problem-path issue) issue) (current-error-port)))
+               (display (format-source-problem (program-problem-path issue) issue #:program? #t)
+                        (current-error-port)))
              (exit (if (eq? (source-problem-kind issue) 'invalid)
                        invalid-source-status unavailable-source-status)))]
           [exn:fail? (lambda (_)
