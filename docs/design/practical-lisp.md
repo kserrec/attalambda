@@ -1,0 +1,425 @@
+# A lambda calculus in AttaLambda
+
+[Practical Lisp programs](../../PLAN.md#lisp-milestone-5--practical-lisp-programs)
+starts with two questions. Which binding supplies a name? When do we
+need its value? A scope checker will answer the first without running
+the expression. A small interpreter will answer both.
+
+**Design for I2–I6.** The five modules below are planned. The
+[language](../API.md) already provides the building blocks. The
+published 0.11.0 command predates quotation and modules.
+
+## Which x?
+
+Imagine these calls in a client that imports `interpret`.
+
+```lisp
+(interpret (quote (((lambda (x) (lambda (y) x)) 42) 7)))
+(interpret (quote (((lambda (x) (lambda (x) x)) 42) 7)))
+```
+
+The expression inside `quote` is the **guest term**. AttaLambda builds
+a List. The guest's `lambda` and `x` are Symbols. Only `interpret` gives
+them meaning as code. Both terms are closed, meaning every variable
+occurrence has a binder in scope.
+
+1. In both calls, applying the outer function binds `x` to the delayed
+   argument `42`. The inner function remembers this environment. A
+   function together with the bindings it remembers is a **closure**.
+2. In the first call, applying that closure adds `y` bound to `7`.
+   Looking up `x` skips `y` and finds the outer binding. The result is
+   `42`. Nothing asks for the value of `y`.
+3. In the second call, the new parameter is also named `x`. Looking
+   up `x` stops at the new binding. The result is `7`. Nothing asks
+   for the outer argument.
+
+Renaming a binder **and the occurrences it binds** leaves the result
+alone. Changing just `y` to `x` here captures the old reference to `x`.
+That changes which argument the body uses.
+
+## What counts as a term
+
+The pure part has three forms. Names compare by `symbol-eq`, including
+case and the exact bytes of non-ASCII names. Start with no bindings.
+
+| Form | Meaning |
+| --- | --- |
+| `x` | A Symbol other than `lambda`. Look for the nearest enclosing binder of that name. |
+| `(lambda (x) body)` | Bind one name in one body. The binder obeys the same name rule. |
+| `(f x)` | Apply one term to one argument. Write two applications as `((f x) y)`. |
+
+There are no predeclared guest names. `TRUE`, `NIL`, `quote`, `print`
+and `type-apply` are variables. A List beginning with `lambda` always
+attempts an abstraction. An empty List or a one-element List is never
+a term. The singleton in binder position is part of the syntax.
+
+For demonstrations we also accept the literal leaves of
+[quoted data](../API.md#symbols-and-quotation). A Rat, String or ASCII
+Char passes through unchanged. Guest code cannot inspect it or do
+arithmetic. A demanded attempt to call it gives `(stuck)`. To try the
+selectors above with just functions, give each the two selectors
+themselves, in order. Both results are closures. Apply each to `42`
+and `7` inside the guest to observe which closure it returned.
+
+### Inspection precedes evaluation
+
+1. Check the **whole shape** before resolving any names. Visit each
+   parent before its children, left to right. Check an abstraction's
+   length, binder and body in that order. Stop at the first bad shape.
+   Return `(invalid path)`. A path is a List of one-based positions in
+   the original data from the root, counting the `lambda` marker too.
+   A wrong length blames the List itself. A bad binder name blames
+   the element inside the binder List. The root path is `()`.
+2. Walk the valid tree in source order. Extend scope only for the body
+   of an abstraction. Both sides of an application see the same incoming
+   scope. Return `(free name)` at the first unbound occurrence, otherwise
+   the Symbol `closed`. Even unused arguments and function bodies count.
+3. Only the interpreter continues, and only on `closed`. It returns an
+   inspection diagnosis unchanged. All diagnoses are ordinary data.
+   For example, `(free x)` denotes a List of two Symbols. It renders as
+   `[SYMBOL("free"), SYMBOL("x")]`. AttaLambda contract Errors and
+   I/O failures keep their own meanings.
+
+### Evaluation on demand
+
+* A variable uses its stored binding. A literal is already a value.
+  A lambda creates a closure without evaluating its body.
+* Evaluate the operator of an application first. A literal or an
+  already stuck operator makes the application stuck without touching
+  its operand.
+* For a closure, bind the operand computation once with a lazy `let`
+  in the **caller's** environment. Extend the **closure's** environment
+  with that binding and evaluate the body. All uses of this parameter
+  in this call share the result. A new call gets a fresh binding.
+* Stop when the outer result is known. Return the literal, the Symbol
+  `function` or the List `(stuck)`. Do this conversion only at the
+  public boundary. A closure needed by another application must still
+  be callable. A demanded computation can also run forever.
+
+Represent an environment as a function of a name. Each extension
+answers for its own name and otherwise asks the preceding environment.
+Scope checking needs only membership. Evaluation stores delayed values.
+An internal value can be a function that selects one of three handlers
+for a literal, a closure or a stuck result. Pass the first two payloads
+directly to the selected handler. No function needs a runtime tag.
+Never put one inside a tagged container, test its tag or print it.
+The public input is finite quoted data, subject to the existing
+[function restriction](../API.md#value-rendering-and-printing).
+
+## Five modules
+
+Use the file stem as the module name under `examples/`. Each file
+starts with `#lang attalambda`. Supply the entry first and exactly its
+reachable libraries, following the [module rules](modules.md#choosing-sources).
+
+| Module | Imports from these examples | Exports |
+| --- | --- | --- |
+| `lambda-terms` | None | `term-case`, `inspect-term` |
+| `lambda-interpreter` | Both exports of `lambda-terms` | `interpret` |
+| `lambda-demo` | `interpret` | Its own `run-term` wrapper |
+| `lambda-line` | None | `parse-line` |
+| `lambda-check` | `parse-line` and `inspect-term` | None |
+
+`(term-case datum variable literal abstraction application malformed)`
+examines one level. Call just one handler with the name, literal,
+name and body, operator and operand, or local error path respectively.
+Pass children as data. Guard List operations with `is-list` and use
+`list-case` before taking elements. Test `is-symbol` before comparing
+names. Collect positions in reverse during descent and reverse once
+on failure. Keep the syntax, scope and evaluation walks independent.
+Each can pass a callback containing its own `rec` reference to
+`term-case`. No top-level definitions depend on one another cyclically.
+
+`(inspect-term datum)` performs the two inspection passes.
+`(interpret datum)` calls it once before evaluation. Only the demo
+prints the two results, exactly `42\n7\n`. Its local definition
+`(def run-term term = (interpret term))` makes one name available
+after `:load-program`. No import is re-exported.
+
+`(parse-line line blank malformed parsed)` calls just one handler.
+Pass `UNIT` to either of the first two or the constructed datum to the
+third. This keeps the Symbols `closed`, `free` and `invalid` available
+as input names. Only `lambda-check` reads lines and writes verdicts.
+It never imports the evaluator.
+
+Both programs use ordinary applications, bindings and existing
+[fixed-point recursion](../specifications/02-type-tags-and-absolute-lambda-purity.md#recursive-definitions-amendment-2026-09-07).
+The [computational boundary](../../ARCHITECTURE.md#computational-boundary)
+stays the same. AttaLambda erases static syntax and expands computation
+to variables, unary lambdas and application. Racket still supplies lazy
+evaluation. Only the existing host performs effects. No specification
+amendment, native evaluator, new syntax or checker change is needed.
+Running this guest language would leave [self-hosting](../../PLAN.md#what-would-count-as-self-hosting)
+as a separate experiment.
+
+## Expected behavior of the planned clients
+
+The [I2 shape cases](../../PLAN.md#phase-i2--recognize-terms-and-resolve-names)
+and [I4 evaluation cases](../../PLAN.md#phase-i4--establish-the-evaluation-and-typing-examples)
+are part of this design. Each fixture uses the written datum inside a
+single outer `quote`. Expansion preserves every inner name, including
+type syntax. No guest operation runs during expansion or checking.
+
+### Where inspection stops
+
+Compare these cases in order. The outer file is valid in all of them.
+
+| Guest datum | `inspect-term` | `interpret` | Why |
+| --- | --- | --- | --- |
+| `(u ())` | `(invalid (2))` | Same diagnosis | Shape wins even though `u` appears first. |
+| `(lambda (x) (x ()))` | `(invalid (3 2))` | Same diagnosis | Paths follow the written Lists. |
+| `(lambda (x) y)` | `(free y)` | Same diagnosis | Inspection goes inside a lambda. |
+| `((lambda (x) 42) missing)` | `(free missing)` | Same diagnosis | Inspection visits even an ignored operand. |
+| `((lambda (x) 42) (1 2))` | `closed` | `42` | A valid but unused call stays unevaluated. |
+| `((lambda (x) x) (1 2))` | `closed` | `(stuck)` | Only here does the body demand that call. |
+| `(print "quiet")` | `(free print)` | Same diagnosis | No host function is called. |
+| `(type-apply id Rat)` | `(invalid ())` | Same diagnosis | It is a three-element guest List. |
+
+The two [opening examples](#which-x) are closed. So is
+`((lambda (x) (x x)) (lambda (x) (x x)))`. The latter applies a
+function to itself and reproduces the same application. Inspection
+finishes. A constant function can ignore it, and a closure can delay
+it. Evaluating it directly does not terminate. Bound the **test
+process** for that last case and verify interruption and recovery.
+A timeout by itself establishes nothing about the calculus.
+
+### Reading a line
+
+The utility reads a small text format for finite S-expressions. It
+does not read AttaLambda source. Use the [line contract](../API.md#terminal-line-input)
+and start each line with an empty parsing stack.
+
+* Only ASCII space, tab and parentheses delimit tokens. Classify the
+  entire token. Accept an ASCII letter followed by letters, digits or
+  hyphens, or one or more decimal digits. Use `make-symbol` for names.
+  Accumulate a number from left to right with exact Rat arithmetic.
+  `007` means `7`. Reject `7x`, `-1`, quotes, comments and non-ASCII bytes.
+* Push a new unfinished List at each opening parenthesis. Accumulate
+  children in reverse and restore source order on closing. Require one
+  complete datum with no unmatched delimiters, unfinished Lists or extra
+  tokens. `((lambda(x)x)7)` and `((lambda (x) x) 7)` give the same tree.
+  `()` is a complete datum that fails **inspection**.
+* Ignore blank lines. For other lines write `invalid` for either a
+  parse or shape failure, `free x` for the first free name `x` or
+  `closed`. Append LF exactly once. `closed` as input gives `free closed`.
+  Continue after diagnostics. End on `Ok(NONE)` with status 0. A real
+  read or write failure stops the program with status 1 before another
+  effect. Use `is-ok` before unwrapping any Result.
+
+Use the [exact I6 byte transcript](../../PLAN.md#phase-i6--run-the-utility-and-measure-practical-use).
+Require a response to LF while the sender keeps the pipe open. CRLF is
+one separator. A lone CR may require the next byte or EOF. A final
+unterminated line gets one response. An empty stream gets none.
+
+### What the checkers will see
+
+A check covers the complete linked program, including private helpers.
+The utility's input lines are unavailable to every checker. Checking
+a client of `interpret` can reveal a type conflict in the data it
+constructs. It cannot derive a guest typing judgment.
+
+| Planned check | Prediction for `simple`, `hm`, `system-f` and `system-f-omega` |
+| --- | --- |
+| Demo with the opening quotations | FAIL. The quoted abstractions mix a Symbol with a List. |
+| Utility with a direct choice between `closed` and a diagnosis List | FAIL. A Symbol and a List cannot share one result type in that conditional. |
+| Each with plain `--check` | Same report and status as `--check=hm`. |
+
+These predictions concern particular source expressions. The actual
+implementations may expose different evidence, especially inside
+unannotated callbacks. In I4 and I6 record each observed verdict,
+coverage, source location and reason alongside the prediction. Explain
+any difference from the rules. Never add an artificial conflict to
+force a verdict. Even a failing check must leave stdin untouched and
+emit no program output.
+
+## Experiments on the existing language
+
+On 2026-12-25 UTC we compared the source launcher at `6a5e9d0` on
+corrected Racket CS 9.3 with the [reviewed Linux build](../../PLAN.md#review-of-system-f-omega)
+from `d3b10b7`. Only `PLAN.md` differs between those revisions.
+The temporary clients exercise the building blocks. They contain
+no guest evaluator.
+
+We ran each of the 19 cases once unchecked and once under each of
+`--check=simple`, `--check=hm`, `--check=system-f`, `--check=system-f-omega`
+and `--check`. All 114 invocations per launcher agreed on stdout, stderr
+and exit status. Default checking matched HM throughout. The 95 checks
+included 33 full passes, 17 failing reports, 35 partial reports and 10
+invalid-source rejections.
+
+### Passing functions and inspecting data
+
+Save this library as `helpers.attl`. `extend` adds a binding by returning
+a function of the remaining argument `query`. `classify` passes its
+own recursive call to `list-case`. `kind` only examines one datum.
+
+```lisp
+#lang attalambda
+(module helpers
+  (import)
+  (export extend classify choose)
+  (def extend prior name value query =
+    (if (symbol-eq name query) value (prior query)))
+  (def kind d =
+    (if (is-list d)
+        (list-case d (lambda (h t) 'nonempty) 'empty)
+        (if (is-symbol d) 'name 'literal)))
+  (rec classify xs =
+    (list-case xs (lambda (h t) (cons (kind h) (classify t))) NIL))
+  (def choose xs yes no =
+    (list-case xs (lambda (h t) yes) no)))
+```
+
+Save this entry as `probe.attl`. The lookup fallback `0` is just a
+test value. The guest language rejects free names before evaluation.
+The write in `marked` must succeed before the identity function can
+be returned. Its letter tells us whether that computation was demanded.
+
+```lisp
+#lang attalambda
+(module probe
+  (import (helpers extend classify choose))
+  (export)
+  (def show v = (if (is-ok (print v)) UNIT (exit 1)))
+  (def outer = (extend (lambda (q) 0) 'x 42))
+  (def saved = (extend outer 'get (lambda (z) (outer 'x))))
+  (def inner = (extend saved 'x 7))
+  (def marked label =
+    (if (is-ok (stdout label)) (lambda (x) x) (exit 1)))
+  (def twice f = (f (f 42)))
+  (show (classify '(TRUE () (x) 1/2 "x" #\x)))
+  (show (list ((inner 'get) UNIT) (inner 'x) (inner 'X)))
+  (show ((lambda (unused) 7) (marked "X")))
+  (show (twice (choose '(x) (marked "A") (marked "X"))))
+  (show (twice (choose '() (marked "X") (marked "B"))))
+  (show (let ((f (marked "C"))) (f (f 42))))
+  (show ((marked "D") ((marked "D") 42))))
+```
+
+With the two temporary files in the
+[prepared source root](../../README.md#run-it-from-source), run
+
+```sh
+racket runner/attalambda.rkt --program probe.attl helpers.attl
+```
+
+Both launchers returned status 0 with this output and no final newline.
+
+```text
+[SYMBOL("name"), SYMBOL("empty"), SYMBOL("nonempty"), SYMBOL("literal"), SYMBOL("literal"), SYMBOL("literal")][42, 7, 0]7A42B42C42DD42
+```
+
+* The first List separates quoted names, empty and nonempty Lists and
+  the three literal kinds. The second shows a captured `42`, a local
+  `7` and the fallback for uppercase `X`.
+* The unused argument and unchosen branches emit no `X`. Each selected
+  function is used twice but emits only one `A` or `B`. One lazy `let`
+  emits `C` once. Two written applications of `marked` emit `D` twice.
+* All four checks fail with status 1 on the deliberately mixed List
+  at line 12. Inference also objects at line 7 to extending a numeric
+  environment with a function. Keeping functions out of tagged data
+  at runtime does not give each lookup a single static type.
+
+### Sharing across lookups
+
+Save this second entry as `lookup.attl` and use it in place of
+`probe.attl`. Here the environment stores a delayed function that
+passes another function to its caller. Only numbers reach `print`.
+
+```lisp
+#lang attalambda
+(module lookup
+  (import (helpers extend))
+  (export)
+  (def make-entry label =
+    (if (is-ok (stdout label))
+        (lambda (use) (use (lambda (x) x)))
+        (exit 1)))
+  (def observe entry = (entry (lambda (f) f)))
+  (def frame label =
+    (let ((value (make-entry label)))
+      (extend (lambda (name) (make-entry "X")) 'f value)))
+  (def shared = (frame "S"))
+  (def shadow = (extend shared 'f (make-entry "T")))
+  (print ((observe (shared 'f)) ((observe (shared 'f)) 42)))
+  (print ((observe (shadow 'f)) 7))
+  (print ((observe ((frame "U") 'f)) ((observe ((frame "U") 'f)) 42))))
+```
+
+Both runs gave `S42T7UU42` with status 0. The two lookups of a shared
+binding emitted one `S`. Shadowing it emitted `T`. Two independent
+calls to `frame` emitted two copies of `U`. No fallback ran. This tests
+the storage technique. [I4](../../PLAN.md#phase-i4--establish-the-evaluation-and-typing-examples)
+must still test demand in the real interpreter.
+
+All four systems reported PARTIAL for `lookup.attl`. The two inference
+systems report `UNREPRESENTED_ERROR_ALTERNATIVE` at line 8, column 9
+for `exit`. The explicit systems also lack parameter annotations.
+A partial check does not prevent an unchecked run.
+
+### Direct programs and quoted data
+
+The [four comparison files](../../PLAN.md#one-computation-four-checks)
+use the exact line breaks shown, with `#lang attalambda` alone on line
+one. Use `'` before the argument of `print` in the fourth file.
+Here are the source results. Fractions count fully checked source
+expressions. The statuses for FULL PASS, FAIL and PARTIAL are 0, 1
+and 2, respectively. All four unchecked runs succeeded with status 0.
+
+| File | Output | Simple and HM | System F and Fω |
+| --- | --- | --- | --- |
+| Plain | `42` | PARTIAL 6/11 | PARTIAL 1/11 |
+| Polymorphic | `42` | PARTIAL 6/11 | FULL PASS 14/14 |
+| Wrong instantiation | `42` | PARTIAL 6/11 | FAIL 7/14 |
+| Quoted | List below | FAIL 1/3 | FAIL 0/3 |
+
+```text
+[[[SYMBOL("lambda"), [SYMBOL("x")], [SYMBOL("x"), SYMBOL("x")]], [SYMBOL("lambda"), [SYMBOL("y")], SYMBOL("y")]], 42]
+```
+
+For the first three files, inference reports `RECURSIVE_TYPE_REQUIRED`
+on `(x x)` at line 2, column 21 in the plain file and line 5, column 8
+in both annotated files. Both explicit systems lack the plain lambdas' parameter
+types. Giving `x` a universal type permits instantiation at that same
+type. Substituting `Rat` there instead produces `TYPE_CONFLICT` at line
+5, column 28. The argument still has type `(forall (a) (-> a a))`.
+The fourth file conflicts at line 2, columns 18, 22 and 37 because
+elements of a List disagree. The explicit systems also report a missing
+type argument to `print` at line 2, column 1 in every file except the
+polymorphic success. Columns start at zero.
+
+### Controls for reading, checking and running
+
+* Leave the last parenthesis off `(print '(x y z))`. Reading fails at
+  line 2, column 0. In `(print (quote x y))` the delimiters are fine
+  but the outer `quote` has two operands. Syntax validation fails at
+  line 2, column 7. Both cases produce status 65, no program output
+  and no completed report, even with a checker selected.
+* `(print '(x y z))` prints `[SYMBOL("x"), SYMBOL("y"), SYMBOL("z")]`.
+  All four checks pass, 3/3. This valid List would fail the guest's
+  binary application rule. `(print '(free x))` also passes all four
+  and prints `[SYMBOL("free"), SYMBOL("x")]`.
+* Each of the next program's branches alone contains valid data.
+  Together they illustrate why the planned scope result can run
+  yet fail checking. It prints `SYMBOL("closed")`. Every checker reports
+  a conflict at line 2, column 30. Inference checks 6/10 expressions,
+  the explicit systems 4/10.
+
+```lisp
+#lang attalambda
+(def choose b = (if b 'closed '(free x)))
+(print (choose TRUE))
+```
+
+Finally, put each **unquoted** term below inside `print` in its own
+file. These are direct controls for [I4](../../PLAN.md#phase-i4--establish-the-evaluation-and-typing-examples).
+All runs exited 0. The explicit systems lack lambda annotations
+throughout. Inference also needs recursive types in the ignored loop.
+
+| Terms in order | Output by file | Simple and HM | System F and Fω |
+| --- | --- | --- | --- |
+| Both opening terms | `42`, `7` | FULL PASS | PARTIAL |
+| Both selectors applied to the two selectors, then to `42` and `7` | `42`, `7` | FULL PASS | PARTIAL |
+| I4 caller and closure examples | `7`, `42` | FULL PASS | PARTIAL |
+| I4 shared identity argument | `42` | FULL PASS | PARTIAL |
+| I4 constant function applied to the closed loop | `42` | PARTIAL | PARTIAL |

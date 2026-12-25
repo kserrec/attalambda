@@ -2,23 +2,22 @@
 
 ## Current work
 
-The [System Fω checker](docs/design/system-f-omega.md) is available on
-`milestone-system-f-omega` for files and closed programs.
-[Phase O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
-enabled the grammar and `--check=system-f-omega` together.
-[Phase O6](#phase-o6--teach-and-prepare-the-executable-candidate)
-added the four-system comparison and prepared the installation checks.
-[Phase O7](#phase-o7--verify-the-system-f-omega-candidate) verified
-the Linux x86-64 candidate from `7fe8c9e` before and after relocation.
-The [post-milestone review](#review-of-system-f-omega) verified the
-updated candidate from `d3b10b7`. The milestone is complete on its branch. Merging, releasing and
-updating the website require separate approval. The next proposed
-milestone is [practical Lisp programs](#after-the-lisp-foundations).
-The [Lisp roadmap](#lisp-roadmap) has
-delivered [symbols and quotation](docs/design/lisp-data.md),
+**Next is [I2 — Recognize terms and resolve names](#phase-i2--recognize-terms-and-resolve-names)**
+on `milestone-practical-lisp`. [I1](#phase-i1--define-the-experiment)
+verified the building blocks for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
+The interpreter and command-line utility are planned. Follow the
+[execution rules](#how-to-execute-the-plan) and [project direction](#direction).
+
+The [System Fω checker](docs/design/system-f-omega.md) merged into
+`main` at `6a5e9d0`. Files and closed programs now have four checker
+choices on `main` alongside [quotation](docs/design/lisp-data.md),
 [hygienic macros](docs/design/hygienic-macros.md) and
-[modules](docs/design/modules.md) on `main`. These work with all three
-checkers on `main` and all four on the milestone branch. The [project direction](#direction) applies to every phase.
+[modules](docs/design/modules.md). [O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
+enabled the syntax and checker together. [O6](#phase-o6--teach-and-prepare-the-executable-candidate)
+and [O7](#phase-o7--verify-the-system-f-omega-candidate) prepared and
+verified the first Linux candidate. The [post-milestone review](#review-of-system-f-omega)
+verified the updated build from `d3b10b7`. Release and website work
+remain separate decisions.
 
 The [System F milestone](#system-f-milestone) shipped in
 [0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
@@ -44,7 +43,7 @@ The reviewed build is unpublished.
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning
 with a macro. Put the macro and its helper in a library. Run a client, compare
-the three checkers and explain exactly which program ran. This is the
+the four checkers and explain exactly which program ran. This is the
 [worked example](docs/design/lisp.md#one-program-across-three-milestones)
 for the first three milestones.
 
@@ -54,7 +53,7 @@ for the first three milestones.
 | 2 | [Hygienic macros](#lisp-milestone-2--hygienic-macros) | Define a new form in AttaLambda. Compare it with its expansion, including shadowing, laziness and checker diagnostics. |
 | 3 | [Modules and libraries](#lisp-milestone-3--modules-and-libraries) | Two clients reuse the same definitions and macro without copying code or gaining access to Racket. |
 | 4 | [System Fω](#system-f-omega) | Use one function over two different type constructors, such as List and Option. Supply the operation for each. |
-| 5 | Practical Lisp programs | Use the libraries in a real utility and a small interpreter. Let those programs identify missing library functions. |
+| 5 | [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs) | Interpret a quoted lambda term and find free variables without running it. Test the limits of the existing libraries. |
 | 6 | Learning tools | Inspect expansion and compare checker explanations at the same source location without running a program. |
 | 7 | Occurrence typing and refinements | Compare a guarded List access with an unguarded one, then express a stronger requirement such as a nonzero divisor. |
 | 8 | Effects and resources | Separate what a computation might do from how often a binding can be used. Compare affine and linear rules. |
@@ -1344,6 +1343,388 @@ passing boundary check. The [L7 exclusions](#phase-l7--verify-the-data-candidate
 still apply. This verification record changes only the plan. Merge,
 publication and website work remain separate decisions.
 
+### Lisp milestone 5 — Practical Lisp programs
+
+**I1 verified the [building blocks](docs/design/practical-lisp.md#experiments-on-the-existing-language).**
+Build two ordinary `#lang attalambda` programs from public modules. One runs a
+small lambda calculus. The other reads terms and reports unbound names
+without running them. Share the code that understands binding. The
+[learning tools](#after-the-lisp-foundations) follow this milestone.
+
+A learner should be able to predict what these two calls do, run them
+from an installed command and explain the difference. Here `interpret`
+is a proposed library export.
+
+```lisp
+(interpret (quote (((lambda (x) (lambda (y) x)) 42) 7)))
+(interpret (quote (((lambda (x) (lambda (x) x)) 42) 7)))
+```
+
+The first should return `42`. The inner function remembers the outer
+`x`. The second should return `7`. Its own parameter hides the outer
+one. Only the binder changed. The demo should print the two answers
+on separate lines. The second client reports whether a term is closed,
+meaning every variable occurrence has a binder in scope. Once the
+programs exist, run them from the source root.
+
+```sh
+attalambda --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+attalambda --program examples/lambda-check.attl examples/lambda-line.attl examples/lambda-terms.attl
+```
+
+Use a build from the milestone. The published 0.11.0 command predates
+[modules](docs/design/modules.md#choosing-sources).
+
+#### What runs where
+
+- Call the expression supplied as data the **guest term**. Its pure
+  core has just names, unary `(lambda (x) body)` and binary `(f x)`.
+  Write successive applications as `((f x) y)`. Reserve `lambda`
+  in this little language only. All other names, including `TRUE`,
+  `print` and `type-apply`, are ordinary variable names with no implicit
+  bindings. Compare Symbols using `symbol-eq`. The initial environment
+  is empty.
+- The pure calculus has no literal `42`. For demonstrations, also let
+  the interpreter carry the literal leaves of [quoted data](docs/API.md#symbols-and-quotation)
+  through unchanged. Rat, String and Char values are inert. They add
+  no operations. Test binding and application on literal-free terms
+  too. Give each selector above the two selectors themselves as
+  arguments, in order. Each returns a function. Apply that function
+  to `42` and `7` **inside the guest** to see which one came back.
+  Expect `42` and `7` respectively.
+- `interpret` takes a finite quoted datum. Its observable answer is
+  the literal itself, the Symbol `function` for a function, or a
+  diagnosis from I2. Convert to this answer only at the end. Internal
+  functions retain their captured bindings for further applications.
+  Untagged functions stay outside the public input and output
+  [data contract](docs/API.md#value-rendering-and-printing).
+- The interpreter is itself an AttaLambda program. AttaLambda still
+  expands to variables, unary lambdas and application and still uses
+  Racket's lazy evaluator. Preserve the [computational boundary](ARCHITECTURE.md#computational-boundary),
+  all three [specifications](docs/specifications/README.md), existing
+  syntax, erasure, checkers, tags and host capabilities. No native
+  `eval`, ambient name lookup, new primitive, new recursive binding
+  form or change to the reader, runtime or launcher. The line parser
+  is ordinary library code. Tests may observe guest evaluation but
+  must never supply part of its implementation.
+
+#### One computation, four checks
+
+These **direct** programs already run. Give each expression its own
+`#lang attalambda` file. The second supplies a polymorphic identity
+for `x` and uses it at its own universal type.
+
+```lisp
+(print (((lambda (x) (x x)) (lambda (y) y)) 42))
+```
+
+```lisp
+(print
+  ((type-apply
+     ((lambda ((: x (forall (a) (-> a a))))
+        ((type-apply x (forall (b) (-> b b))) x))
+      (type-lambda (c) (lambda ((: y c)) y)))
+     Rat)
+   42))
+```
+
+For the third program, change only `(type-apply x (forall (b) (-> b b)))`
+to `(type-apply x Rat)`. Now the function expects a number where the
+program supplies a polymorphic function. For a fourth file, quote the
+whole argument of `print` in the **first** program.
+
+These results were measured on the [reviewed Linux build](#review-of-system-f-omega)
+from `d3b10b7`. Default checking matched `hm` in each case.
+
+| File | Unchecked output | `simple` and `hm` | `system-f` and `system-f-omega` |
+| --- | --- | --- | --- |
+| Plain | `42` | PARTIAL | PARTIAL |
+| Polymorphic | `42` | PARTIAL | FULL PASS |
+| Wrong instantiation | `42` | PARTIAL | FAIL |
+| Quoted | The nested List | FAIL | FAIL |
+
+The first three erase to the same computation. In simple and HM, the
+lambda parameter `x` has one type throughout its body. Typing `(x x)`
+would require that type to contain itself. Both report
+`RECURSIVE_TYPE_REQUIRED` as an unproved obligation. The explicit
+systems need annotations to see the polymorphism. In the fourth file
+all four report a conflict because a single List contains both Symbols
+and Lists. The quoted call is data.
+
+#### Phase I1 — Define the experiment
+
+- [x] 1. Write [the design](docs/design/practical-lisp.md). Trace the two examples
+  by hand. Specify the guest grammar, closedness, the separate literal
+  convention, observation and diagnostics. Use [quotation](docs/design/lisp-data.md#walking-a-mixed-tree)
+  and [modules](docs/design/modules.md#four-files) as implemented.
+  Use five modules named after the files below. Only the two entries
+  perform effects. The evaluator and the line parser are independent.
+  Both clients use the same syntax and scope rules.
+- [x] 2. With [temporary clients](docs/design/practical-lisp.md#experiments-on-the-existing-language),
+  verify that the public surface can
+  select and pass functions lazily, extend a lexical environment and
+  distinguish a Symbol, a List and a quoted literal. Check `list-case`
+  before destructuring. Test both an ignored argument and a shared
+  argument. No raw function may enter a tagged container, tag predicate
+  or renderer. Prove the design works without relying on mutual `rec`.
+- [x] 3. Record the [expected outcomes for I2–I6](docs/design/practical-lisp.md#expected-behavior-of-the-planned-clients)
+  before implementation.
+  Distinguish outer reader rejection, expansion, guest inspection,
+  evaluation and observation. Reproduce the [direct comparison](#one-computation-four-checks)
+  and record the revision, outputs, reports, diagnostics and statuses.
+  Label predictions for the future clients separately. Measure those
+  in I4 and I6. Resolve any specification conflict before proceeding.
+
+**I1 evidence, 2026-12-25 UTC.** The [temporary clients](docs/design/practical-lisp.md#experiments-on-the-existing-language)
+distinguished captured and shadowing bindings, ignored arguments, one
+shared binding and two fresh bindings. The source launcher at `6a5e9d0`
+and the reviewed Linux build from `d3b10b7` agreed byte for byte on
+19 runs and 95 checks each, including diagnostics and exit statuses.
+Default checking matched HM. The [direct comparison](docs/design/practical-lisp.md#direct-programs-and-quoted-data)
+reproduced all four verdicts for each file. The design requires no
+specification amendment. Neither planned client has been implemented.
+
+For source verification, [register the checkout](README.md#run-it-from-source)
+as `attalambda` in the isolated Racket installation. The first run
+without that registration stopped in [program-test.rkt](tests/program-test.rkt).
+Its four cases resolve `attalambda/lang/expander` by collection name.
+All four passed after linking the same checkout in the container.
+The full rerun of `./run-all-tests.sh` on corrected Racket CS 9.3
+passed in 36m41s with 132 test files, 27,874 reported Racket tests,
+50 terminal tests, purity over 41 production files and a passing
+boundary check. The four complete listings match the measured files.
+Only this plan and the design document changed. Next is
+[I2](#phase-i2--recognize-terms-and-resolve-names).
+
+#### Phase I2 — Recognize terms and resolve names
+
+- [ ] 1. Create `examples/lambda-terms.attl`. Export `term-case` to
+  inspect **one level** of a datum. Select a handler for a variable,
+  literal, abstraction, application or malformed form. Pass the children
+  as data. Share the shape rules. Give syntax checking, scope checking
+  and evaluation independent `rec` definitions so each walk controls
+  which children it visits.
+- [ ] 2. Check syntax first. A List headed by `lambda` must have exactly
+  three elements and a singleton binder List containing a Symbol other
+  than `lambda`. Every other term List must have two elements. Reject
+  bare `lambda`. Visit parents before children and siblings left to
+  right. Report the first bad shape as `(invalid path)`. Count positions
+  in the original Lists from one, including `lambda` and the binder List.
+  Blame the whole List for wrong length. Build paths from the root
+  without repeatedly copying prefixes.
+- [ ] 3. Export `inspect-term`. Return the syntax diagnosis if present.
+  Otherwise inspect both sides of applications and descend under every
+  lambda with its binder in scope. Return `(free name)` for the first
+  unbound occurrence in source order, or the Symbol `closed`. Use
+  ordinary data for these results and the evaluator's `(stuck)`.
+  Keep AttaLambda Errors, Result failures and invalid outer files
+  separate. Test shadowing, repeated names, case and non-ASCII Symbols.
+
+  | Datum | Inspection result | Reason |
+  | --- | --- | --- |
+  | `(x)` | `(invalid ())` | A singleton is only valid in binder position. |
+  | `(x y z)` | `(invalid ())` | Application has an extra operand. |
+  | `(lambda x x)` | `(invalid (2))` | Binder needs a List. |
+  | `(lambda (lambda) x)` | `(invalid (2 1))` | Reserved binder. |
+  | `(lambda (x) ())` | `(invalid (3))` | Empty body term. |
+  | `(u ())` | `(invalid (2))` | Bad syntax takes priority over a free name. |
+  | `(u v)` | `(free u)` | Both names are free. |
+  | `((lambda (x) x) x)` | `(free x)` | The left binder has no scope on the right. |
+  | `((lambda (print) print) 42)` | `closed` | Only the guest binder supplies `print`. |
+
+- [ ] 4. As each source file is added, register exactly its name in the
+  [application inventory](tooling/check-boundaries.rkt), [inventory fixtures](tests/boundary-check-test.rkt)
+  and [fresh installation helper](tests/helpers/fresh-language.rkt).
+  Preserve the five standalone examples and their tests. Run module
+  files as a closed program with an entry, using temporary clients
+  until each real entry exists. Test missing and unexpected files
+  and keep the existing path and language checks.
+
+#### Phase I3 — Evaluate with lexical scope and sharing
+
+- [ ] 1. Create `examples/lambda-interpreter.attl` and a small
+  `examples/lambda-demo.attl` entry. The library imports `term-case`
+  and `inspect-term` from `lambda-terms` and exports only `interpret`.
+  Inspect once at entry. Return either diagnosis unchanged. Evaluate
+  only a closed term. Represent a private environment by a function
+  that answers for the newest binding of a name and delegates other
+  lookups to the previous environment.
+- [ ] 2. Use ordinary lambdas to select a handler for a literal,
+  a function or a stuck application. A guest lambda captures the
+  environment where it was defined. To apply it, evaluate the operator
+  first. Bind the evaluation of the operand in the **caller's**
+  environment once with a lazy `let`. Extend the **definition's**
+  environment with that shared binding and evaluate the body. Stop
+  on reaching a function or a literal. Never reduce under a lambda.
+  A demanded application of a literal is stuck. Propagate that outcome
+  through enclosing calls without forcing further operands.
+- [ ] 3. The demo imports `interpret` and exports its own wrapper
+  `(def run-term term = (interpret term))`. Require exactly `42\n7\n`
+  from the demo. Check each output Result. Exercise `--program` and
+  `:load-program` with both library orders. In a fresh shell only
+  `run-term` becomes visible. Call it on new terms, reload and reset.
+  Check `SYMBOL("function")` and the existing List display in separate
+  probes. Quoting a call never performs it.
+
+#### Phase I4 — Establish the evaluation and typing examples
+
+- [ ] 1. Test the following table plus the two opening examples. Rows
+  describe guest data before outer quotation. Use a closed divergent
+  term such as `((lambda (x) (x x)) (lambda (x) (x x)))` wherever the
+  table says “loop”. Insert its actual tree in the fixture.
+
+  | Guest input | Expected observation | Rule |
+  | --- | --- | --- |
+  | `((lambda (x) x) 42)` | `42` | The literal passes through. |
+  | `((lambda (x) x) (lambda (y) y))` | Symbol `function` | Returning a function needs no evaluation of its body. |
+  | `((lambda (x) ((lambda (f) ((lambda (x) (f x)) 7)) (lambda (y) y))) 42)` | `7` | The operand sees the caller's `x`. |
+  | `((lambda (x) ((lambda (f) ((lambda (x) (f 7)) 9)) (lambda (y) x))) 42)` | `42` | The closure sees its own `x`. |
+  | `((lambda (x) 42) (1 2))` | `42` | Checking syntax does not demand a well-shaped argument. |
+  | `((lambda (x) x) (1 2))` | `(stuck)` | The argument is demanded. |
+  | `((lambda (x) 42) loop)` and `(lambda (x) loop)` | `42` and the Symbol `function` | Neither demands the loop. |
+  | `((1 loop) loop)` | `(stuck)` | A stuck operator demands neither operand. |
+  | `((lambda (id) ((id (lambda (z) z)) (id 7))) (lambda (x) x))` | `7` | Each call has its own binding of `x`. |
+  | `((lambda (x) 42) missing)` | `(free missing)` | Closedness is checked before evaluation. |
+  | `((lambda (x) 42) ())` | `(invalid (2))` | The shape pass visits unused subterms. |
+  | `(print "quiet")` | `(free print)`, no output from the guest | No name reaches the host. |
+
+- [ ] 2. Compare closed terminating examples with their direct
+  AttaLambda counterparts. Observe functions by applying them to the
+  same distinguishing inputs. Include consistent renamings, capture
+  traps and a fixed, reproducible set of small terms. Limit comparison
+  to the common grammar and defined behavior.
+- [ ] 3. Test sharing with `((lambda (f) (f (f 42))) ((lambda (g) g) (lambda (z) z)))`.
+  Check the expansion for one lazy binding. In a disposable test copy
+  emit a marker when evaluation of `((lambda (g) g) (lambda (z) z))` begins.
+  Force that write by inspecting its Result. Never count syntax visits,
+  variable lookups or thunk creation. Require zero markers for an
+  ignored operand, one across both uses of `f` and two for two separately
+  demanded bindings of the same expression. A copy that recomputes on
+  each lookup must fail this test. Keep the shipped library pure.
+- [ ] 4. Test a directly demanded loop only in an isolated process with
+  a deadline, cleanup and a succeeding control. A timeout establishes
+  no mathematical result. Do not add a step limit or exception to
+  ordinary evaluation. Check interruption and recovery at the prompt.
+- [ ] 5. Repeat the [four-file comparison](#one-computation-four-checks).
+  Compare the first three erasures, ignoring source positions. Pass
+  the quoted term to `interpret`. Expect `42`. Stop before the last
+  application in a separate example and expect the Symbol `function`.
+  Record unchecked behavior, `simple`, `hm`, `system-f` and `system-f-omega`
+  for the demo and controls. Verify default checking agrees with HM.
+  Record coverage, locations, missing evidence and conflicts. Checking
+  the interpreter checks its implementation and quoted data. It gives
+  the guest program no type. Include a homogeneous List that passes
+  all four to isolate the mixed List conflict.
+
+#### Phase I5 — Read a small term from a line of text
+
+- [ ] 1. Specify the line format from I1 using examples. Space, tab
+  and parentheses delimit tokens. A name begins with an ASCII letter
+  followed by zero or more ASCII letters, digits or hyphens. A sequence
+  of ASCII digits denotes an unsigned decimal whole number. Read the
+  whole token before classifying it. Accept `007` as `7`. Reject `7x`,
+  `-1`, quotation marks, comments and non-ASCII bytes. Allow adjacent
+  parentheses as in `((lambda(x)x)7)`. Require exactly one complete
+  datum on each nonblank line.
+- [ ] 2. Implement `examples/lambda-line.attl` as a pure library over
+  String bytes, Symbols, Lists and exact Rats. Export `parse-line`
+  taking the line and handlers for blank, malformed and parsed input.
+  Use an explicit stack of unfinished Lists. Leave term shape and
+  binding to `inspect-term`. Never call the host reader, expander or
+  evaluator. This format covers a subset of guest data only.
+- [ ] 3. Compare parsed trees and inspection results with hand-quoted
+  fixtures. Check empty and whitespace-only lines, multiple digits,
+  case, deep nesting, unmatched parentheses, trailing data and recovery
+  on the next line. `()` parses as an empty List and fails inspection.
+  `closed`, `invalid` and `free` parse as ordinary variable names.
+
+#### Phase I6 — Run the utility and measure practical use
+
+- [ ] 1. Create `examples/lambda-check.attl`. Import only `parse-line`
+  and `inspect-term` from the two libraries. Follow the
+  [line input contract](docs/API.md#effects-and-http). Skip blanks.
+  Use `stdout` to write `closed`, `free` followed by a space and the
+  first free name, or `invalid` for either kind of malformed input.
+  End each response with LF. Continue after diagnostics. Process the
+  final unterminated line once. EOF succeeds with status 0. Check each
+  Result before the next effect and stop on an I/O failure with status 1.
+- [ ] 2. With `--program`, require this exact exchange. Escapes stand
+  for bytes. The last term would loop if evaluated.
+
+  | Stream | Bytes |
+  | --- | --- |
+  | Input | `\n(lambda (x) x)\r\n(u ())\n7x\nclosed\n((lambda (x) (x x)) (lambda (x) (x x)))` |
+  | Output | `closed\ninvalid\ninvalid\nfree closed\nclosed\n` |
+
+  Also test empty input, CR, repeated use and failure paths. Keep a pipe
+  open after one LF and require its response before sending another line.
+  Check that the first failed write prevents a later read. No dependency
+  on the interpreter is allowed. Run each checker and default checking
+  with input waiting. Require a report without consuming any input or
+  producing program output. Add results to I4's comparison.
+- [ ] 3. Measure startup separately. Vary term depth, uses of a shared
+  operand and batch length one at a time. Record exact inputs, versions,
+  elapsed time and peak memory. Compare direct and interpreted runs on
+  the common subset. Check whether processed lines can be released as
+  batches grow. Report measured limits without promising constant space
+  or termination.
+- [ ] 4. Complete the [usable Lisp assessment](#what-counts-as-a-usable-lisp).
+  Include a small test client using a hygienic macro and its hand
+  expansion. For every obstacle give a minimal example, an attempt
+  using the current language and the measured cost. Propose any
+  necessary language or library change separately.
+
+#### Phase I7 — Review and teach both programs
+
+- [ ] 1. Have an independent reader trace scope, sharing, errors,
+  purity and the comparison table. Test that deliberate mistakes in
+  isolated copies, including dynamic scope, eager operands and a
+  skipped validation branch, are caught. Fix confirmed findings with
+  regression tests. Check all earlier examples and checker reports.
+- [ ] 2. Document exact source and installed commands, inputs, outputs
+  and limits in the design, README and installed guide. Keep the five
+  standalone files in the archive. Include the complete new module
+  sources in the [guide](distribution/GETTING_STARTED.md.in) so a
+  learner can reproduce the exercise offline. Check each block against
+  its canonical source file. As in [P6](#phase-p6--verify-the-module-candidate),
+  test extraction into a temporary directory. Verify the guide and
+  commands against source here, then against the actual archive in I8.
+  Follow [candidate preparation](#candidate-preparation).
+
+#### Phase I8 — Verify a clean candidate
+
+- [ ] 1. Follow [candidate verification](#candidate-verification).
+  From a clean checkout compare source, installed and relocated Linux
+  commands on the same program files, checks, utility streams and shell
+  transcripts. At both installation paths reconstruct the five modules
+  from the installed guide alone, with no checkout or system Racket.
+  Verify the package manifest, checksum and unchanged bundled examples.
+  Repeat preparation for any corrected input.
+- [ ] 2. Record the revision, results, remaining limits and proposed
+  [learning tools](#after-the-lisp-foundations) in a documentation-only
+  commit. Keep merge, release and website decisions separate.
+
+#### What would count as self-hosting
+
+Completing I8 would demonstrate an interpreter for a small language
+written in AttaLambda. It would still depend on the existing AttaLambda
+implementation. Use the results to decide whether to pursue these
+separate experiments after the practical milestone.
+
+1. Reproduce the restricted source reader and expansion of a named
+   AttaLambda subset as pure libraries. Compare binding, erasure,
+   rejection and demand against the existing implementation.
+2. Implement a teaching checker for that subset as an ordinary program.
+   Compare derivations with existing checkers independently of execution.
+3. Only claim a self-interpreter for the subset once it can run its
+   own source through that path. Full self-hosting would require the
+   remaining language, libraries and bootstrap path to be accounted
+   for. Removing Racket would additionally require an independent
+   execution target and a reproducible way to build and run it.
+
+These experiments grant no authority for a compiler, a new backend
+or a change to the type-theory roadmap.
+
 ### Verification for each phase
 
 1. Add focused tests with each unit. Exercise valid and invalid input,
@@ -1414,9 +1795,9 @@ Plan each later milestone in phases before implementation. Start with a
 pair of programs that isolates one rule, specify its relationship to the
 current modes and give a runnable example where the rule makes a difference.
 
-- **4. System Fω.** [Verified on the milestone branch](#phase-o7--verify-the-system-f-omega-candidate).
+- **4. System Fω.** [Reviewed](#review-of-system-f-omega) and merged into `main` at `6a5e9d0`.
   See the [comparison with System F](docs/design/system-f-omega.md).
-- **5. Practical Lisp.** Write a command-line utility and an interpreter
+- **5. [Practical Lisp](#lisp-milestone-5--practical-lisp-programs).** Write a command-line utility and an interpreter
   for a tiny expression language over quoted data. Reuse libraries,
   measure resource costs and document what remains awkward. Add library
   operations only when a program needs them. An interpreter here is an
