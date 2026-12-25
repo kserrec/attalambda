@@ -9,8 +9,8 @@
          (rename-out [parts omega-parts])
          omega-variable omega-constant omega-arrow omega-forall
          type-lambda type-apply
-         omega-normalize make-omega-normalizer omega-specialize omega=?
-         omega-well-scoped? omega-types->strings)
+         memo memo-pairs omega-normalize make-omega-normalizer omega-specialize omega=?
+         omega-well-scoped? omega-independent-body omega-diagnostic=? omega-types->strings)
 
 (struct kind-arrow (domain range) #:transparent
   #:guard (lambda (domain range who)
@@ -149,6 +149,12 @@
              [else (remove-duplicates (append-map free (omega-children t)) eq?)]))))
   free)
 
+;; When a type argument is unavailable, only an input independent
+;; of the binder can be used without instantiating it.
+(define (omega-independent-body t)
+  (define body (body-of t))
+  (and (not (memq (omega-binder t) ((make-free) body))) body))
+
 (define (omega-well-scoped? t [context '()])
   (and (known-kind t)
        (for/and ([v (in-list ((make-free) t))]) (and (memq v context) #t))))
@@ -247,6 +253,21 @@
   (and (equal? (type-kind left) (type-kind right))
        ((under '() '()) (normalize left) (normalize right))))
 
+;; Only for identifying a repeated diagnostic at one source occurrence.
+;; Specialization may have opened fresh binders between the two visits.
+;; Close both sides together to preserve which variables they share.
+;; Ordinary type comparison must always keep free variables rigid.
+(define (omega-diagnostic=? expected actual prior-expected prior-actual normalize)
+  (define (closed x y)
+    ;; The arrow separates the fresh closure from a written forall,
+    ;; even for a diagnostic that has only one of its two sides.
+    (define pair (omega-arrow (or x y) (or y x)))
+    (foldr omega-forall pair ((make-free) pair)))
+  (and (eq? (not expected) (not prior-expected))
+       (eq? (not actual) (not prior-actual))
+       (or (and (not expected) (not actual))
+           (omega=? (closed expected actual) (closed prior-expected prior-actual) normalize))))
+
 (define (omega-types->strings types [normalize (make-omega-normalizer)])
   (define normal (map normalize types))
   (define free (make-free))
@@ -254,21 +275,29 @@
   (define names
     (for/hasheq ([v (in-list variables)] [index (in-naturals)])
       (values v (f-variable-name index))))
-  (define (render t scope index)
-    (define (child item) (render item scope index))
-    (cond
-      [(variable? t) (hash-ref scope t)]
-      [(binding t)
-       (define v (binding t))
-       (define k (type-kind v))
-       (define name (f-variable-name index))
-       (format "(~a (~a) ~a)" (if (operator? t) "lambda" "forall")
-               (if (eq? k '*) name (format "(: ~a ~a)" name (kind->string k)))
-               (render (body-of t) (hash-set scope v name) (add1 index)))]
-      [(application? t)
-       (format "(~a ~a)" (child (application-function t)) (child (application-argument t)))]
-      [else
-       (define name (if (eq? (head t) 'Symbol) "(Symbol)" (symbol->string (head t))))
-       (if (null? (parts t)) name
-           (format "(~a ~a)" name (string-join (map child (parts t)) " ")))]))
-  (map (lambda (t) (render t names (length variables))) normal))
+  ;; Build shared fragments, then copy the output once. Reusing a
+  ;; fragment across scopes could turn a free name into a bound one.
+  (define (under scope index)
+    (define render
+      (memo
+       (lambda (t)
+         (cond
+           [(variable? t) (hash-ref scope t)]
+           [(binding t)
+            (define v (binding t))
+            (define k (type-kind v))
+            (define name (f-variable-name index))
+            (define child (under (hash-set scope v name) (add1 index)))
+            (list (if (operator? t) "(lambda (" "(forall (")
+                  (if (eq? k '*) name (list "(: " name " " (kind->string k) ")"))
+                  ") " (child (body-of t)) ")")]
+           [(application? t)
+            (list "(" (render (application-function t)) " " (render (application-argument t)) ")")]
+           [else
+            (define tag (head t))
+            (define name (if (eq? tag 'Symbol) "(Symbol)" (symbol->string tag)))
+            (if (null? (parts t)) name
+                (list "(" name (for/list ([arg (in-list (parts t))]) (list " " (render arg))) ")"))]))))
+    render)
+  (define render (under names (length variables)))
+  (map (lambda (t) (string-append* (flatten (render t)))) normal))

@@ -54,12 +54,17 @@
                    (syntax-line stx) (syntax-column stx)
                    (syntax-position stx) (syntax-span stx)))
 
+;; Preserve the original location without blaming a malformed type
+;; token on term name lookup when that token happens to be an identifier.
+(define (invalid-type message stx)
+  (raise-syntax-error #f message (syntax-property stx 'attalambda-invalid-type #t)))
+
 (define (read-kind stx)
   (define parts (syntax->list stx))
   (cond [(eq? (syntax-e stx) '*) (written-kind '* (location stx) '())]
         [(and parts (= (length parts) 3) (eq? (syntax-e (car parts)) '->))
          (written-kind '-> (location stx) (map read-kind (cdr parts)))]
-        [else (raise-syntax-error #f "expected * or (-> kind kind)" stx)]))
+        [else (invalid-type "expected * or (-> kind kind)" stx)]))
 
 ;; The macro expander needs the syntax identifier as well as the inert
 ;; binder. Preserve any identity it has already assigned to a name.
@@ -71,7 +76,7 @@
     (if (and fields (= (length fields) 3) (eq? (syntax-e (car fields)) ':))
         (cadr fields) item))
   (unless (and id (type-variable-name? (syntax-e id)))
-    (raise-syntax-error #f "expected a single type variable in parentheses" stx))
+    (invalid-type "expected a single type variable in parentheses" stx))
   (define raw (syntax-e id))
   (define name (if (symbol-interned? raw) (string->uninterned-symbol (symbol->string raw)) raw))
   (values id
@@ -110,7 +115,7 @@
     ;; form. Preserve both spans for applications, even of unknown heads.
     [(and pieces (= (length pieces) 2) (or (zero? arity) (eq? name 'Map)))
      (build '(application) (map child pieces))]
-    [else (raise-syntax-error #f "malformed type or wrong number of type arguments" stx)]))
+    [else (invalid-type "malformed type or wrong number of type arguments" stx)]))
 
 (define (parameter-form? stx)
   (syntax-case stx ()

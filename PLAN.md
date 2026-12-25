@@ -1246,6 +1246,73 @@ On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 132 files
 files and the boundary check. Verified local documentation links and
 specification hashes. This commit records the results in the plan only.
 
+### Review of System F Omega
+
+- [x] 1. Review the checker, erasure and examples against the amendments.
+  Reproduce findings and test the assertions with isolated mutations.
+  Correct confirmed issues one at a time. Measure repeated work before
+  simplifying it. Preserve earlier reports and the untyped runtime.
+- [x] 2. Obtain an independent review of fixes and tests, run the
+  [phase checks](#verification-for-each-phase) and commit the reviewed inputs.
+- [ ] 3. Repeat [candidate verification](#candidate-verification) if an
+  input changed. Record the reviewed build separately from O7.
+
+**Review findings.** Tested six deliberate changes in isolated copies
+and verified the unmodified controls. The tests rejected capture in
+substitution and macro expansion, incorrect η reduction, ignoring a
+binder's kind, accepting an open signature and skipping the data check
+after specialization.
+
+- Malformed types, binders and kinds now report invalid syntax at
+  the offending token.
+  An unknown term keeps the separate name diagnostic.
+- Independent data restrictions survive other annotation errors.
+  Type-level applications still check kinds before reduction and ignore
+  data restrictions in discarded operands.
+- Fω retains input constraints through alternating type and value
+  applications, callbacks and aliases. Unproved results stay unproved.
+  An unrelated Fω form leaves an older form's judgments alone.
+  Independent reviewers also found cases involving missing annotations,
+  a constructor that exposes another input, partial callbacks under
+  `forall`, generated lists and splices. The regression tests cover both
+  failing arguments and controls where the result must remain partial.
+- Rechecking a failed Fω recursive assumption preserves binder identity
+  and reports a repeated conflict at the same occurrence once.
+- The printer shares fragments within a lexical scope. In one Racket
+  CS 9.3 probe, printing a 2,000-deep List type took 1.55 MB of
+  cumulative allocation instead of 174.86 MB for the same 14,003
+  characters. A shared arrow tree of depth 14 needed one lookup of its
+  leaf name instead of 32,768. The full expanded text can still be large.
+  The same sharing issue arose in partial callback patterns. On a
+  depth-14 tree, specializing and comparing each visited the same
+  leaf once instead of 16,384 times.
+
+**Review verification, 2026-12-25 UTC.** Independent reviewers checked
+the fixes and the tests. A complete library contract can return the
+function the caller supplied. The checker retains that function's known
+inputs for `if`. It stops at the audited arity for partial contracts
+such as `head` and `exit`, and for data-restricted results such as
+the accumulator of `reduce`.
+
+On corrected Racket CS 9.3, 103 focused tests passed. The complete
+suite passed all 132 files before and after the review (27,854 and
+27,874 reported tests). Both runs passed 50 terminal tests, the purity
+check over 41 production files and the boundary check. The reviewed
+run took 39m29s including setup. There are no changes from `main` in
+`core/`, `effects/` or `runtime/`. Checked documentation links,
+anchors and specification hashes.
+
+The source launcher matched O7 on all 2,520 invocations and passed
+383 more invocations on 75 review cases. The [two calls to `first-in`](docs/static-checking-contracts.md#constructors-and-data)
+both printed `7` when run. Only the wrong constructor argument produced
+a conflict in Fω. The next step is a clean build of the reviewed commit.
+
+**Compatibility limit.** Older forms keep their original System F
+reports. This includes a partial result when a missing proof hides a
+returned universal, and repeated diagnostics in some recursive checks
+of a polymorphic callback. Changing the earlier checker and its reports
+would require a separate compatibility decision.
+
 ### Verification for each phase
 
 1. Add focused tests with each unit. Exercise valid and invalid input,

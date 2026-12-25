@@ -131,6 +131,15 @@
   (check-true (omega=? (omega-forall f (omega-forall h (type-apply h f)))
                        (omega-forall g (omega-forall h (type-apply h g))))))
 
+(test-case "repeat diagnostics preserve sharing between expected and actual types"
+  (define normalize (make-omega-normalizer))
+  (check-true (omega-diagnostic=? a (f-arrow a b) b (f-arrow b a) normalize))
+  (check-false (omega-diagnostic=? a (f-arrow a b) b (f-arrow a b) normalize))
+  (check-false (omega-diagnostic=? a #f #f b normalize))
+  (check-false (omega-diagnostic=? a #f (omega-forall b b) #f normalize))
+  (check-false (omega-diagnostic=? #f (omega-forall b b) #f a normalize))
+  (check-false (omega=? a b normalize)))
+
 (test-case "display normalizes applications and keeps free names distinct in one report"
   (define t (omega-forall f (omega-arrow (type-apply f a) (type-apply f bool))))
   (define terms
@@ -143,6 +152,20 @@
   (check-equal? (omega-types->strings terms) expected)
   (check-equal? (omega-types->strings (list (type-lambda a (f-arrow a a))))
                 '("(lambda (a) (-> a a))")))
+
+(test-case "rendering visits a shared type once per scope and prints every occurrence"
+  (define visits 0)
+  (define leaf
+    (chaperone-struct rat constructor-name
+                      (lambda (_ name) (set! visits (add1 visits)) name)))
+  (define-values (tree expected)
+    (for/fold ([t leaf] [text "Rat"]) ([i (in-range 10)])
+      (values (f-arrow t t) (format "(-> ~a ~a)" text text))))
+  (check-equal? (omega-types->strings (list tree tree)) (list expected expected))
+  (check-true (<= visits 2))
+  (define shared (f-arrow a b))
+  (check-equal? (omega-types->strings (list shared (universal a shared) (universal b shared)))
+                '("(-> a b)" "(forall (c) (-> c b))" "(forall (c) (-> a c))")))
 
 (test-case "the System F fragment agrees on scope, equality, specialization and display"
   (define c (rigid))

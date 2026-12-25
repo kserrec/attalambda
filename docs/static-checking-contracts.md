@@ -37,6 +37,22 @@ also expose a new restriction. For example, choosing `List` for `F` in
 `(F (-> Rat Rat))` reveals a list of functions. The [library tests](../tests/system-f-omega-library-test.rkt)
 check these obligations in results and remaining arguments.
 
+An unknown result can still leave a known input. Consider this
+definition with each of the calls below, one at a time.
+
+```lisp
+(def first-in (: n Rat) =
+  (type-lambda ((: F (-> * *))) (head (list n))))
+```
+
+| Call | Fω | Why |
+| --- | --- | --- |
+| `(type-apply (first-in 7) List)` | PARTIAL | `List` fits. The contract for `head` cannot prove that its input is nonempty. |
+| `(type-apply (first-in 7) Rat)` | FAIL | `Rat` has kind `*`. The binder requires a constructor of kind `(-> * *)`. |
+
+Both calls erase to `(first-in 7)`. The checker can reject the second
+type argument even though it cannot prove the result of `head`.
+
 ## Built-in inventory
 
 Implementation locators below name actual definitions, checked by `tests/static-contracts-test.rkt`. The focused tests cover valid and invalid runtime domains separately from static analysis; no user program is executed to infer its type. Additional static counterexamples are in `tests/static-*-test.rkt`. Focused and checkpoint commands/results are recorded in [PLAN.md](../PLAN.md).

@@ -67,6 +67,27 @@
       (error 'static-analysis "incomplete source dependency metadata")))
   (define fresh (make-fresh))
   (define environment (hasheqv))
+  (define extended (make-hasheqv))
+  ;; Keep the original System F proof, signature and coverage for a
+  ;; shared definition. Only an Fω caller can need its extra inputs.
+  ;; Reconstruct those once, on demand, never for a recursive assumption.
+  (define retained (make-hasheqv))
+  (define (omega-reference terms id)
+    (define entry (hash-ref terms id))
+    (define source (hash-ref sources id #f))
+    (cond [(or (not source) (judgment-type entry) (source-binding-recursive? source)
+               (hash-has-key? extended id)) entry]
+          [else
+           (hash-ref! retained id
+             (lambda ()
+               (define-values (extra _) (check-f (source-binding-value source)
+                                                 environment source normalize omega-reference))
+               (struct-copy judgment entry [inputs (judgment-inputs extra)])))]))
+  (define (explicit-form root source)
+    (cond [(and normalize (omega-form? root source extended))
+           (when source (hash-set! extended (source-binding-id source) #t))
+           (check-f root environment source normalize omega-reference)]
+          [else (check-f root environment source)]))
   (define results (hasheqv))
   (define nodes (hasheqv))
   (define (collect new)
@@ -136,7 +157,7 @@
         (visit dependency (cons id visiting)))
       (define-values (item classified state)
         (if explicit?
-            (let-values ([(item nodes) (check-f (source-binding-value source) environment source normalize)])
+            (let-values ([(item nodes) (explicit-form (source-binding-value source) source)])
               (values item nodes #f))
             (infer-binding source)))
       (unless explicit? (advance! state))
@@ -156,7 +177,7 @@
     (for/list ([source (in-list (source-view-expressions view))])
       (define-values (item classified)
         (if explicit?
-            (check-f source environment #f normalize)
+            (explicit-form source #f)
             (let-values ([(item classified state)
                           (infer-expression source environment #:fresh fresh #:system system
                                             #:initial (initial-state))])

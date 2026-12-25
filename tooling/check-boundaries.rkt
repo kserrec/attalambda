@@ -1810,7 +1810,7 @@
     string->path string-downcase struct struct-copy struct-out supplied-path syntax-e
     syntax-failure-expression syntax-failure-reason syntax-property syntax? terminator
     text unavailable unless validated-source value values when with-handlers
-    source-syntax syntax-source origin attalambda-duplicate
+    source-syntax syntax-source origin attalambda-duplicate attalambda-invalid-type
     string? string-append context attalambda-macro-error attalambda-macro-context))
 
 (define (source-file-violations path info project-root)

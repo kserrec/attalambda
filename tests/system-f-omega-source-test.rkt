@@ -34,6 +34,19 @@
     (for ([analysis? '(#t #f)])
       (check-true (source-problem? (expand-omega text analysis?)) text))))
 
+(test-case "malformed types and binders are syntax errors even if a token names a term"
+  (for* ([analysis? '(#f #t)]
+         [case '(("(type-lambda ((: F (-> * TRUE))) 0)" 25)
+                 ("(type-apply 0 (lambda ((: F K)) Rat))" 28)
+                 ("(lambda ((: x (forall ((: F Rat)) Rat))) x)" 28)
+                 ("(type-apply 1 ->)" 14)
+                 ("(lambda ((: x forall)) x)" 14)
+                 ("(type-lambda a 1)" 13))])
+    (check-equal? (expand-omega (car case) analysis?)
+                  (source-problem 'invalid "source has invalid syntax" 1 (cadr case))))
+  (check-equal? (expand-omega "missing")
+                (source-problem 'invalid "unknown AttaLambda name: missing" 1 0)))
+
 (test-case "a binary marker missing its second operand is a malformed form"
   (for* ([marker '("->" "forall")] [analysis? '(#t #f)])
     (define source (format "(lambda ((: x (~a Rat))) x)" marker))

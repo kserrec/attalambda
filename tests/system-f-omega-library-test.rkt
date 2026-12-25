@@ -3,6 +3,7 @@
 (require rackunit racket/list racket/string "helpers/omega-analysis.rkt" "helpers/omega-source.rkt"
          "../runner/static/analysis.rkt" "../runner/static/coverage.rkt"
          "../runner/static/inference.rkt" "../runner/static/proof.rkt"
+         "../runner/static/system-f-annotations.rkt" "../runner/static/system-f-library.rkt"
          "../runner/static/report.rkt" "../runner/static/systems.rkt"
          "../runner/static/system-f-types.rkt" "../runner/static/system-f-omega.rkt")
 
@@ -52,6 +53,29 @@
       (define text (format "(lambda ((: x ((lambda (a) ~a) ~a))) x)" body arg))
       (check-equal? (codes text) '(UNSUPPORTED_DATA_DOMAIN) text))))
 
+(test-case "computed types preserve independent gaps and ignore discarded data arguments"
+  (define (issues type)
+    (check-summary-problems (summary (format "(lambda ((: x ~a)) x)" type))))
+  (for ([type '("(-> (List Error) ((lambda (a) a) missing))"
+                "(-> ((lambda (a) (List a)) Error) missing)"
+                "(forall (b) (-> (List b) ((lambda (a) a) missing)))")])
+    (check-equal? (map problem-code (issues type))
+                  '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT) type))
+  (for ([type '("(-> ((lambda (a) (List a)) Error) (Option Error))"
+                "((lambda (a) (-> (List a) (Option a))) Error)")])
+    (check-equal? (map problem-detail (issues type)) '("List" "Option") type))
+  (for ([arg '("(List Error)" "(-> (List Error) (Option Error))"
+               "((lambda (a) (List a)) Error)")])
+    (check-equal? (issues (format "((lambda (a) Rat) ~a)" arg)) '() arg)))
+
+(test-case "the two Map spellings retain the same independent data obligations"
+  (for* ([key '("Error" "missing" "Bool")] [value '("Error" "missing" "Bool")])
+    (define (report pattern)
+      (define t (format pattern key value))
+      (define text (format "(lambda ((: x ~a)) x)" t))
+      (map problem-detail (check-summary-problems (summary text))))
+    (check-equal? (report "((Map ~a) ~a)") (report "(Map ~a ~a)"))))
+
 (test-case "substitution rechecks the whole result, even at an intermediate universal"
   (define lift
     "(def lift = (type-lambda ((: F (-> * *))) (lambda ((: x (F (-> Rat Rat)))) x))) ")
@@ -97,6 +121,192 @@
     (check-equal? (codes (string-append source use))
                   '(UNREPRESENTED_ERROR_ALTERNATIVE TYPE_CONFLICT))))
 
+(test-case "alternating type and value arguments retain their independent obligations"
+  (define (pending binder)
+    (format "(def p (: n Rat) = (type-lambda ~a (lambda ((: x a)) (head (list 1)))))
+             (def q = (p 7)) " binder))
+  (for ([binder '("(a)" "((: a *))")])
+    (define prefix (pending binder))
+    (for ([use '("(type-apply q List)" "((type-apply q ((lambda (b) b) Rat)) TRUE)")])
+      (check-equal? (codes (string-append prefix use))
+                    '(UNREPRESENTED_ERROR_ALTERNATIVE TYPE_CONFLICT) use))
+    (check-status (string-append prefix "((type-apply q ((lambda (b) b) Rat)) 7)") 'partial))
+  (define nested
+    "(def p (: n Rat) = (type-lambda (a) (lambda ((: x a))
+       (type-lambda ((: F (-> * *))) (head (list 1))))))
+     (def g = (type-apply (p 7) Rat)) ")
+  (for ([use '("(type-apply (g 7) Rat)" "(type-apply (g TRUE) List)" "(type-apply g List)")])
+    (check-equal? (codes (string-append nested use))
+                  '(UNREPRESENTED_ERROR_ALTERNATIVE TYPE_CONFLICT) use))
+  (check-status (string-append nested "(type-apply (g 7) List)") 'partial))
+
+(test-case "incomplete polymorphic values still require matching binders and callback inputs"
+  (define incomplete "(type-lambda ((: F (-> * *))) (head (list 1)))")
+  (for ([template '("(~a 42)" "(add ~a 1)" "(type-apply ~a Rat)")])
+    (check-status (format template incomplete) 'fail))
+  (define use "(def use (: f (forall ((: F (-> * *))) (-> (F Rat) Rat))) = 7) ")
+  (define (callback binder type)
+    (format "~a(use (type-lambda (~a) (lambda ((: x ~a)) (head (list 1)))))" use binder type))
+  (check-status (callback "(: a *)" "a") 'fail)
+  (check-status (callback "(: G (-> * *))" "(G Bool)") 'fail)
+  (check-status (callback "(: G (-> * *))" "(G Rat)") 'partial)
+  (check-status (string-append use "(use " incomplete ")") 'partial))
+
+(test-case "a known function type keeps input constraints after an unproved operand"
+  (define (call arg)
+    (format "(lambda ((: f (-> Rat (forall ((: F (-> * *))) (-> (F Rat) Rat)))))
+               ~a)" arg))
+  (check-status (call "(type-apply (f (head (list 1))) Rat)") 'fail)
+  (check-status (call "((type-apply (f (head (list 1))) List) TRUE)") 'fail)
+  (check-status (call "((type-apply (f (head (list 1))) List) (list 7))") 'partial))
+
+(test-case "missing lambda annotations preserve the known inputs of returned values"
+  (define (returned constructor)
+    (format "(lambda ((: f (forall ((: F (-> * *))) Rat)))
+               (type-apply ((lambda (x) f) 7) ~a))" constructor))
+  (check-equal? (codes (returned "Rat")) '(MISSING_ANNOTATION TYPE_CONFLICT))
+  (check-equal? (codes (returned "List")) '(MISSING_ANNOTATION))
+  (check-equal? (codes "(type-lambda ((: G (-> * *)))
+                          (lambda ((: f (-> (G Rat) Rat))) ((lambda (x) f) 7 TRUE)))")
+                '(MISSING_ANNOTATION TYPE_CONFLICT)))
+
+(test-case "an unsupported specialized type leaves independent inputs usable"
+  (for ([signature '("(-> Bool (F (-> Rat Rat)))" "(-> (F (-> Rat Rat)) (-> Bool Rat))")]
+        [args '("" "7 ")])
+    (define (call last)
+      (format "(lambda ((: f (forall ((: F (-> * *))) ~a))) ((type-apply f List) ~a~a))"
+              signature args last))
+    (check-equal? (codes (call "7")) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+    (check-equal? (codes (call "TRUE")) '(UNSUPPORTED_DATA_DOMAIN))))
+
+(test-case "a missing type argument proves nothing about inputs that depend on it"
+  (define (call signature argument)
+    (format "((type-apply (type-lambda ((: a *)) (lambda ((: x ~a)) x))
+                          (List Error)) ~a)" signature argument))
+  (check-equal? (codes (call "a" "7")) '(UNSUPPORTED_DATA_DOMAIN))
+  ;; The type argument cannot determine a value input, but an arrow
+  ;; or forall still excludes a plain number independently of that gap.
+  (for ([type '("(-> a Bool)" "(-> a (List Error))" "(forall (b) (-> a b))")])
+    (check-status (call type "7") 'fail))
+  (check-status (call "(-> a Bool)" "(lambda ((: z Rat)) TRUE)") 'partial)
+  (check-status (call "(-> a Bool)" "(lambda ((: z Rat)) 7)") 'fail)
+  (check-status (call "(forall (b) (-> a b))" "(type-lambda (c) (lambda ((: z Rat)) 7))") 'fail)
+  (check-equal? (codes (call "Bool" "7")) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+  (check-equal? (codes (call "Bool" "TRUE")) '(UNSUPPORTED_DATA_DOMAIN)))
+
+(test-case "generated cons and append retain the same input constraints as explicit calls"
+  (define prefix "(def p = (type-lambda ((: F (-> * *))) (head (list 1)))) ")
+  (for ([expr '("(cons p (list 1))" "(list p 1)" "(list 1 p)"
+                "(quasiquote ((unquote p) 1))" "(quasiquote (1 (unquote-splicing p)))"
+                "(quasiquote ((unquote-splicing p)))" "(append p (list 1))")])
+    (check-equal? (codes (string-append prefix expr))
+                  '(UNREPRESENTED_ERROR_ALTERNATIVE TYPE_CONFLICT) expr))
+  (check-status (string-append prefix "(list p)") 'partial)
+  (check-status (string-append prefix "(list (type-apply p List) 1)") 'partial)
+  (check-status (string-append prefix "(quasiquote ((unquote-splicing (type-apply p List))))")
+                'partial))
+
+(test-case "a later constructor can expose inputs in an opaque return type"
+  (define (call op arg)
+    (format "(lambda ((: f (-> Rat (forall ((: F (-> * *))) (F Rat)))))
+               ((type-apply (f (head (list 1))) ~a) ~a))" op arg))
+  (for ([op '("(lambda (a) (-> Bool Rat))" "(lambda (a) (-> Bool a))")])
+    (check-equal? (codes (call op "7")) '(UNREPRESENTED_ERROR_ALTERNATIVE TYPE_CONFLICT))
+    (check-equal? (codes (call op "TRUE")) '(UNREPRESENTED_ERROR_ALTERNATIVE)))
+  (check-equal? (codes (call "(lambda (a) (-> Bool (List Error)))" "7"))
+                '(UNREPRESENTED_ERROR_ALTERNATIVE UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT)))
+
+(test-case "a data gap in a result does not hide independent domains or callback inputs"
+  (for ([tail '("((lambda (a) (List a)) Error)" "(List ((lambda (a) a) Error))")])
+    (for ([function (list (format "(-> Bool ~a)" tail) (format "(-> ~a (-> Bool Rat))" tail))]
+          [args '("" "7 ")])
+      (define (call n) (format "(lambda ((: f ~a)) (f ~a~a))" function args n))
+      (check-equal? (codes (call "7")) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+      (check-equal? (codes (call "TRUE")) '(UNSUPPORTED_DATA_DOMAIN))))
+  (define (callback input)
+    (format "(lambda ((: f (forall ((: F (-> * *))) (-> (-> Bool (F (-> Rat Rat))) Rat))))
+               ((type-apply f List) (lambda ((: n ~a)) 7)))" input))
+  (define problems (check-summary-problems (summary (callback "Rat"))))
+  (check-equal? (map problem-code problems) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+  (define conflict (second problems))
+  (check-equal? (list (problem-expected conflict) (problem-actual conflict))
+                (map omega-constant '(Bool Rat)))
+  (check-equal? (codes (callback "Bool")) '(UNSUPPORTED_DATA_DOMAIN)))
+
+(test-case "a polymorphic callback with an unsupported result still binds its input"
+  (define (invoke expected callback)
+    (format "(lambda ((: f (forall ((: F (-> * *))) (-> (forall (a) (-> ~a (F Error))) Rat))))
+               ((type-apply f List) ~a))" expected callback))
+  (define (callback binder parameter body)
+    (format "(type-lambda (~a) (lambda ((: x ~a)) ~a))" binder parameter body))
+  (for ([body '("7" "(head (list 1))")])
+    (check-status (invoke "Bool" (callback "b" "Rat" body)) 'fail)
+    (check-status (invoke "a" (callback "b" "b" body)) 'partial)
+    (check-status (invoke "a" (callback "b" "Bool" body)) 'fail)
+    (check-status (invoke "Bool" (callback "(: G (-> * *))" "Bool" body)) 'fail))
+  (check-equal? (codes (invoke "Bool" "7")) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT)))
+
+(test-case "specializing and comparing shared callback inputs visits each leaf once"
+  (define (gap . args) (proof '() '(0)))
+  (define project (input-shape (make-container-check #f gap)))
+  (define a (omega-variable '*))
+  (define unsupported (type-apply (omega-constant 'List) (omega-constant 'Error)))
+  (define tree
+    (for/fold ([type (omega-arrow a unsupported)]) ([i (in-range 10)])
+      (omega-arrow type type)))
+  (define visits 0)
+  (define (substitute t)
+    (set! visits (add1 visits))
+    (omega-specialize t a))
+  (define inputs (specialize-inputs (abstract-inputs a (list (project tree))) substitute))
+  (check-equal? visits 1)
+  (define comparisons 0)
+  (define (same? x y)
+    (set! comparisons (add1 comparisons))
+    (eq? x y))
+  (check-equal? (check-input (project (omega-arrow tree a))
+                             (judgment #f (gap) inputs) #f gap same? omega-normalize)
+                established-proof)
+  (check-equal? comparisons 1))
+
+(test-case "an explicit catalog argument retains its independent callback obligations"
+  (define (branch type)
+    (format "(lambda ((: n ~a)) 7)" type))
+  (define (choice left right)
+    (format "((type-apply if (-> Bool ((lambda (a) (List a)) Error))) TRUE ~a ~a)" left right))
+  (check-equal? (codes (choice "7" "7"))
+                '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT TYPE_CONFLICT))
+  (check-equal? (codes (choice (branch "Rat") (branch "Bool")))
+                '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+  (check-equal? (codes (choice (branch "Bool") (branch "Bool"))) '(UNSUPPORTED_DATA_DOMAIN))
+  (define chosen (choice (branch "Bool") (branch "Bool")))
+  (check-equal? (codes (format "(~a 7)" chosen)) '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+  (check-equal? (codes (format "(~a TRUE)" chosen)) '(UNSUPPORTED_DATA_DOMAIN))
+  (check-equal? (codes (format "(def alias = ~a) (alias 7)" chosen))
+                '(UNSUPPORTED_DATA_DOMAIN TYPE_CONFLICT))
+  ;; A partial row's result is only a hint, even if explicitly supplied.
+  (check-status "((type-apply head (-> Bool ((lambda (a) (List a)) Error)))
+                   (list (lambda ((: n Bool)) 7)) 7)" 'partial)
+  ;; Even a complete row cannot return a function through a variable
+  ;; restricted to data. Check reduce's declared arguments only.
+  (for ([result '("((lambda (a) (List a)) Error)" "((lambda (a) a) Rat)")])
+    (define text
+      (format "((type-apply (type-apply reduce Rat) (-> Bool ~a))
+                (lambda ((: acc (-> Bool Rat)) (: x Rat)) acc)
+                (lambda ((: n Bool)) 7) (list 1) 7)" result))
+    (check-status text 'partial))
+  (check-equal? (codes "((type-apply if ((lambda (a) (List a)) Error)) TRUE 7 7)")
+                '(UNSUPPORTED_DATA_DOMAIN)))
+
+(test-case "unrelated extensions leave earlier partial judgments alone"
+  (define shared
+    "(def p (: n Rat) = (type-lambda (a) (lambda ((: x a)) (head (list 1)))))
+     (def q = (p 7)) ((type-apply q Rat) TRUE) ")
+  (for ([extra '("" "(type-lambda ((: a *)) 1)" "(def other = (type-lambda ((: a *)) 1))")])
+    (check-status (string-append shared extra) 'partial))
+  (check-status (string-append shared "(type-apply q List)") 'fail)
+  (check-status "((type-lambda (a) (head (list 1))) 7) (type-lambda ((: a *)) 1)" 'partial))
+
 (test-case "recursive assumptions are monomorphic after reduction and provisional"
   (check-status "(rec (: f ((lambda (a) (-> a a)) Rat)) (: x Rat) = (f x))" 'full)
   (check-equal? (codes "(rec (: f ((lambda (a) (-> a Rat)) (forall (b) (-> b b))))
@@ -111,6 +321,27 @@
   (define a (check-summary-analysis result))
   (for ([d (analysis-definitions a)]) (check-false (definition-result-signature d)))
   (check-equal? (map (lambda (j) (and (judgment-type j) #t)) (analysis-expressions a)) '(#t #f)))
+
+(test-case "withdrawing a recursive assumption reports each independent conflict once"
+  (define (errors body)
+    (codes (format "(rec (: r Rat) = (let f = ~a r))" body)))
+  (for ([f '("(type-lambda ((: F (-> * *))) (lambda ((: x (F Rat))) (add x 1)))"
+             "(lambda ((: x (forall ((: F (-> * *))) (F Rat)))) (add x 1))"
+             "(type-lambda ((: F (-> * *)))
+                (add (type-apply (type-lambda (a) (lambda ((: x (F a))) x)) Rat) 1))")])
+    (check-equal? (errors f) '(TYPE_CONFLICT) f))
+  (check-equal? (errors "(type-lambda ((: F (-> * *))) (lambda ((: x (F Rat))) (add x x)))")
+                '(TYPE_CONFLICT TYPE_CONFLICT)))
+
+(test-case "opening a callback during recursive rechecking preserves its type binder"
+  (for ([form '("(lambda ((: g (forall ((: a *)) (-> a (List Error))))) (use g))"
+                "(lambda ((: g (forall ((: a *)) (-> a Rat))))
+                   (use (let z = (head (list 1)) g)))"
+                "(lambda ((: g (forall ((: F (-> * *))) (forall (a) (-> a (F Error))))))
+                   (use (type-apply g List)))")])
+    (define text (format "(def use (: h (forall (b) (-> Bool Rat))) = 7)
+                          (rec (: r Rat) = (let k = ~a r))" form))
+    (check-equal? (count (lambda (code) (eq? code 'TYPE_CONFLICT)) (codes text)) 1)))
 
 (test-case "one validated program, four analyses, no change in erasure or expression counts"
   (define view
@@ -145,6 +376,9 @@
                 "(type-lambda (a) (type-lambda (b) (lambda ((: x a) (: y b)) (if TRUE x y))))"
                 "(rec (: f (-> Rat Rat)) (: x Rat) = (f x)) (def alias = f) (alias TRUE)"
                 "(type-lambda (a) (lambda ((: x (List a))) x))"
+                "(def p (: n Rat) = (type-lambda (a) (lambda ((: x a)) (head (list 1)))))
+                 ((type-apply (p 7) Rat) TRUE)"
+                "((type-lambda (a) (head (list 1))) 7)"
                 "(def p = (type-apply head Bool)) (map p (list 7))"
                 "(lambda (x) (let y = x (1 y)))"
                 "(list (quote first) (quote second)) (quasiquote (1 (unquote-splicing (list 2))))"

@@ -276,6 +276,7 @@
       assq
       at
       atom
+      attalambda-invalid-type
       begin
       begin0
       binder
@@ -351,6 +352,7 @@
       index
       inner
       insertion
+      invalid-type
       item
       kind
       kinded-binder
@@ -374,6 +376,7 @@
       map
       marker
       memq
+      message
       name
       names
       next-binding
@@ -1561,6 +1564,7 @@
               analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros)
      (<
       =
+      _
       actual
       advance!
       analysis
@@ -1626,8 +1630,11 @@
       expanded-f-analysis
       expanded-f-analysis-trace
       expanded-f-analysis?
+      explicit-form
       explicit?
       expressions
+      extended
+      extra
       filter
       final-nodes
       final-proof
@@ -1644,7 +1651,9 @@
       hash-has-key?
       hash-keys
       hash-ref
+      hash-ref!
       hash-set
+      hash-set!
       hasheqv
       hm-system
       id
@@ -1671,6 +1680,7 @@
       macro-view-source
       macro-view?
       make-fresh
+      make-hasheqv
       make-omega-normalizer
       map
       memv
@@ -1683,6 +1693,8 @@
       omega-analysis
       omega-analysis-trace
       omega-analysis?
+      omega-form?
+      omega-reference
       or
       original
       ormap
@@ -1699,6 +1711,8 @@
       require
       result
       results
+      retained
+      root
       running
       scheme
       set!
@@ -1732,6 +1746,7 @@
       system-f-analysis
       system-f-analysis?
       system-f-omega
+      terms
       trace
       type
       type-system-generalize?
@@ -2391,49 +2406,51 @@
               omega-proper? omega-binder omega-head omega-children omega-construct
               (rename-out (parts omega-parts))
               omega-variable omega-constant omega-arrow omega-forall type-lambda type-apply
-              omega-normalize make-omega-normalizer omega-specialize omega=?
-              omega-well-scoped? omega-types->strings)
+              memo memo-pairs omega-normalize make-omega-normalizer omega-specialize omega=?
+              omega-well-scoped? omega-independent-body omega-diagnostic=? omega-types->strings)
      (* -> = => List Map Option Result Symbol a actual add1 and andmap append append-map
       application application-argument application-function application-kind application?
       apply arg args argument arguments b beta bind binder-kind binding body body-of build
-      cache candidate car case cdr child compound compound-arguments compound-kind
+      cache candidate car case cdr child closed compound compound-arguments compound-kind
       compound-name compound? compute cond cons constructor constructor-arguments
       constructor-name constructor? context define descend domain else env eq? equal? eta
-      expect-kind expected f-type? f-variable-name fn for/and for/fold for/hasheq format free
-      fresh function hash-ref hash-ref! hash-set hash-set! hasheq head higher higher-kind
-      higher? if in-list in-naturals index index-of item k kind kind->string kind-arrow
-      kind-arrow-domain kind-arrow-range kind-arrow? kind? known-kind lambda last left length
-      list make-free make-hasheq make-omega-normalizer map memo memo-pairs memq name names
-      normal normalize not null? omega-arrow omega-binder omega-children omega-constant
-      omega-construct omega-forall omega-head omega-normalize omega-parts omega-proper?
-      omega-specialize omega-types->strings omega-variable omega-well-scoped? omega=?
-      operator operator-body operator-kind operator-variable operator? or pair? parts provide
-      quantified quantified-body quantified-variable quantified? quote racket/list
-      racket/string raise-argument-error raise-arguments-error range remove-duplicates remq
-      rename-out render require result right rigid rigid? rows same? scope step string-join
-      struct struct-out symbol->string t type type-apply type-kind type-lambda types unary
-      under universal universal-body universal-variable universal? unless v values variable
-      variable? variables walk who x xs y ys))
+      expect-kind expected f-type? f-variable-name flatten fn foldr for/and for/fold
+      for/hasheq for/list format free fresh function hash-ref hash-ref! hash-set hash-set!
+      hasheq head higher higher-kind higher? if in-list in-naturals index index-of k kind
+      kind->string kind-arrow kind-arrow-domain kind-arrow-range kind-arrow? kind?
+      known-kind lambda last left length list make-free make-hasheq make-omega-normalizer
+      map memo memo-pairs memq name names normal normalize not null? omega-arrow
+      omega-binder omega-children omega-constant omega-construct omega-diagnostic=?
+      omega-forall omega-head omega-independent-body omega-normalize omega-parts
+      omega-proper? omega-specialize omega-types->strings omega-variable omega-well-scoped?
+      omega=? operator operator-body operator-kind operator-variable operator? or pair pair?
+      parts prior-actual prior-expected provide quantified quantified-body
+      quantified-variable quantified? quote racket/list racket/string raise-argument-error
+      raise-arguments-error range remove-duplicates remq rename-out render require result
+      right rigid rigid? rows same? scope step string-append* struct struct-out
+      symbol->string t tag type type-apply type-kind type-lambda types unary under universal
+      universal-body universal-variable universal? unless v values variable variable?
+      variables walk who x xs y ys))
     (static-system-f-annotations
      "runner/static/system-f-annotations.rkt"
      ((require "../../lang/static-data.rkt" "system-f-types.rkt" "system-f-omega.rkt"
                "inference.rkt" "proof.rkt"))
-     (provide check-annotation check-type-binder data-type? unsupported-container)
-     (* Bool Byte Char List Map Option Rat Result String Symbol TYPE_CONFLICT
-      UNSUPPORTED_DATA_DOMAIN Unit and andmap application apply arg args at binder body build
-      cadr car check-annotation check-type-binder cond conflict constructor
-      constructor-arguments constructor-name constructor? container? context data-type? data?
-      defer-data? define else eq? equal? established established-proof expect expected
-      extension extra fn for/list forall format gap hash-ref hash-ref! hash-set if in-list
-      inner invalid issue item judgment judgment-proof judgment-type k kind->string
+     (provide extension check-annotation check-type-binder data-type? make-container-check)
+     (* => Bool Byte Char List Map Option Rat Result String Symbol TYPE_CONFLICT
+      UNSUPPORTED_DATA_DOMAIN Unit and andmap application apply arg args at binder body
+      build cadr car check-annotation check-data? check-type-binder checked cond conflict
+      constructor constructor-arguments constructor-name constructor? container? context
+      data-type? data? define else eq? equal? established established-proof expect expected
+      extension extra fn for/list forall format hash-ref hash-ref! hash-set if in-list inner
+      inspect? invalid issue item judgment judgment-proof judgment-type k key kind->string
       kind-arrow kind-arrow-domain kind-arrow? kinded-binder-kind kinded-binder-origin
-      kinded-binder? lambda make-hasheq map memq name normal normalize not null?
-      omega-children omega-constant omega-construct omega-forall omega-head omega-proper?
-      omega-variable operand operator or ormap param part parts proof-join proof-status
-      provide quote read-kind require rigid scope seen state t text type type-apply type-kind
-      type-lambda type-variable-name? unsupported unsupported-container valid value variable
-      visit walk want written written-kind-arguments written-kind-name written-type-arguments
-      written-type-location written-type-name))
+      kinded-binder? lambda list make-container-check make-hasheq map map-key memq name
+      normal normalize not null? omega-children omega-constant omega-construct omega-forall
+      omega-head omega-proper? omega-variable operand operator or ormap param part parts
+      proof-join proof-status provide quote read-kind require rigid scope seen state t text
+      type type-apply type-kind type-lambda type-variable-name? unsupported valid value
+      variable visit walk want written written-kind-arguments written-kind-name written-type
+      written-type-arguments written-type-location written-type-name))
     (static-system-f
      "runner/static/system-f.rkt"
      ((require racket/list
@@ -2446,7 +2463,7 @@
                "system-f-library.rkt"
                "types.rkt"
                "contracts.rkt"))
-     (provide check-f)
+     (provide check-f omega-form?)
      (*
       ->
       List
@@ -2456,13 +2473,16 @@
       UNSUPPORTED_CONTRACT
       UNSUPPORTED_DATA_DOMAIN
       abstract-inputs
-      abstract-inputs-inputs
       abstract-inputs-variable
       abstract-inputs?
       actual
       alpha=?
       and
       andmap
+      annotated
+      annotated-input
+      annotated-input-domain
+      annotated-input-evidence
       annotation
       application
       apply
@@ -2473,6 +2493,8 @@
       assumption
       at
       binder
+      binders
+      binding
       body
       builtin
       cadr
@@ -2486,6 +2508,7 @@
       check-input
       check-recursive
       check-type-binder
+      checked
       child
       children
       code
@@ -2496,7 +2519,6 @@
       cons
       constructor
       constructor-arguments
-      constructor-inputs?
       constructor?
       context
       contract-ref
@@ -2505,32 +2527,39 @@
       data
       data-list
       data-type?
+      declared
       define
       detail
+      domain
       drop
       element
       elements
       else
+      entry
       environment
       eq?
+      equal?
       error
       established
       established-proof
       expected
       explicit
+      extended
+      extension
       finish
       for
+      for/first
       for/fold
       for/list
-      format
+      fresh
       function
-      gap
       generated?
       group
       hash-has-key?
       hash-ref
       hash-ref!
       hash-set
+      hash-set!
       hasheq
       hasheqv
       head
@@ -2539,7 +2568,9 @@
       in-list
       initial
       input
+      input-shape
       inputs
+      inspect
       instantiate
       issue
       item
@@ -2549,7 +2580,6 @@
       judgment-proof
       judgment-type
       kind
-      kind-arrow?
       lambda
       leading
       left
@@ -2561,6 +2591,7 @@
       list-group
       literal
       location
+      make-container-check
       make-hasheq
       memq
       min
@@ -2572,10 +2603,14 @@
       normalize
       not
       null?
+      old
       omega-arrow
       omega-binder
+      omega-diagnostic=?
       omega-forall
+      omega-form?
       omega-head
+      omega-independent-body
       omega-parts
       omega-proper?
       omega-specialize
@@ -2586,17 +2621,29 @@
       or
       ormap
       owner
+      p
       pair?
+      parameter
       parameter-node-annotation
       parameter-node-parameter-location
+      parameter-node?
       parts
+      previous
       problem
+      problem-actual
+      problem-code
+      problem-detail
+      problem-expected
+      problem-location
+      project
       proof
       proof-join
+      proof-problems
       proof-status
       provide
       quote
       racket/list
+      recheck?
       record
       recursive-binding-annotation
       recursive-binding?
@@ -2606,6 +2653,7 @@
       require
       result
       results
+      retained
       right
       root
       row
@@ -2614,6 +2662,7 @@
       seen
       self
       set!
+      shape
       source
       source-binding-id
       source-binding-location
@@ -2629,6 +2678,7 @@
       state
       step
       steps
+      struct-copy
       system-f
       t
       tail
@@ -2637,12 +2687,14 @@
       terms
       type
       type-apply
+      type-inputs
       type-kind
       type-lambda
       type-step?
       types
       universal-type
-      unsupported-container
+      unproved
+      unproved-shape
       value
       values
       var
@@ -2651,7 +2703,8 @@
       when
       written
       written-type-location
-      written-type-name))
+      written-type-name
+      written-type?))
     (static-system-f-library
      "runner/static/system-f-library.rkt"
      ((require racket/list
@@ -2665,8 +2718,11 @@
      (provide library-instance
               check-input
               (struct-out abstract-inputs)
-              specialize-inputs)
+              (struct-out annotated-input)
+              type-inputs input-shape specialize-inputs)
      (->
+      =
+      =>
       Arrow
       MISSING_TYPE_ARGUMENT
       TYPE_CONFLICT
@@ -2678,37 +2734,50 @@
       actual
       and
       andmap
+      annotated-input
+      annotated-input-domain
+      annotated-input-evidence
+      append
       args
       arity
       assign!
       at
       bad
+      binder
       cadr
       car
       cdr
       check-input
+      compare
       compatible?
       complete
       cond
       cons
+      continuation
       contract-ref
       convert
       count
       data-type?
       define
+      define-values
+      detail
       domain
       domains
       else
       entry
       eq?
+      equal?
       established
       established-proof
+      evidence
       expected
       explicit
       for
+      for/first
       format
       hash-has-key?
       hash-ref
+      hash-ref!
       hash-set!
       head
       id
@@ -2716,7 +2785,9 @@
       in-list
       in-naturals
       index
+      input-shape
       inputs
+      inspect
       instances
       issue
       item
@@ -2724,6 +2795,7 @@
       judgment-inputs
       judgment-proof
       judgment-type
+      kind->string
       lambda
       left
       let
@@ -2735,19 +2807,31 @@
       library-instance
       location
       loop
+      make-container-check
+      make-hasheq
       make-hasheqv
       map
       match!
+      memo
+      memo-pairs
       memv
       name
       node
+      normalize
       not
       null?
+      omega-binder
+      omega-children
       omega-construct
       omega-forall
       omega-head
       omega-parts
       omega-proper?
+      omega-specialize
+      opaque-result
+      opaque-result-type
+      opaque-result?
+      open-body
       operands
       or
       origin
@@ -2758,6 +2842,7 @@
       pattern-name
       pattern-parts
       pattern?
+      project
       proof-join
       proof-status
       provide
@@ -2765,12 +2850,16 @@
       racket/list
       replace
       require
+      required
+      result
+      reverse
       right
       row
       same?
       scheme-restricted
       scheme-type
       scheme-variables
+      seen
       set!
       signature
       source-node-children
@@ -2778,22 +2867,32 @@
       source-node-location
       specialize-inputs
       state
+      step
       struct
       struct-out
       sub1
       substitute
+      t
       template
       type
       type-form-arguments
       type-form-name
       type-form?
+      type-inputs
+      type-kind
       type-variable-id
       type-variable?
+      universal-pattern
+      universal-pattern-type
+      universal-pattern?
       unless
+      v
       value
+      values
       variable
       variables
       when
       written-type-location
       x
+      y
       zero?))))

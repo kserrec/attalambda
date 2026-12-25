@@ -154,7 +154,8 @@
      "module-binding recursion is forbidden; rec supports only self recursion"]
     [(and expression (syntax-property expression 'attalambda-duplicate))
      (format "duplicate definition: ~s" (syntax-e expression))]
-    [(and expression (identifier? expression))
+    [(and expression (identifier? expression)
+          (not (syntax-property expression 'attalambda-invalid-type)))
      (format "unknown AttaLambda name: ~s" (syntax-e expression))]
     [(datum-failure-expression? expression)
      "unsupported literal; only exact Rat, String, and ASCII Char literals are supported"]

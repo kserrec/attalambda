@@ -176,6 +176,14 @@ remaining input constraints for newly exposed data restrictions.
 An incomplete call can still reveal a conflict without supplying a
 result type. No type reduction takes place during execution.
 
+For compatibility, Fω uses the original System F judgments for
+top-level forms written entirely in System F, including the definitions
+they depend on. A form uses the extended rules if it contains Fω syntax
+or references a definition that uses it. In a mixed program the checker
+can revisit an incomplete System F definition to retain additional input
+constraints for Fω callers. Its original proof, signature and coverage
+stay in place. See [the two calls to `first-in`](docs/static-checking-contracts.md#constructors-and-data).
+
 During ordinary expansion the two type macros return their operand and
 the binder forms retain only the name. Resolving syntax in context keeps
 ordinary bindings named `type-apply` or `type-lambda` working. No checker
