@@ -9,8 +9,8 @@ release facts are in the
 
 ## Practical Lisp programs
 
-The [five modules](design/practical-lisp.md#five-modules) on
-`milestone-practical-lisp` exercise existing language features.
+The [five modules](design/practical-lisp.md#five-modules) in 0.12.0
+exercise the public language.
 
 | Behavior | Executable evidence |
 | --- | --- |
@@ -54,7 +54,7 @@ covers running the compiled executable at both installation paths.
 exports, cycles and errors before demand. [Runtime tests](../tests/program-runtime-test.rkt)
 compare shared and independent reads and verify that unused definitions
 remain lazy. [Checker tests](../tests/program-check-test.rkt) distinguish
-shared from separate type constraints under all three systems, in both
+shared from separate type constraints under all four systems, in both
 import orders. [Shell tests](../tests/program-shell-test.rkt) exercise
 private helpers, retained bindings, independent clients and failed loads.
 The [terminal tests](../tests/interactive_pty.py) interrupt a load before
@@ -97,7 +97,7 @@ and check failure locations, type capture and all three expansion limits.
 ## Lisp data candidate
 
 The [data rules](design/lisp-data.md) apply on `main`.
-The released command remains 0.11.0.
+The Linux archive includes them starting with 0.12.0.
 
 | Behavior | Executable evidence |
 | --- | --- |

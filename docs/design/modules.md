@@ -1,6 +1,6 @@
 # Modules and libraries
 
-The source on `main` implements this design.
+Version 0.12.0 implements this design.
 The published 0.11.0 command predates modules.
 
 The [third Lisp milestone](../../PLAN.md#lisp-milestone-3--modules-and-libraries)
@@ -90,7 +90,7 @@ In `right.attl`, give the imported macro a local name.
 ```
 
 In `main.attl`, import both results. The program prints `[7, 8]`
-and must pass all three checkers.
+and must pass all four checkers.
 
 ```lisp
 #lang attalambda
@@ -173,7 +173,7 @@ coverage and type erasure as in single files. The
 [three identity variants](lisp.md#sharing-during-checking) keep their
 verdicts even if the imports are reversed. In particular, `simple`
 must see both clients constrain one type, HM can generalize `id`,
-and System F requires explicit polymorphism for a full pass.
+and System F and Fω require explicit polymorphism for a full pass.
 
 Show the entry and dependency edges with file names in the report.
 Disambiguate definitions by their source. Preserve the original file,

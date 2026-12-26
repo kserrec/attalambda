@@ -2,38 +2,54 @@
 
 ## Current work
 
-**[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
+[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
 passed [review](#review-of-practical-lisp-programs) and
-[Linux candidate verification](#verification-of-the-reviewed-practical-lisp-programs)**
-on `milestone-practical-lisp`. Try the
-[interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
-or follow the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
-The branch awaits a merge decision. Publication and website work
-remain separate. The next proposed milestone is
-[learning tools](#after-the-lisp-foundations). Plan it in phases before
-implementation, following the
-[execution rules](#how-to-execute-the-plan) and [project direction](#direction).
+[Linux verification](#verification-of-the-reviewed-practical-lisp-programs).
+Local `main` fast-forwarded from `6a5e9d0` to `978091a`.
+The approved sequence is to finish the memory investigation, ship
+[0.12.0](docs/releases/0.12.0.md), update the website, then build
+[learning tools](#after-the-lisp-foundations) before adding a checker.
+The [project direction](#direction) and [execution rules](#how-to-execute-the-plan)
+continue to apply. No new runtime forms or effects are planned.
 
-The [System Fω checker](docs/design/system-f-omega.md) merged into
-`main` at `6a5e9d0`. Files and closed programs now have four checker
-choices on `main` alongside [quotation](docs/design/lisp-data.md),
-[hygienic macros](docs/design/hygienic-macros.md) and
-[modules](docs/design/modules.md). [O5](#phase-o5--enable-the-public-syntax-and-fourth-checker-together)
-enabled the syntax and checker together. [O6](#phase-o6--teach-and-prepare-the-executable-candidate)
-and [O7](#phase-o7--verify-the-system-f-omega-candidate) prepared and
-verified the first Linux candidate. The [post-milestone review](#review-of-system-f-omega)
-verified the updated build from `d3b10b7`. Release and website work
-remain separate decisions.
+## Release 0.12.0
 
-The [System F milestone](#system-f-milestone) shipped in
-[0.11.0](docs/releases/0.11.0.md). [Compare the three checkers](https://attalambda.com/examples#comparison)
-on the same program or follow the [lesson on passing a polymorphic function](https://attalambda.com/learn#polymorphic-parameter).
-The [handoff](HANDOFF.md) records the published binary and verification.
+### Phase R1 — Preserve sharing and prepare the release
+
+- [x] 1. Compare the named fixed point with a delayed recursive call
+  on 2,048 input lines and on repeated calls with visible effects.
+  [Measurements and reproduction](docs/design/practical-lisp-measurements.md#can-we-change-the-fixed-point-for-every-program)
+  show a space saving and a repeated write. Keep the runtime intact.
+  Cover repeated calls and a newly demanded depth in the session test.
+- [x] 2. Project `0.12.0` to package version `0.12`. Update distribution
+  checks, version fixtures, the offline guide and the public documentation.
+  An expansion test failed in all four cases without an installed
+  collection. Resolve the expander relative to that test. All 400 focused
+  checks across program, session, distribution and boundaries passed.
+- [x] 3. All 140 test files passed in 37m01s with corrected Racket CS
+  9.3 and no package registration. The suite reported 27,913 Racket
+  tests and 51 terminal tests. Purity passed over 41 production files.
+  The boundary check passed. Verified the release example and both
+  sharing traces. Independent review found stale checker counts.
+  Corrected those guides and checked documentation links, specification
+  hashes and the preserved plan archive.
+
+### Phase R2 — Publish the Linux archive and update the site
+
+- [ ] 1. Build on a clean checkout, check both installation locations
+  and compare the examples against the exact executable.
+- [ ] 2. Tag the tested commit. Publish only the Linux x86-64 archive
+  and its checksum. Download both anonymously and repeat the tests.
+- [ ] 3. Publish the verified five pages in the site repository.
+  Preserve existing links and lessons, compare four checkers and add a
+  path through quotation, macros, modules and the interpreter. Verify
+  both domains, then record the [release ledger](docs/design/standalone-distribution.md#public-release-ledger)
+  and [handoff](HANDOFF.md).
 
 ## Lisp roadmap
 
 **Lisp data merged at `2e96ba4` after [L7](#phase-l7--verify-the-data-candidate).**
-The released language remains [0.11.0](docs/releases/0.11.0.md).
+The published language at that merge was [0.11.0](docs/releases/0.11.0.md).
 The [main workflow](https://github.com/kserrec/attalambda/actions/runs/51486716778)
 passed the source suite, Linux and Windows installation checks and
 Intel Mac build. GitHub could not assign an Apple Silicon runner on
@@ -44,7 +60,7 @@ and the [Lisp review](#review-of-lisp-data-and-macros).**
 **[Milestone P](#lisp-milestone-3--modules-and-libraries) merged at
 `1302ec2` after [P6](#phase-p6--verify-the-module-candidate) and
 the [module review](#review-of-modules-and-libraries).**
-The reviewed build is unpublished.
+That reviewed build was a local candidate.
 
 A learner should be able to build a little language **in AttaLambda**.
 Start by inspecting a call as a list of data. Give the call a meaning

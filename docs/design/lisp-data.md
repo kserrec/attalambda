@@ -1,8 +1,8 @@
 # Symbols and quotation
 
-This guide describes symbols and quotation on `main`. The
+This guide describes symbols and quotation in 0.12.0. The
 [amendments](../specifications/README.md#lisp-data-amendments-2026-12-23)
-define the rules. The published 0.11.0 command has the
+define the rules. The 0.11.0 command has the
 [earlier behavior](lisp.md#compatibility-across-versions).
 
 `(add 1 2)` computes 3. `(quote (add 1 2))` builds a List containing a
@@ -16,7 +16,7 @@ A symbol is a name as data. It has no scope or reference to a binding.
 Here `s` means `(make-symbol "x")`. These are ordinary curried functions.
 For example, `(symbol-name s)` contributes three source expressions and
 `(symbol-eq s (make-symbol "x"))` contributes six. The contracts are
-complete for the indicated inputs in all three systems.
+complete for the indicated inputs in all four systems.
 
 | Call | Accepts | Pure operation | Result | Near miss |
 | --- | --- | --- | --- | --- |
@@ -89,7 +89,7 @@ zero-argument type constructor from an existing variable.
 (print ((type-apply keep Rat) 7 (quote x)))
 ```
 
-All three checks must pass and execution must print `7`. The binder
+All four checks must pass and execution must print `7`. The binder
 names a variable. The second argument has the concrete type. The
 System F signature can print as `(forall (a) (-> a (-> (Symbol) a)))`.
 Replacing `(quote x)` with `"x"` preserves execution and both inference
@@ -117,7 +117,7 @@ Each recognized marker takes exactly one operand. With no shadowing,
 `(quote)`, `(quote x y)`, `(unquote 1)`, `(quasiquote ((unquote)))`
 and `(quasiquote (unquote-splicing (list 1)))` are invalid in every mode.
 In contrast, `(quote (unquote))` is a one-element List containing the
-symbol `unquote` and passes all three checks.
+symbol `unquote` and passes all four checks.
 
 A bare name in data is always a symbol. In templates only the three
 template markers affect depth. An inner `quote` is just a name there.
@@ -162,7 +162,7 @@ with distinct names for the results.
 ```
 
 Both lengths are 4 and the last element of both Lists is 9. The two
-prints together produce `44`. All three checkers must reject each example
+prints together produce `44`. All four checkers must reject each example
 because the Lists mix a Symbol and a Rat. The hand-written type argument
 lets System F check the tail independently. It erases to `NIL`.
 Inspecting or printing the Lists never calls `if-zero`.
@@ -176,12 +176,12 @@ Inspecting or printing the Lists never calls `if-zero`.
 | `(quasiquote ((unquote-splicing (type-apply NIL Rat)) 2))` | `(append (type-apply NIL Rat) (list 2))` | `[2]` |
 | `(quasiquote (quasiquote (unquote x)))` | `(list (make-symbol "quasiquote") (list (make-symbol "unquote") (make-symbol "x")))` | `[SYMBOL("quasiquote"), [SYMBOL("unquote"), SYMBOL("x")]]` |
 
-The first five pass all three checks. The last has no live reference to
-`x` but fails all three because the outer List mixes a Symbol and a List.
+The first five pass all four checks. The last has no live reference to
+`x` but fails all four because the outer List mixes a Symbol and a List.
 Replacing `x` there with `(unquote 7)` makes 7 live and replaces only
 `(make-symbol "x")` with 7 in the construction. With a local value named
 `unquote`, `(quasiquote ((unquote x)))` instead gives the same data as
-`(quote ((unquote x)))` and passes all three checks.
+`(quote ((unquote x)))` and passes all four checks.
 
 ### Demand and failures
 
@@ -192,9 +192,9 @@ Replacing `x` there with `(unquote 7)` makes 7 live and replaces only
   template and printing that List, then printing the next read. A shared
   binding yields first, first, second. Separate reads yield first, second,
   third. Skipping the template leaves first for the final read. The
-  inserted Results have one common type. All three checks pass and
+  inserted Results have one common type. All four checks pass and
   consume no input.
-- In `(quasiquote ((unquote-splicing 1) 2))` all three checkers reject
+- In `(quasiquote ((unquote-splicing 1) 2))` all four checkers reject
   the Rat operand. Running `(append 1 (list 2))` and the template gives
   `ERROR(append(arg1 expected LIST got RAT))`. Nothing demands the suffix
   on this failure. A preceding ordinary element adds the existing
@@ -236,7 +236,7 @@ The distinction is visible in 0.11.0. Printing `(list 1 2)` and
 `(cons 1 (cons 2 NIL))` gives the same output. System F fully checks the
 first and leaves the second partial. Both inference modes pass both.
 
-| Expression inside `print` | Run | Simple | HM | System F | Source expressions in inference / F |
+| Expression inside `print` | Run | Simple | HM | System F and Fω | Source expressions in inference / explicit |
 | --- | --- | --- | --- | --- | --- |
 | `'(1 2)` | `[1, 2]` | Pass | Pass | Pass | 3 / 3 |
 | `'(x y)` | `[SYMBOL("x"), SYMBOL("y")]` | Pass | Pass | Pass | 3 / 3 |
@@ -302,7 +302,7 @@ original again to check it still contains both `x` symbols. Also try
 `'x`, a tree with no matches and `'(stdout "quiet")`. Only the first
 changes. The last must never write `quiet` as a side effect.
 
-All three report **FAIL** at line 8, column 32 (counting from zero).
+All four report **FAIL** at line 8, column 32 (counting from zero).
 The inner List starts with two Symbols and ends with the Rat `2`.
 A List needs one element type.
 
@@ -311,10 +311,10 @@ A List needs one element type.
   not change the parameter's type within a branch.
 - **Hindley–Milner** can give different uses of a definition different
   types. Inside this recursive function, the parameter still has one type.
-- **System F** lacks annotations for the recursive name and its parameter.
-  Those gaps do not hide the conflict it can establish in `original`.
+- **System F and Fω** lack annotations for the recursive name and its parameter.
+  Those gaps do not hide the conflict they can establish in `original`.
 
-For a version all three can check, give the transformation a flat List
+For a version all four can check, give the transformation a flat List
 of Symbols.
 
 ```lisp

@@ -277,7 +277,7 @@
    (check-command-success (run '("--help")) expected-help)
    (check-command-success
     (run '("--version"))
-    #"AttaLambda 0.11.0\n")
+    #"AttaLambda 0.12.0\n")
 
    (for ([arguments
           (in-list '(()
@@ -361,7 +361,7 @@
      (check-command-failure
       (run '("--version"))
       #rx"invalid product version metadata"))
-   (write-exact-bytes product-version-file #"0.11.0\n")
+   (write-exact-bytes product-version-file #"0.12.0\n")
 
    ;; Validation precedence rejects names and metadata before source content.
    ;; None of the dotenv-spelled paths below is created or opened.

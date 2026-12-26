@@ -1,11 +1,9 @@
 # Public API
 
-This reference covers AttaLambda 0.11.0 and marks additions available
-from source. [Symbols and quotation](#symbols-and-quotation) are on
-`main` together with [hygienic macros](#hygienic-macros).
-[Modules and libraries](#modules-and-libraries) and
-[System Fω](#system-f-omega) are also on `main`.
-Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
+AttaLambda 0.12.0 adds [symbols and quotation](#symbols-and-quotation),
+[hygienic macros](#hygienic-macros), [modules](#modules-and-libraries)
+and [System Fω](#system-f-omega).
+Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 added
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
 Older 0.6.0 binaries lack
@@ -35,7 +33,7 @@ The shell's optional automatic echo observes expression values.
 
 ## Optional static checking
 
-From the extracted 0.11.0 archive:
+From the extracted 0.12.0 archive, try the default checker.
 
 ```sh
 ./bin/attalambda --check examples/hello.attl
@@ -43,16 +41,17 @@ From the extracted 0.11.0 archive:
 
 From a registered source checkout, the equivalent command is
 `racket runner/attalambda.rkt --check examples/hello.attl`.
-Single-file checks take exactly one path. Version 0.11.0 accepts four spellings.
+Single-file checks take exactly one path. Version 0.12.0 accepts five spellings.
 
 ```sh
 attalambda --check FILE.attl          # same as --check=hm
 attalambda --check=hm FILE.attl
 attalambda --check=simple FILE.attl
 attalambda --check=system-f FILE.attl
+attalambda --check=system-f-omega FILE.attl
 ```
 
-The source on `main` adds [`--check=system-f-omega`](#system-f-omega).
+The [fourth checker](#system-f-omega) extends System F with type operators.
 An unknown system is command misuse (status 64). The `System:` line
 follows the scope and any module list. When type syntax is present,
 the two inference systems add `Input: erased` after that line. All existing
@@ -187,12 +186,12 @@ Files and REPL entries erase types before execution. Only shape errors,
 such as an arrow missing its result type, invalidate syntax in all modes.
 `hm` and `simple` check the erasure and add `Input: erased` to the report
 when type syntax was present. They never certify written types.
-See [one file under the three released systems](../README.md#try-system-f-from-source).
+See [one file under three of the four systems](../README.md#try-system-f-from-source).
 
 ### System F Omega
 
-**Available on `main`.** Use the [source setup](../README.md#run-it-from-source)
-or a build of `main`. The selector is exactly `--check=system-f-omega`.
+Use the Linux archive or the [source setup](../README.md#run-it-from-source).
+The selector is exactly `--check=system-f-omega`.
 It works before a single file or before `--program`. The report says
 `System: system-f-omega`. Plain `--check` still selects HM.
 
@@ -382,10 +381,10 @@ and `function` denote parameters, not an Any or Function runtime type.
 
 ## Modules and libraries
 
-**Available from source on `main`.** Start with the
+Start with the
 [two-file example](../README.md#share-a-form-across-files) or the
 [four-file walkthrough](design/modules.md#four-files).
-On `milestone-practical-lisp`, two clients share a
+Two clients share a
 [library for inspecting lambda terms](design/practical-lisp.md#five-modules).
 The optional checkers analyze the clients and libraries. Terms
 supplied through quotation or line input receive no static type
@@ -425,7 +424,7 @@ effects persist. See [interactive loading](design/modules.md#interactive-loading
 
 ## Hygienic macros
 
-**Available from [source](../README.md#run-it-from-source) on `main`.** Declare a macro at the top level
+Declare a macro at the top level
 of a file or shell entry. Use it at the head of an expression.
 
 ```lisp
@@ -485,7 +484,7 @@ and macros together on success. Use `:names` or Tab to find them and
 
 ## Symbols and quotation
 
-**Available from source on `main`.** A symbol is a name you can store, compare
+A symbol is a name you can store, compare
 and print. If `x` is bound to 2, then `x` gives 2, `'x` gives
 `SYMBOL("x")`, and `"x"` gives a String. A quoted name needs no binding.
 A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
@@ -506,7 +505,7 @@ A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
 
 This prints `[1, 2, 3, 4]`. It runs like
 `(print (cons 1 (cons n (append (list 3 4) NIL))))`. The template
-passes all four checks on the milestone branch. The hand-written `NIL` needs
+passes all four checks. The hand-written `NIL` needs
 `(type-apply NIL Rat)` for a full pass in either explicit system. A splice always uses
 `append`, even in the last position. A non-List such as `1` there
 fails all checks and produces an `append` Error if run.
@@ -648,7 +647,7 @@ require the named tagged type and use ordinary TypeMismatch and incoming-Error
 propagation, except that `error-to-string` deliberately consumes Error as data.
 `(error-to-string 5)` therefore returns a TypeMismatch expecting ERROR.
 The generic unary `value-to-string` also consumes Error as printable data.
-The released twelve renderers and `symbol-to-string` on `main` are
+The thirteen renderers are
 pure. Calling them alone produces no output.
 
 | Function | Display representation |
@@ -659,7 +658,7 @@ pure. Calling them alone produces no output.
 | `byte-to-string` | `BYTE(n)`, where n is decimal 0–255. |
 | `char-to-string` | Printable ASCII `#\A`; named `#\space`, `#\tab`, `#\newline`, `#\return`; otherwise decimal `CHAR(n)`. |
 | `string-to-string` | Double-quoted, byte-escaped text, such as `"hello"`. |
-| `symbol-to-string` (on `main`) | A name displayed as `SYMBOL("x")`. |
+| `symbol-to-string` | A name displayed as `SYMBOL("x")`. |
 | `list-to-string` | `[]` or comma-separated recursive values, such as `[1, TRUE, "hello"]`. |
 | `option-to-string` | `NONE` or `SOME(value)`; NONE ignores its unused payload. |
 | `result-to-string` | `OK(value)` or `ERR(ERROR(...))`. |
@@ -833,13 +832,13 @@ These behaviors are released in 0.8.0. The full source suite and fresh public
 Linux download pass their tests; see [PLAN.md](../PLAN.md).
 The older 0.7.0 executable has no shell.
 
-With [Lisp data on `main`](#symbols-and-quotation), try `'x` before
+With [Lisp data](#symbols-and-quotation), try `'x` before
 and after entering `(def x = 4)`. Both entries display `=> SYMBOL("x")`.
 Then enter `` `(x ,x) `` to see `=> [SYMBOL("x"), 4]`. The same syntax
 works in files and at the prompt. Use `:reset` to clear any user
 definitions shadowing the quotation forms.
 
-On `milestone-practical-lisp`, [load the demo](design/practical-lisp.md#run-the-interpreter)
+[Load the demo](design/practical-lisp.md#run-the-interpreter)
 to try quoted terms with `run-term`. The command runs the entry and
 keeps just that exported name.
 

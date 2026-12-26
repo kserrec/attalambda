@@ -3,7 +3,7 @@
 [Phase M1](../../PLAN.md#phase-m1--specify-a-small-macro-language)
 specifies this extension in the [three amendments](../specifications/README.md#hygienic-macros-amendments-2026-12-24).
 On `main`, the [same expander](../../ARCHITECTURE.md#private-macro-expansion)
-serves file execution, all three file checkers and [interactive use](../API.md#hygienic-macros),
+serves file execution, all four file checkers and [interactive use](../API.md#hygienic-macros),
 including `:load`. The published 0.11.0 command predates macros.
 
 ## Read a rule
@@ -36,7 +36,7 @@ The result is `7`. The caller's `tmp` keeps its binding. The generated
 `zero?` still uses the helper in the macro's file, even if the caller
 binds a different `zero?`. This preservation of bindings is **hygiene**.
 The [two capture tests](lisp.md#2-give-a-call-a-meaning) distinguish
-`7` from `0` and `9` even though all three programs pass all three checks.
+`7` from `0` and `9` even though all three programs pass all four checks.
 
 ## Declarations and visibility
 
@@ -75,7 +75,7 @@ The [two capture tests](lisp.md#2-give-a-call-a-meaning) distinguish
 
 For example, move the `if-zero` declaration below its use. The result
 must stay `7`. In the same file, `(let ((if-zero add)) (if-zero 2 3))`
-must call `add` and give `5`. Both pass all three checks. The latter
+must call `add` and give `5`. Both pass all four checks. The latter
 call creates no macro expansion record. A value called `import`
 continues to work. Source modules remain a
 [separate milestone](lisp.md#module-decisions).
@@ -165,7 +165,7 @@ It does not prevent rule substitution. For instance, the rule
 ```
 
 This builds `(list (list 1 3) (list 2 4))`. Its output is
-`[[1, 3], [2, 4]]` and all three checks pass.
+`[[1, 3], [2, 4]]` and all four checks pass.
 
 | Case | Required outcome |
 | --- | --- |
@@ -221,7 +221,7 @@ printed name or erase scopes by converting to and from text.
 ```
 
 The [hand expansion](lisp.md#protecting-type-variables) calls the
-inner type variable `b`. All three checks pass. Accidentally capturing
+inner type variable `b`. All four checks pass. Accidentally capturing
 the outer `a` still prints `7`, but System F then rejects the number.
 
 Test `forall` separately. The template below introduces a type binder
@@ -240,7 +240,7 @@ in the type of `k` and takes the type of `x` from the caller.
 In the expansion, the annotation on `k` means `(forall (b) (-> a a))`
 under the outer `a`. The captured `t` in the rule is a type fragment.
 It remains in its caller's scope at both occurrences inside `forall`.
-This prints `7` and passes all three checks. Change only the hand
+This prints `7` and passes all four checks. Change only the hand
 expansion's `(forall (b) (-> a a))` to `(forall (a) (-> a a))`.
 The term still prints `7`. Only System F fails, since `(type-apply k Bool)`
 now needs a Boolean. A macro cannot itself be called as a type constructor.
@@ -274,8 +274,8 @@ now needs a Boolean. A macro cannot itself be called as a type constructor.
    references. Retain the existing self-recursion rule for `rec`.
    Only then lower for execution or construct the requested source
    view from the same binding-resolved expansion. Use the typed tree
-   for System F and its erasure for simple and HM. Erasure never triggers
-   another expansion. Equivalent hand expansions have the same demand,
+   for System F and Fω. Use its erasure for simple and HM. Erasure never
+   triggers another expansion. Equivalent hand expansions have the same demand,
    diagnostics about types, signatures, gaps, conflicts and verdict.
    Preserve call grouping, particularly for library type arguments.
 
@@ -511,7 +511,7 @@ two separate rules for macros named `twice` and `share`.
 ```
 
 Supply three lines containing `first`, `second` and `third`. Run each
-variant with fresh input. All three systems pass each program. No
+variant with fresh input. All four systems pass each program. No
 checker consumes a line.
 
 | First print | Reads observed, in order, including the last print |
@@ -525,7 +525,7 @@ Also check that `(keep 7 (loop 0))` discards a diverging call, where
 `loop` is an explicitly typed recursive function from Rat to Rat.
 Use a bounded external test for the live control. A macro emitting
 `(head (type-apply NIL Rat))` retains the ordinary `EMPTY-LIST` Error
-and `head(result)` frame. All three checks are partial. Preserve the
+and `head(result)` frame. All four checks are partial. Preserve the
 same refusal to demand a skipped suffix and the same Result Err behavior
 as in [the data tests](lisp-data.md#demand-and-failures).
 
@@ -594,7 +594,7 @@ for transcripts. These are observations **before** the extension.
 
 Keep the following as compatibility tests. Put each row on line 2
 after `#lang attalambda`. All pass in every system. The counts match
-in all three modes.
+in all four modes.
 
 | Existing source | Output | Expressions |
 | --- | --- | --- |
@@ -614,6 +614,6 @@ and reset.
 The original [macro program](lisp.md#2-give-a-call-a-meaning) gave
 status 65 at 3:1 in all five file modes because `define-syntax` was
 unbound on that baseline. On the macro branch the same file prints
-`7` and passes all three checkers. The [acceptance tests](../ACCEPTANCE.md#hygienic-macros)
+`7` and passes all four checkers. The [acceptance tests](../ACCEPTANCE.md#hygienic-macros)
 also cover interactive use and expansion accounting alongside the
 [earlier data and checker comparisons](lisp.md#acceptance-matrix).

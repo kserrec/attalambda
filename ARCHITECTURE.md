@@ -216,12 +216,12 @@ and host/codec contracts remain an explicit trusted basis. See the
 [contract audit](docs/static-checking-contracts.md), and
 [measured corpus](docs/static-checking-corpus.md). Optional checking arrived in
 0.9.0, `list-case` and checker selection in 0.10.0, and explicit System F
-in 0.11.0.
+in 0.11.0. System Fω joined them in 0.12.0.
 
 ## Pure value rendering and printing
 
 Milestone 6 introduced twelve pure public renderers in
-[`core/to-string.rkt`](core/to-string.rkt). The Lisp data candidate adds
+[`core/to-string.rkt`](core/to-string.rkt). Version 0.12.0 adds
 `symbol-to-string`, which wraps the existing escaped String display in
 `SYMBOL(...)`. The value dispatcher in
 [`core/render-value.rkt`](core/render-value.rkt) constructs one fixed-point
@@ -512,7 +512,7 @@ The runtime type tags use Church numerals:
 | 9 | Byte |
 | 10 | Option |
 | 11 | Map |
-| 12 | Symbol (Lisp data candidate) |
+| 12 | Symbol |
 
 Tags are closed discriminants, not public arithmetic values. Structured Error
 kinds and argument positions also reuse tiny Church values as explicitly
@@ -861,8 +861,8 @@ boundaries through renaming and selective export.
 
 ## An interpreter at the application layer
 
-The [practical Lisp programs](docs/design/practical-lisp.md) on
-`milestone-practical-lisp` use five public AttaLambda modules. The
+The [practical Lisp programs](docs/design/practical-lisp.md) in
+0.12.0 use five public AttaLambda modules. The
 [scope utility](examples/lambda-check.attl) sends input through the
 [line parser](examples/lambda-line.attl) and the [term library](examples/lambda-terms.attl).
 The [demo](examples/lambda-demo.attl) sends quoted data through the

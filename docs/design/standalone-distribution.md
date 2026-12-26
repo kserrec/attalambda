@@ -6,7 +6,8 @@ is defined by the [specifications](../specifications/README.md); the
 [host-boundary design](host-boundary.md) defines the effects available to a
 running program.
 
-The [0.11.0 release](../releases/0.11.0.md) adds explicit System F.
+The [0.12.0 release](../releases/0.12.0.md) adds Lisp data, macros,
+modules and System Fω. The [0.11.0 release](../releases/0.11.0.md) adds explicit System F.
 The [0.10.0 release](../releases/0.10.0.md) adds `list-case` and selectable
 static checking. It also changes file-run diagnostics, file replacement
 and TCP address reuse. The [API reference](../API.md) describes the complete
@@ -18,8 +19,7 @@ published artifacts.
 
 ## Local candidate builds
 
-Use a clean checkout of `main` for modules and System Fω or
-`milestone-practical-lisp` for the [offline interpreter lesson](practical-lisp.md#use-the-linux-build).
+Use a clean checkout of `main` for modules, System Fω and the [offline interpreter lesson](practical-lisp.md#use-the-linux-build).
 Build using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
@@ -31,8 +31,8 @@ tooling/build-linux-distribution.sh "$candidate"
 tooling/test-linux-distribution.sh "$candidate"
 ```
 
-Keep this output separate from release downloads. The builder retains
-the 0.11.0 filename, version and standard artifact label. Identify
+Keep this output separate from release downloads. Local builds can
+share a version and filename with a public archive. Identify
 the local build by the source commit and clean tree in
 `BUILD-MANIFEST.txt` and by its own checksum. It is unpublished.
 The five example files stay the same. The guide includes a
@@ -102,7 +102,7 @@ the corresponding downloaded-user path.
 ## Source and command contract
 
 The [launcher](../../runner/attalambda.rkt) supports the following
-commands from the published 0.11.0 release.
+commands in 0.12.0.
 
 ```text
 attalambda
@@ -115,16 +115,15 @@ attalambda --check FILE.attl
 attalambda --check=hm FILE.attl
 attalambda --check=simple FILE.attl
 attalambda --check=system-f FILE.attl
+attalambda --check=system-f-omega FILE.attl
 attalambda --help
 attalambda --version
 ```
 
-On `main` and the milestone branch, any file operand above can also be
-replaced by `--program ENTRY.attl [LIB.attl ...]` to supply a
-[closed program](modules.md). Only the milestone branch adds
-`attalambda --check=system-f-omega FILE.attl` and
-`attalambda --check=system-f-omega --program ENTRY.attl [LIB.attl ...]`.
-The default remains `hm`.
+Replace any file operand above with `--program ENTRY.attl [LIB.attl ...]`
+to supply a [closed program](modules.md). For example, use
+`attalambda --check=system-f-omega --program main.attl lib.attl` to
+check two files together. The default for `--check` remains `hm`.
 
 The shell forms are released in 0.8.0. The exact Linux archive and fresh public
 download pass isolated terminal and relocation checks; the
@@ -140,7 +139,8 @@ built-ins. Version 0.11.0 adds `--check=system-f` for checking explicit
 type annotations. The inference systems check the erasure.
 A system name outside the selected version’s list is command misuse (64).
 
-In the published release each check form accepts exactly one source path and no accompanying flags. It uses
+Each check accepts either a single file or one complete program.
+It uses
 the same source validation and restricted reader, then expansion-only type
 checking over the captured snapshot. It does not instantiate/evaluate the user
 module, perform program effects, consume answers, or access shell history.
@@ -352,6 +352,7 @@ different syntax, so build tooling checks this closed projection:
 | `0.9.0` | `0.9` |
 | `0.10.0` | `0.10` |
 | `0.11.0` | `0.11` |
+| `0.12.0` | `0.12` |
 
 A new version state requires an explicit plan change.
 The release ledger records observed publication and public-download verification.

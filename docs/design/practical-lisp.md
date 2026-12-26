@@ -6,7 +6,7 @@ need its value? The scope checker answers the first without running
 the expression. The interpreter checks scope and then evaluates a
 closed expression on demand.
 
-**Available on `milestone-practical-lisp`.** The
+**Available in 0.12.0.** The
 [term library](../../examples/lambda-terms.attl),
 [interpreter](../../examples/lambda-interpreter.attl),
 [demo](../../examples/lambda-demo.attl), [line parser](#try-the-line-parser)
@@ -53,7 +53,7 @@ in the measured runs.
 ## Run the interpreter
 
 From the root of a [prepared checkout](../../README.md#run-it-from-source)
-of `milestone-practical-lisp`, run the demo with its two libraries.
+of 0.12.0, run the demo with its two libraries.
 
 ```sh
 racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
@@ -99,11 +99,9 @@ again replaces it. `:reset` clears the session and `:quit` leaves the shell.
 
 ## Use the Linux build
 
-Use a build of `milestone-practical-lisp` with the
+Use the Linux 0.12.0 archive with the
 [offline lesson](../../distribution/GETTING_STARTED.md.in#explore-a-lambda-calculus)
-in `GETTING_STARTED.md`. The version string alone cannot distinguish
-this candidate from the older release. Check the source revision in
-`BUILD-MANIFEST.txt`.
+in `GETTING_STARTED.md`.
 
 Save the five module blocks from that guide in the extracted archive
 root. Keep their filenames and the first line of each block. From that

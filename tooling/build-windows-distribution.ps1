@@ -324,6 +324,7 @@ try {
         "0.9.0`n" { $productVersion = '0.9.0'; $expectedPackageVersion = '0.9' }
         "0.10.0`n" { $productVersion = '0.10.0'; $expectedPackageVersion = '0.10' }
         "0.11.0`n" { $productVersion = '0.11.0'; $expectedPackageVersion = '0.11' }
+        "0.12.0`n" { $productVersion = '0.12.0'; $expectedPackageVersion = '0.12' }
         default { Fail 'VERSION is outside the approved milestone states or lacks one terminal LF' }
     }
     $infoText = [IO.File]::ReadAllText($infoFile)

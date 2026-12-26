@@ -3,10 +3,9 @@
 AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
-rules explain a different result. The release offers `simple`, `hm` and
-[explicit System F](#try-system-f-from-source). The source on `main`
-also offers [System Fω](#try-system-fω-from-source). The
-[guided lessons](https://attalambda.com/learn) start with one function call.
+rules explain a different result. Choose `simple`, `hm`,
+[System F](#try-system-f-from-source) or [System Fω](#try-system-fω-from-source).
+The [guided lessons](https://attalambda.com/learn) start with one function call.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
 [All source syntax will always be Lisp-style](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22),
@@ -34,37 +33,33 @@ This is a complete AttaLambda program:
 (stdout "Hello from AttaLambda.\n")
 ```
 
-On `main` you can [inspect a call as data](#treat-a-program-as-data),
+You can [inspect a call as data](#treat-a-program-as-data),
 [define a new expression form](#define-a-new-form) and
 [share it across files](#share-a-form-across-files).
-All four checkers understand these additions. The public 0.11.0
-Linux download predates them.
-
-Try [an interpreter and a scope checker written in AttaLambda](#run-a-lambda-calculus-in-attalambda)
-on `milestone-practical-lisp`. The [System Fω examples](docs/design/system-f-omega.md#one-difference-one-rule)
+Try [an interpreter and a scope checker written in AttaLambda](#run-a-lambda-calculus-in-attalambda).
+The [System Fω examples](docs/design/system-f-omega.md#one-difference-one-rule)
 show why a function can accept `List` as a type argument and reject
 `(List Rat)` while both calls still print `7` when run.
 
 ## Try it on Linux
 
-The AttaLambda 0.11.0 archive for Linux x86-64
+The AttaLambda 0.12.0 archive for Linux x86-64
 includes its own runtime, so you do not need to install Racket.
 
-Release page: <https://github.com/kserrec/attalambda/releases/tag/v0.11.0>
+Release page: <https://github.com/kserrec/attalambda/releases/tag/v0.12.0>
 
-Version 0.11.0 adds [explicit System F](#try-system-f-from-source).
-The [release notes](docs/releases/0.11.0.md) show how to pass a polymorphic
-function as an argument. The [public API reference](docs/API.md) covers
+The [release notes](docs/releases/0.12.0.md) introduce symbols, quotation,
+hygienic macros, modules and System Fω. The [public API reference](docs/API.md) covers
 the language, interactive shell and file checker.
 
 Download, verify, extract, and run it:
 
 ```sh
-curl -LO https://github.com/kserrec/attalambda/releases/download/v0.11.0/attalambda-0.11.0-linux-x86_64.tar.gz
-curl -LO https://github.com/kserrec/attalambda/releases/download/v0.11.0/SHA256SUMS
+curl -LO https://github.com/kserrec/attalambda/releases/download/v0.12.0/attalambda-0.12.0-linux-x86_64.tar.gz
+curl -LO https://github.com/kserrec/attalambda/releases/download/v0.12.0/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf attalambda-0.11.0-linux-x86_64.tar.gz
-cd attalambda-0.11.0-linux-x86_64
+tar -xzf attalambda-0.12.0-linux-x86_64.tar.gz
+cd attalambda-0.12.0-linux-x86_64
 ./bin/attalambda --version
 ./bin/attalambda examples/hello.attl
 ```
@@ -72,7 +67,7 @@ cd attalambda-0.11.0-linux-x86_64
 You should see:
 
 ```text
-AttaLambda 0.11.0
+AttaLambda 0.12.0
 Hello from AttaLambda.
 ```
 
@@ -89,12 +84,13 @@ Authenticode signing are not distributed.
 ## Optional static checking
 
 From the extracted archive, check a program without running it. The first
-command uses the default Hindley–Milner checker (`hm`). The other commands select simple types and System F.
+command uses the default Hindley–Milner checker (`hm`). The other commands select simple types, System F and System Fω.
 
 ```sh
 ./bin/attalambda --check examples/hello.attl
 ./bin/attalambda --check=simple examples/hello.attl
 ./bin/attalambda --check=system-f examples/hello.attl
+./bin/attalambda --check=system-f-omega examples/hello.attl
 ```
 
 The report names the system, shows inferred signatures, and counts checked
@@ -196,13 +192,10 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The commands below use `milestone-practical-lisp` for the
+The checkout includes the five files for the
 [interpreter and scope checker](#run-a-lambda-calculus-in-attalambda).
-Both this branch and `main` include four type checkers, symbols,
-quotation, macros and modules. [PLAN.md](PLAN.md#current-work) records
-the verification so far.
-[HANDOFF.md](HANDOFF.md) records the published 0.11.0 binary and its
-installation and relocation tests.
+The archive includes these files as complete listings in its offline guide.
+[PLAN.md](PLAN.md#current-work) records current development.
 
 Use an isolated installation of **full Racket CS 9.3** with Expeditor
 already installed. You need write access to its sources and compiled
@@ -213,7 +206,7 @@ Never apply it to a personal or system runtime. The install command
 registers the checkout in the isolated environment's package registry.
 
 ```sh
-git clone --branch milestone-practical-lisp https://github.com/kserrec/attalambda.git
+git clone --branch v0.12.0 https://github.com/kserrec/attalambda.git
 cd attalambda
 racket tooling/prepare-racket-runtime.rkt --apply
 racket tooling/prepare-racket-runtime.rkt --check
@@ -244,8 +237,8 @@ To run the complete test and structural-purity suite:
 
 ## Try System Fω from source
 
-Use the [source setup](#run-it-from-source) or a checkout of `main`.
-The public 0.11.0 download includes System F and predates Fω.
+Use the [source setup](#run-it-from-source) or replace
+`racket runner/attalambda.rkt` with `./bin/attalambda` in the Linux archive.
 
 ### Choose a result type
 
@@ -325,7 +318,7 @@ See the [syntax and checking rules](docs/API.md#system-f-omega).
 
 ## Treat a program as data
 
-Use the [source setup](#run-it-from-source) on `main`.
+Use the [source setup](#run-it-from-source).
 At the shell, `(add 1 2)` computes 3. Put an apostrophe in front of the
 call and `'(add 1 2)` gives `[SYMBOL("add"), 1, 2]`. Now you can inspect
 the name and the arguments without adding anything.
@@ -372,7 +365,7 @@ or see the [macro reference](docs/API.md#hygienic-macros).
 
 ## Share a form across files
 
-Use the [source setup](#run-it-from-source) on `main`.
+Use the [source setup](#run-it-from-source).
 Save this library as `bindings.attl`.
 
 ```lisp
@@ -404,7 +397,7 @@ The first command prints `9`. The second checks both files and gives a
 full pass. At the prompt, `:load-program "main.attl" "bindings.attl"`
 runs the program and makes `answer` available. The import stays local
 to the entry. Try [two clients of one library](docs/design/modules.md#four-files)
-or [compare all three checkers on a shared identity function](docs/design/lisp.md#sharing-during-checking).
+or [compare three checkers on a shared identity function](docs/design/lisp.md#sharing-during-checking).
 
 ## Run a lambda calculus in AttaLambda
 
@@ -424,10 +417,10 @@ racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda
 printf '%s\n' '(lambda (x) x)' '(lambda (x) (x y))' '()' '7x' 'closed' | racket runner/attalambda.rkt --program examples/lambda-check.attl examples/lambda-line.attl examples/lambda-terms.attl
 ```
 
-For the Linux build of this branch, copy the five modules from
+For the Linux archive, copy the five modules from
 [Explore a lambda calculus](distribution/GETTING_STARTED.md.in#explore-a-lambda-calculus)
 in the included guide into the extracted archive root. Run these
-commands there. The public 0.11.0 archive predates this lesson.
+commands there.
 
 ```sh
 ./bin/attalambda --program lambda-demo.attl lambda-interpreter.attl lambda-terms.attl
@@ -519,8 +512,8 @@ particular, `file-round-trip.attl` creates or replaces
 
 ## Project status
 
-Version 0.11.0 adds explicit System F to the two inference systems.
-The [fourth checker on main](#try-system-fω-from-source) adds higher kinds.
+Version 0.12.0 adds Lisp data, macros, modules and
+[higher kinds](#try-system-fω-from-source).
 The default checker, runtime tags and pure lambda calculus remain in place.
 The language also supports `list-case`, interactive use, file execution,
 pure value renderers and generic `print` through the stdout boundary. See

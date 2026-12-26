@@ -1,20 +1,20 @@
 # Specifications
 
 The [Explicit System F amendments](#explicit-system-f-amendments-2026-12-22)
-shipped in [0.11.0](../releases/0.11.0.md). The [released API](../API.md)
-supports `simple`, `hm` (the default) and `system-f`.
+shipped in [0.11.0](../releases/0.11.0.md). The [0.12.0 API](../API.md)
+supports `simple`, `hm` (the default), `system-f` and `system-f-omega`.
 The [Lisp Data amendments](#lisp-data-amendments-2026-12-23) specify
 symbols and quotation for the [first Lisp milestone](../../PLAN.md#lisp-milestone-1--symbols-and-quotation).
 They are implemented on `main` and verified in the [Linux candidate](../../PLAN.md#phase-l7--verify-the-data-candidate).
 The [Hygienic Macros amendments](#hygienic-macros-amendments-2026-12-24)
 specify the [second milestone](../design/hygienic-macros.md).
-On `main`, file execution, all three file checkers and
+On `main`, file execution, all four file checkers and
 [interactive entries](../API.md#hygienic-macros), including `:load`,
 use the [same expander](../../ARCHITECTURE.md#private-macro-expansion).
 The [module amendments](#modules-and-libraries-amendments-2026-12-24)
 specify [modules and libraries](../design/modules.md), now on `main`.
 The [System Fω amendments](#system-f-omega-amendments-2026-12-25)
-define the fourth optional checker, available on `milestone-system-f-omega`.
+define the fourth optional checker, available in [0.12.0](../releases/0.12.0.md).
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1

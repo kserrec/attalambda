@@ -65,6 +65,19 @@
                                           (render-result current value)))))
        (check-equal? actual '("OK(UNIT)" "OK(UNIT)"))
        (check-equal? (get-output-bytes output) #"once"))
+     (test-case "a recursive value shares each demanded unfolding across calls"
+       ;; Moving the recursive reference under an extra lambda would replay
+       ;; the write on each descent. Only a new depth should print a marker.
+       (define entry
+         (prepare
+          "(rec depth =
+             (if (is-ok (stdout \"!\"))
+                 (lambda (n) (if (eq n 0) 7 (depth (sub n 1))))
+                 (exit 1)))
+           (print (depth 1)) (print (depth 1)) (print (depth 2)) (print (depth 0))"))
+       (define trace (open-output-bytes))
+       (parameterize ([current-output-port trace]) (demand-entry current entry))
+       (check-equal? (get-output-bytes trace) #"!!77!77"))
      (test-case "source bindings preserve hygiene without acquiring native privileges"
        (for ([example
               '(("(def eval = add) (eval 1 2)" "3")

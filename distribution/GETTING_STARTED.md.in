@@ -2,11 +2,9 @@
 
 This guide covers the self-contained AttaLambda release archive and
 local builds for the target named above.
-**This build is the practical Lisp candidate.** Its version string and
-archive name still use @VERSION@. The public 0.11.0 download predates
-the fourth checker, modules, macros and quotation. Check
-`BUILD-MANIFEST.txt` for the source commit and working tree status.
-The help for this build lists `system-f-omega`.
+Version 0.12.0 adds symbols, quotation, hygienic macros, modules and
+a fourth checker, System Fω. Check `BUILD-MANIFEST.txt` for the source
+commit and working tree status.
 Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
 register a package. To run an interpreter written in AttaLambda,
@@ -14,10 +12,8 @@ see [Explore a lambda calculus](#explore-a-lambda-calculus).
 
 ## Download, verify, and extract
 
-For this candidate, use `@ARCHIVE_NAME@` and its sibling `SHA256SUMS`
-from the same local build. For a published archive, use both files
-from that GitHub Release and follow the guide inside it. Before
-extracting the archive, verify that its bytes match the supplied checksum:
+Use `@ARCHIVE_NAME@` and its sibling `SHA256SUMS` from the same GitHub
+release or local build. Verify the checksum before extracting the archive.
 
 ```@COMMAND_LANGUAGE@
 @VERIFY_COMMAND@
@@ -170,8 +166,7 @@ are not an atomic operation.
 
 ## System F and System Fω
 
-This candidate adds `--check=system-f-omega`. The published 0.11.0
-command supports `--check=system-f` and the two inference systems.
+Use `--check=system-f-omega` to check higher-kinded type operators.
 Run each command separately. Checking never runs the program.
 
 ### What System F can already do
@@ -337,11 +332,7 @@ transcript Ctrl+C is 130. Explicit `(exit 0)` or `(exit 1)` overrides that statu
 Ordinary language Error/Result Err values do not count as native failures.
 Interactive EOF or `:quit` after recovered errors is 0.
 
-## Lisp data candidate
-
-This build includes symbols and quotation. The published @VERSION@ download
-does not include them. This local build keeps the same version number.
-Use the source commit in `BUILD-MANIFEST.txt` to identify it.
+## Symbols and quotation
 
 A symbol stores a name. In the shell, try `'x` to see `=> SYMBOL("x")`.
 Enter `'(stdout "quiet")` to see `=> [SYMBOL("stdout"), "quiet"]`.
@@ -394,9 +385,8 @@ value of `x`. The same rule applies to the other punctuation names.
 
 ## Hygienic macros
 
-This candidate supports macros in files, at the prompt and in `:load`.
-A macro
-defines a new way to write an expression. AttaLambda expands each use
+Use macros in files, at the prompt and in `:load`. A macro defines
+a new way to write an expression. AttaLambda expands each use
 before checking or running the program.
 
 Save this as `if-zero.attl`.
@@ -489,8 +479,8 @@ file before any of it runs. In file mode the exit status is 65.
 
 ## Share a macro across files
 
-This candidate adds `--program`. The published 0.11.0 archive predates
-modules. To see the difference between data and code, try this at the
+Use `--program` to load several modules. To see the difference
+between data and code, try this at the
 prompt before creating any files.
 
 ```text
@@ -1067,7 +1057,8 @@ you are willing to expose.
 
 ## Release notes
 
-Version 0.11.0 adds explicit System F checking with `--check=system-f`.
+Version 0.12.0 adds Lisp data, hygienic macros, modules and System Fω.
+Version 0.11.0 added explicit System F checking with `--check=system-f`.
 You can pass a polymorphic function to another function and choose a type
 at each use. Type annotations erase before execution. The default is still
 `hm`, and existing programs keep their runtime checks.

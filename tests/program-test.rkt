@@ -1,7 +1,9 @@
 #lang racket/base
-(require rackunit racket/file racket/list
+(require rackunit racket/file racket/list racket/runtime-path
          "helpers/program.rkt" "../runner/program.rkt"
          "../runner/source-file.rkt" "../runner/source-reader.rkt")
+
+(define-runtime-path expander "../lang/expander.rkt")
 
 ;; Expansion alone must reject invalid syntax without instantiation.
 (define (expand-only program)
@@ -10,7 +12,7 @@
   (parameterize ([current-namespace (make-base-namespace)])
     (with-handlers ([exn:fail:syntax?
                      (lambda (failure) (raise (program-syntax-problem program failure)))])
-      (expand (datum->syntax #f `(module test attalambda/lang/expander ,body))))))
+      (expand (datum->syntax #f `(module test (file ,(path->string expander)) ,body))))))
 
 (define (problem? message [kind 'invalid] [path #f])
   (lambda (issue)

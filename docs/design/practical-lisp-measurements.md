@@ -251,3 +251,45 @@ verdicts stayed the same.
 The example still uses the ordinary `rec` form. Allow for memory growth
 on long streams. These finite runs give no constant-space or termination
 guarantee.
+
+## Can we change the fixed point for every program?
+
+We tried delaying each recursive call under an extra unary lambda.
+In the named loop above, replace **both** occurrences of `(s s)`
+inside `fix` with `(lambda (x) ((s s) x))`. Keep the binding of
+`loop` and the input the same. In a separate run on corrected Racket
+CS 9.3 at `978091a`, we collected garbage three times at each sample.
+
+| Named read loop | Live bytes at 128 lines | At 2,048 lines | Change in live composable promises |
+| --- | ---: | ---: | ---: |
+| Original | 94,806,256 | 95,217,824 | +1,920 |
+| Extra lambda | 94,741,016 | 94,746,632 | 0 |
+
+The extra lambda can save space here because each call reconstructs
+the next step. That also changes what repeated calls share. Try this
+file with each version of `fix`.
+
+```lisp
+#lang attalambda
+(def fix f = ((lambda (s) (f (s s))) (lambda (s) (f (s s)))))
+(def step next =
+  (if (is-ok (stdout "!"))
+      (lambda (n) (if (eq n 0) 7 (next (sub n 1))))
+      (exit 1)))
+(def loop = (fix step))
+(print (loop 1))
+(print (loop 1))
+```
+
+The original prints `!!77`. So does replacing the definition of
+`loop` with `(rec loop = (step loop))`. The first descent needs two
+steps and the second reuses both. With the extra lambda we saw
+`!!7!7`. The second descent repeats a write. See the
+[regression test](../../tests/interactive-session-test.rkt) for a
+third call that reaches a new depth.
+
+Keep the existing rule for `rec`. A narrower change would need to
+preserve sharing, including under partial application, and demonstrate
+its benefit on the full utility. This experiment rules out one general
+rewrite. It leaves open whether a different implementation can retain
+less memory with the same observable behavior.

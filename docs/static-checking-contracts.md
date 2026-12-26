@@ -1,6 +1,6 @@
 # Optional static checking: audited built-in contracts
 
-`main` and `milestone-system-f-omega` share 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
+Version 0.12.0 has 136 public value bindings, with 113 complete and 23 partial contracts. The six additions are `make-symbol`, `symbol-name`, `symbol-eq`, `symbol-to-string`, `is-list` and `is-symbol`. Version 0.11.0 has the previous 130 bindings. The [catalog](../runner/static/contracts.rkt) excludes syntax and private scaffolding. Tests compare its entries with actual exports and resolved bindings. Every analysis validates the catalog before inference.
 
 A [macro declaration](API.md#hygienic-macros) supplies syntax rules and has no term signature.
 Each checker applies these contracts to the calls that survive expansion.

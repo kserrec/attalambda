@@ -647,7 +647,7 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     assert loaded.stderr == b"Loaded program.\nSession reset.\nNo user definitions.\n", loaded
     print("packaged_system_f_omega=passed")
 
-    section = guide_section("Lisp data candidate")
+    section = guide_section("Symbols and quotation")
     walker, flat = [source(block.split("\n```", 1)[0])
                     for block in section.split("```lisp\n#lang attalambda\n")[1:]]
     assert invoke([walker], 0).stdout == (

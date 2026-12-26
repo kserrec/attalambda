@@ -3,8 +3,7 @@
 The [Lisp roadmap](../../PLAN.md#lisp-roadmap) starts with
 [symbols and quotation](lisp-data.md). The [specifications](../specifications/README.md)
 cover this first milestone and the [macro design](hygienic-macros.md).
-The [API](../API.md) distinguishes the released 0.11.0 command from
-Lisp data on `main`. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
+The [API](../API.md) describes Lisp data in 0.12.0. [Macro expansion](../../ARCHITECTURE.md#private-macro-expansion)
 works in files, at the prompt and in `:load` on `main`.
 The [module design](modules.md) is also implemented on `main`.
 
@@ -29,7 +28,7 @@ first is zero. We can talk about that call before anyone defines it.
 The program must print `4`. Both `if-zero` and `tmp` are names stored as
 data. Neither needs a binding. The first element is a symbol distinct
 from the String `"if-zero"`. The list contains both names and numbers.
-All three checkers must reject it because they require every List element
+All four checkers must reject it because they require every List element
 to have the same type.
 
 **Templates.** Insert a value for `tmp` and the elements of a List
