@@ -6,7 +6,7 @@ need its value? The scope checker answers the first without running
 the expression. The interpreter checks scope and then evaluates a
 closed expression on demand.
 
-**Available on `milestone-practical-lisp` after I3.** The
+**Available on `milestone-practical-lisp` after I4.** The
 [term library](../../examples/lambda-terms.attl),
 [interpreter](../../examples/lambda-interpreter.attl) and
 [demo](../../examples/lambda-demo.attl) are written in AttaLambda.
@@ -32,8 +32,9 @@ It prints two answers.
 All four optional checks report FAIL for this demo. For example,
 on line 14 of [the entry](../../examples/lambda-demo.attl#L14), the
 quoted `lambda` is a Symbol and its binder `(x)` is a List. The checkers
-require a single element type. They check how the program builds the
-data. An unchecked run can still interpret it.
+require a single element type. The [comparison](#checking-the-interpreter)
+separates these conflicts from the ones inside the libraries.
+An unchecked run can still interpret the data.
 
 To try other terms, start the shell in the same directory.
 
@@ -192,6 +193,38 @@ data. No raw function needs a tag or enters a tagged container.
 The public input is finite quoted data, subject to the existing
 [function restriction](../API.md#value-rendering-and-printing).
 
+### How often does an argument run?
+
+Try this at the prompt after [loading the demo](#run-the-interpreter).
+
+```lisp
+(run-term '((lambda (f) (f (f 42))) ((lambda (g) g) (lambda (z) z))))
+```
+
+The argument to the outer function computes the identity function.
+The body calls that function twice. Both calls use the same value of
+`f`. Getting `42` alone cannot tell us whether the argument ran once
+or twice.
+
+The [evaluation tests](../../tests/lambda-evaluation-test.rkt) compare
+the expanded `let` with one unary lambda application. A temporary copy
+prints `!` when evaluation of the compound argument begins. It checks
+the write's Result before continuing. Reading the quotation and looking
+up a name produce no markers.
+
+| Use of that argument | Interpreter with tracing | Copy that recomputes on lookup |
+| --- | --- | --- |
+| Ignored | `42` | `42` |
+| One binding used twice | `!42` | `!!42` |
+| Two separate bindings, both used | `!!42` | `!!42` |
+
+The same tests compare 25 closed terms directly and through `interpret`.
+Eleven examples cover renaming, capture, functions returning functions
+and lazy arguments. The remaining 14 use every sequence of three
+binders named `x` or `y`, returning each distinct name in scope.
+Applying them to `42`, `7` and `9` distinguishes the three bindings.
+All 25 pairs agreed.
+
 ## Five modules
 
 Use the file stem as the module name under `examples/`. Each file
@@ -271,9 +304,11 @@ The two [opening examples](#which-x) are closed. So is
 `((lambda (x) (x x)) (lambda (x) (x x)))`. The latter applies a
 function to itself and reproduces the same application. Inspection
 finishes. A constant function can ignore it, and a closure can delay
-it. Evaluating it directly does not terminate. Bound the **test
-process** for that last case and verify interruption and recovery.
-A timeout by itself establishes nothing about the calculus.
+it. Evaluating it directly repeats the same reduction forever.
+The [terminal test](../../tests/interactive_pty.py) waits for demand in
+an isolated shell, interrupts it with Ctrl+C and then uses the same
+`run-term` binding to obtain `42`. The deadline bounds the test.
+The reduction explains why the term loops.
 
 ### Reading a line
 
@@ -303,7 +338,7 @@ Require a response to LF while the sender keeps the pipe open. CRLF is
 one separator. A lone CR may require the next byte or EOF. A final
 unterminated line gets one response. An empty stream gets none.
 
-### What the checkers will see
+### Predictions and results
 
 A check covers the complete linked program, including private helpers.
 The utility's input lines are unavailable to every checker. Checking
@@ -320,12 +355,11 @@ These I1 predictions concern particular source expressions. The
 [I2 library](#try-the-scope-checker) now selects results through
 `option-case`. With just a quoted name the explicit systems report
 PARTIAL for the client, with no conflict between the two answers.
-Check the complete utility separately when it exists.
-In I4 and I6 record each observed verdict,
-coverage, source location and reason alongside the prediction. Explain
-any difference from the rules. Never add an artificial conflict to
-force a verdict. Even a failing check must leave stdin untouched and
-emit no program output.
+The [I4 results](#checking-the-interpreter) confirm the demo prediction.
+In I6 check the complete utility and record each verdict, coverage,
+source location and reason. Explain any difference from the prediction.
+Never add an artificial conflict to force a verdict. Even a failing
+check must leave stdin untouched and emit no program output.
 
 ## Experiments on the existing language
 
@@ -444,8 +478,8 @@ passes another function to its caller. Only numbers reach `print`.
 Both runs gave `S42T7UU42` with status 0. The two lookups of a shared
 binding emitted one `S`. Shadowing it emitted `T`. Two independent
 calls to `frame` emitted two copies of `U`. No fallback ran. This tests
-the storage technique. [I4](../../PLAN.md#phase-i4--establish-the-evaluation-and-typing-examples)
-must still test demand in the real interpreter.
+the storage technique. [I4](#how-often-does-an-argument-run) also
+measured demand in the interpreter.
 
 All four systems reported PARTIAL for `lookup.attl`. The two inference
 systems report `UNREPRESENTED_ERROR_ALTERNATIVE` at line 8, column 9
@@ -475,8 +509,9 @@ and 2, respectively. All four unchecked runs succeeded with status 0.
 For the first three files, inference reports `RECURSIVE_TYPE_REQUIRED`
 on `(x x)` at line 2, column 21 in the plain file and line 5, column 8
 in both annotated files. Both explicit systems lack the plain lambdas' parameter
-types. Giving `x` a universal type permits instantiation at that same
-type. Substituting `Rat` there instead produces `TYPE_CONFLICT` at line
+types at line 2, columns 18 and 37. Giving `x` a universal type permits
+instantiation at that same type. Substituting `Rat` there instead
+produces `TYPE_CONFLICT` at line
 5, column 28. The argument still has type `(forall (a) (-> a a))`.
 The fourth file conflicts at line 2, columns 18, 22 and 37 because
 elements of a List disagree. The explicit systems also report a missing
@@ -511,10 +546,87 @@ file. These are direct controls for [I4](../../PLAN.md#phase-i4--establish-the-e
 All runs exited 0. The explicit systems lack lambda annotations
 throughout. Inference also needs recursive types in the ignored loop.
 
-| Terms in order | Output by file | Simple and HM | System F and Fω |
-| --- | --- | --- | --- |
-| Both opening terms | `42`, `7` | FULL PASS | PARTIAL |
-| Both selectors applied to the two selectors, then to `42` and `7` | `42`, `7` | FULL PASS | PARTIAL |
-| I4 caller and closure examples | `7`, `42` | FULL PASS | PARTIAL |
-| I4 shared identity argument | `42` | FULL PASS | PARTIAL |
-| I4 constant function applied to the closed loop | `42` | PARTIAL | PARTIAL |
+| Direct term | Output | Simple and HM | System F and Fω | Missing parameter types on line 2, by column |
+| --- | --- | --- | --- | --- |
+| Both opening terms | `42`, `7` | FULL PASS 9/9 | PARTIAL 2/9 | 18, 30 |
+| Each selector given both selectors, then `42` and `7` | `42`, `7` | FULL PASS 17/17 | PARTIAL 2/17 | 20, 32, 48, 60, 77, 89 |
+| Caller’s binding | `7` | FULL PASS 15/15 | PARTIAL 2/15 | 17, 30, 43, 66 |
+| Closure’s binding | `42` | FULL PASS 15/15 | PARTIAL 3/15 | 17, 30, 43, 66 |
+| Shared identity argument | `42` | FULL PASS 14/14 | PARTIAL 1/14 | 17, 42, 57 |
+| Constant function applied to the loop | `42` | PARTIAL 7/14 | PARTIAL 1/14 | 17, 34, 53 |
+
+The [terms](../../tests/lambda-evaluation-test.rkt) use one space between
+elements. Each file has just `#lang attalambda` and a single line of code.
+Both explicit systems also lack the type argument for `print` at 2:1.
+The last row makes the difference between checking and running visible.
+Simple and HM check both occurrences of `(x x)` at 2:37 and 2:56. Each
+needs a recursive type. Running the program never demands either one.
+
+## Checking the interpreter
+
+Compare the [direct programs](#direct-programs-and-quoted-data) with
+this client. Save it as `client.attl` alongside the `examples` directory.
+
+```lisp
+#lang attalambda
+(module client (import (lambda-interpreter interpret)) (export)
+  (print (interpret '(((lambda (x) (x x)) (lambda (y) y)) 42))))
+```
+
+```sh
+racket runner/attalambda.rkt --program client.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+racket runner/attalambda.rkt --check=system-f --program client.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+```
+
+The run prints `42`. The check reports FAIL. It checks the code that
+builds and interprets a List. It assigns no type to the guest program.
+Replace just the argument of `interpret` to try the next two rows.
+The last row uses the [demo](#run-the-interpreter) as the entry file.
+
+| Argument or entry | Unchecked output | Simple | HM | System F and Fω |
+| --- | --- | --- | --- | --- |
+| Quotation above | `42` | FAIL 245/312 | FAIL 247/312 | FAIL 25/312 |
+| `'((lambda (x) (x x)) (lambda (y) y))` | `SYMBOL("function")` | FAIL 245/312 | FAIL 247/312 | FAIL 25/312 |
+| `42` | `42` | FAIL 246/312 | FAIL 248/312 | PARTIAL 26/312 |
+| `lambda-demo.attl` | `42` then `7` | FAIL 259/338 | FAIL 261/338 | FAIL 31/338 |
+
+The literal row isolates what the libraries contribute. Read the
+reports in three parts. Positions are line and zero-based column.
+
+1. **Quoted data.** All four systems report three type conflicts
+   on line 3 at columns 31, 35 and 50 in the first client, or 30, 34
+   and 49 in the second. Each List needs one element type. A Symbol
+   and a nested List disagree. The demo has four such conflicts, at
+   columns 29 and 41 on both lines 14 and 15. Passing `42` removes
+   these conflicts. The standalone `(print '(x y z))` passes all four
+   systems because each element is a Symbol.
+2. **Library definitions.** Simple and HM each find 14 further
+   conflicts even with the literal. For example, the recursive
+   [evaluator](../../examples/lambda-interpreter.attl#L23) at 23:7
+   needs to accept both Symbols and Lists. The [scope checker](../../examples/lambda-terms.attl#L82)
+   at 82:8 can return the Symbol `closed` or a diagnosis List.
+   Simple and HM check 13 of 19 definitions in the clients and 13 of
+   21 in the demo. The explicit systems check zero definitions fully.
+   They lack 81 parameter annotations and 34 type arguments in the
+   libraries, starting with parameters of `singleton` at 8:17 and
+   `literal` at 9:15 in their respective files.
+3. **Entry code.** Both explicit systems also lack a type argument
+   for the client's `print` at 3:3. In the demo they lack parameter
+   types at 7:16 and 9:12 and type arguments at 10:32, 11:11 and
+   11:38. All four systems leave `exit` at 11:38 unproved. Its
+   contract allows an Error for an unsupported status. A successful
+   exit never returns.
+
+The [typing tests](../../tests/lambda-typing-test.rkt) compare the
+first three direct expansions after erasure, ignoring source locations
+and consistent renaming of generated bindings. They are identical.
+The fourth program's quotation preserves the tree for `interpret`.
+
+On 2026-12-26 UTC we ran 17 cases on the source launcher at `6eaaca4`
+and the [reviewed Linux build](../../PLAN.md#review-of-system-f-omega)
+from `d3b10b7`. These included the four direct comparison files, the
+homogeneous List, the eight direct controls and the four linked programs
+above. Each launcher ran each case unchecked, under each of the four
+systems and with plain `--check`. Output, diagnostics and status matched
+in all 102 pairs. Plain checking matched HM. All checks left the
+program's input unread and produced no program output.

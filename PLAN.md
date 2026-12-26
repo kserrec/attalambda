@@ -2,11 +2,12 @@
 
 ## Current work
 
-**Next is [I4 — Establish the evaluation and typing examples](#phase-i4--establish-the-evaluation-and-typing-examples)**
-on `milestone-practical-lisp`. [I3](#phase-i3--evaluate-with-lexical-scope-and-sharing)
-implemented the [interpreter and demo](docs/design/practical-lisp.md#run-the-interpreter)
-in AttaLambda for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
-The line parser and command-line utility are planned. Follow the
+**Next is [I5 — Read a small term from a line of text](#phase-i5--read-a-small-term-from-a-line-of-text)**
+on `milestone-practical-lisp`. [I4](#phase-i4--establish-the-evaluation-and-typing-examples)
+verified the [interpreter](docs/design/practical-lisp.md#run-the-interpreter)
+and [compared all four checkers](docs/design/practical-lisp.md#checking-the-interpreter).
+The line parser and command-line utility are the next parts of
+[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs). Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -1625,7 +1626,7 @@ compound argument.
 
 #### Phase I4 — Establish the evaluation and typing examples
 
-- [ ] 1. Test the following table plus the two opening examples. Rows
+- [x] 1. Test the following table plus the two opening examples. Rows
   describe guest data before outer quotation. Use a closed divergent
   term such as `((lambda (x) (x x)) (lambda (x) (x x)))` wherever the
   table says “loop”. Insert its actual tree in the fixture.
@@ -1645,12 +1646,12 @@ compound argument.
   | `((lambda (x) 42) ())` | `(invalid (2))` | The shape pass visits unused subterms. |
   | `(print "quiet")` | `(free print)`, no output from the guest | No name reaches the host. |
 
-- [ ] 2. Compare closed terminating examples with their direct
+- [x] 2. Compare closed terminating examples with their direct
   AttaLambda counterparts. Observe functions by applying them to the
   same distinguishing inputs. Include consistent renamings, capture
   traps and a fixed, reproducible set of small terms. Limit comparison
   to the common grammar and defined behavior.
-- [ ] 3. Test sharing with `((lambda (f) (f (f 42))) ((lambda (g) g) (lambda (z) z)))`.
+- [x] 3. Test sharing with `((lambda (f) (f (f 42))) ((lambda (g) g) (lambda (z) z)))`.
   Check the expansion for one lazy binding. In a disposable test copy
   emit a marker when evaluation of `((lambda (g) g) (lambda (z) z))` begins.
   Force that write by inspecting its Result. Never count syntax visits,
@@ -1658,11 +1659,11 @@ compound argument.
   ignored operand, one across both uses of `f` and two for two separately
   demanded bindings of the same expression. A copy that recomputes on
   each lookup must fail this test. Keep the shipped library pure.
-- [ ] 4. Test a directly demanded loop only in an isolated process with
+- [x] 4. Test a directly demanded loop only in an isolated process with
   a deadline, cleanup and a succeeding control. A timeout establishes
   no mathematical result. Do not add a step limit or exception to
   ordinary evaluation. Check interruption and recovery at the prompt.
-- [ ] 5. Repeat the [four-file comparison](#one-computation-four-checks).
+- [x] 5. Repeat the [four-file comparison](#one-computation-four-checks).
   Compare the first three erasures, ignoring source positions. Pass
   the quoted term to `interpret`. Expect `42`. Stop before the last
   application in a separate example and expect the Symbol `function`.
@@ -1672,6 +1673,37 @@ compound argument.
   the interpreter checks its implementation and quoted data. It gives
   the guest program no type. Include a homogeneous List that passes
   all four to isolate the mixed List conflict.
+
+**I4 evidence, 2026-12-26 UTC.** The [evaluation tests](tests/lambda-evaluation-test.rkt)
+passed all 15 observations above and matched 25 direct and interpreted
+results, including 14 generated shadowing cases. Both literal-free
+selector applications returned functions. Applying them to `42` and
+`7` distinguished them. The expansion matched a single unary binding.
+The [sharing experiment](docs/design/practical-lisp.md#how-often-does-an-argument-run)
+counted zero, one and two starts of the compound operand. Recomputing
+on lookup changed the middle count to two.
+
+The [terminal test](tests/interactive_pty.py) interrupted a demanded
+loop with Ctrl+C and obtained `42` from the same interpreter afterward.
+Both the source launcher at `6eaaca4` and the reviewed Linux build
+from `d3b10b7` passed. Only the tests impose deadlines. The 52-output
+comparison took 36 seconds in isolation, exceeding the initial 30-second
+test limit. The bounded batches now allow 150 seconds.
+
+The [typing tests](tests/lambda-typing-test.rkt) confirmed identical
+erasures for the three direct computations, all printing `42`.
+The [results](docs/design/practical-lisp.md#checking-the-interpreter)
+separate guest behavior, mixed quotation conflicts and obligations
+inside the libraries. The two launchers agreed on output, diagnostics
+and status for 17 runs and 85 checks each. Each had 28 full passes,
+32 partial reports and 25 failures. Default checking matched HM.
+
+All nine focused Racket tests and the terminal recovery test passed.
+The full `./run-all-tests.sh` run on corrected Racket CS 9.3 passed
+in 51m32s with 136 test files, 27,894 reported Racket tests, 51 terminal
+tests, purity over 41 production files and a passing boundary check.
+Only tests and documentation changed. [I5](#phase-i5--read-a-small-term-from-a-line-of-text)
+will turn one line of text into data for the scope checker.
 
 #### Phase I5 — Read a small term from a line of text
 

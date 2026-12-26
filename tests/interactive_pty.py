@@ -602,6 +602,37 @@ class CLIEnvironment(unittest.TestCase):
                          str(Path(__file__).resolve().parent.parent / "runner/attalambda.rkt")])
 
 
+class InterpreterProbe(CLIEnvironment):
+    # Source examples are supplied separately from the released command.
+    def test_interrupt_demanded_guest_loop_and_reuse_interpreter(self):
+        examples = Path(__file__).resolve().parent.parent / "examples"
+        paths = [examples / name for name in
+                 ("lambda-demo.attl", "lambda-interpreter.attl", "lambda-terms.attl")]
+        load = ":load-program " + " ".join(json.dumps(str(path)) for path in paths)
+        with Terminal(self.command + ["--no-history"],
+                      {**self.environment, "TERM": "attalambda-unrecognized"}) as terminal:
+            terminal.expect(b"atta> ")
+            terminal.send((load + "\r").encode())
+            terminal.expect(b"Loaded program.")
+            terminal.expect(b"atta> ")
+            # Wait from demand for the argument, not from process startup.
+            # A quiet interval is an opportunity to interrupt, not a proof.
+            terminal.send(b'(run-term (if (is-ok (stdout "demanded\\n")) '
+                          b"'((lambda (x) (x x)) (lambda (x) (x x))) 0))\r")
+            terminal.expect(b"demanded\r\n")
+            self.assertEqual(terminal.output[terminal.cursor:], b"")
+            ready, _, _ = select.select([terminal.master, terminal.pidfd], [], [], 0.5)
+            self.assertFalse(ready, "loop produced output or the shell exited")
+            terminal.send(b"\x03")
+            terminal.expect(b"entry interrupted")
+            terminal.expect(b"atta> ")
+            terminal.send(b"(run-term '((lambda (x) x) 42))\r")
+            terminal.expect(b"=> 42\r\n")
+            terminal.expect(b"atta> ")
+            terminal.send(b":quit\r")
+            terminal.finish(0)
+
+
 class CLIProbe(CLIEnvironment):
     def test_distinct_stdout_and_ui_terminals_keep_result_boundaries(self):
         for terminal_name in ("xterm-256color", "attalambda-unrecognized"):
