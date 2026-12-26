@@ -177,6 +177,13 @@
      (define terms (example "lambda-terms.attl"))
      (check-equal? (installed (append inspect-args (list terms)) 0)
                    #"SYMBOL(\"closed\")[SYMBOL(\"free\"), SYMBOL(\"print\")][SYMBOL(\"invalid\"), [2]]")
+     (define parse-args
+       (stage '(("parse.attl"
+                 "(module parse (import (lambda-line parse-line) (lambda-terms inspect-term)) (export)
+                    (def reject u = (exit 1))
+                    (print (parse-line \"((lambda(x)x)007)\" reject reject inspect-term)))"))))
+     (check-equal? (installed (append parse-args (list (example "lambda-line.attl") terms)) 0)
+                   #"SYMBOL(\"closed\")")
      (define interpreter (example "lambda-interpreter.attl"))
      (define demo (example "lambda-demo.attl"))
      (for ([libraries (in-list (list (list interpreter terms) (list terms interpreter)))])

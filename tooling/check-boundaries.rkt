@@ -2999,7 +2999,8 @@
     "foundations.attl"
     "lambda-terms.attl"
     "lambda-interpreter.attl"
-    "lambda-demo.attl"))
+    "lambda-demo.attl"
+    "lambda-line.attl"))
 
 (define (application-inventory-violations project-root)
   (define directory

@@ -6,11 +6,11 @@ need its value? The scope checker answers the first without running
 the expression. The interpreter checks scope and then evaluates a
 closed expression on demand.
 
-**Available on `milestone-practical-lisp` after I4.** The
+**Available on `milestone-practical-lisp` after I5.** The
 [term library](../../examples/lambda-terms.attl),
-[interpreter](../../examples/lambda-interpreter.attl) and
-[demo](../../examples/lambda-demo.attl) are written in AttaLambda.
-The line parser and command-line utility are planned. The published
+[interpreter](../../examples/lambda-interpreter.attl),
+[demo](../../examples/lambda-demo.attl) and [line parser](#try-the-line-parser)
+are written in AttaLambda. The command-line utility is planned. The published
 0.11.0 command predates quotation and modules.
 
 ## Run the interpreter
@@ -94,6 +94,57 @@ example, `term-case` handles both Lists and Symbols, and tag tests
 do not narrow static types. The explicit systems report missing
 annotations and type arguments. Neither report says whether the
 guest has a free name. Both unchecked runs answer that question.
+
+## Try the line parser
+
+The [parser](../../examples/lambda-line.attl) turns a String into
+the same kind of data you can write with `quote`. For example, save
+this as `line-demo.attl` in a [prepared checkout](../../README.md#run-it-from-source).
+
+```lisp
+#lang attalambda
+(module line-demo
+  (import (lambda-line parse-line))
+  (export)
+  (def blank u = (stdout "blank"))
+  (def malformed u = (stdout "malformed"))
+  (parse-line "((lambda(x)x)007)" blank malformed print))
+```
+
+```sh
+racket runner/attalambda.rkt --program line-demo.attl examples/lambda-line.attl
+```
+
+The parser calls exactly one of the three functions after the String.
+Here it passes the tree to `print`.
+
+```text
+[[SYMBOL("lambda"), [SYMBOL("x")], SYMBOL("x")], 7]
+```
+
+This is the tree for `'((lambda (x) x) 7)`. The parentheses separate
+adjacent tokens and the digits `007` denote the number `7`. To check
+the tree for free names, save this second client as `line-scope.attl`.
+
+```lisp
+#lang attalambda
+(module line-scope
+  (import (lambda-line parse-line) (lambda-terms inspect-term))
+  (export)
+  (def reject u = (exit 1))
+  (print (parse-line "((lambda(x)x)007)" reject reject inspect-term)))
+```
+
+```sh
+racket runner/attalambda.rkt --program line-scope.attl examples/lambda-line.attl examples/lambda-terms.attl
+```
+
+It prints `SYMBOL("closed")`. Changing the input to `"()"` gives
+`[SYMBOL("invalid"), []]`. The parser can build an empty List, but
+the [guest grammar](#what-counts-as-a-term) has no empty expression.
+With `"7x"` the parser rejects the entire token and this client exits
+with status 1 before calling `inspect-term`. See the [line examples](#reading-a-line)
+and [checker results](#checking-the-line-parser).
 
 ## Which x?
 
@@ -236,7 +287,7 @@ reachable libraries, following the [module rules](modules.md#choosing-sources).
 | [`lambda-terms`](../../examples/lambda-terms.attl) | None | `term-case`, `inspect-term` |
 | [`lambda-interpreter`](../../examples/lambda-interpreter.attl) | Both exports of `lambda-terms` | `interpret` |
 | [`lambda-demo`](../../examples/lambda-demo.attl) | `interpret` | Its own `run-term` wrapper |
-| `lambda-line` (planned) | None | `parse-line` |
+| [`lambda-line`](../../examples/lambda-line.attl) | None | `parse-line` |
 | `lambda-check` (planned) | `parse-line` and `inspect-term` | None |
 
 `(term-case datum variable literal abstraction application malformed)`
@@ -264,8 +315,8 @@ after `:load-program`. No import is re-exported.
 `(parse-line line blank malformed parsed)` calls just one handler.
 Pass `UNIT` to either of the first two or the constructed datum to the
 third. This keeps the Symbols `closed`, `free` and `invalid` available
-as input names. Only `lambda-check` reads lines and writes verdicts.
-It never imports the evaluator.
+as input names. The planned `lambda-check` will read lines and write
+verdicts without importing the evaluator.
 
 Both programs use ordinary applications, bindings and existing
 [fixed-point recursion](../specifications/02-type-tags-and-absolute-lambda-purity.md#recursive-definitions-amendment-2026-09-07).
@@ -312,9 +363,10 @@ The reduction explains why the term loops.
 
 ### Reading a line
 
-The utility reads a small text format for finite S-expressions. It
-does not read AttaLambda source. Use the [line contract](../API.md#terminal-line-input)
-and start each line with an empty parsing stack.
+`parse-line` takes one String of bytes in a small S-expression format.
+The [line input contract](../API.md#terminal-line-input) removes the
+line ending before the call. Every call starts with an empty stack.
+The format has no syntax for strings, comments, quotation or escapes.
 
 * Only ASCII space, tab and parentheses delimit tokens. Classify the
   entire token. Accept an ASCII letter followed by letters, digits or
@@ -326,12 +378,66 @@ and start each line with an empty parsing stack.
   complete datum with no unmatched delimiters, unfinished Lists or extra
   tokens. `((lambda(x)x)7)` and `((lambda (x) x) 7)` give the same tree.
   `()` is a complete datum that fails **inspection**.
-* Ignore blank lines. For other lines write `invalid` for either a
-  parse or shape failure, `free x` for the first free name `x` or
-  `closed`. Append LF exactly once. `closed` as input gives `free closed`.
-  Continue after diagnostics. End on `Ok(NONE)` with status 0. A real
-  read or write failure stops the program with status 1 before another
-  effect. Use `is-ok` before unwrapping any Result.
+
+Here the first column uses AttaLambda String literals. The second
+shows which handler receives which value. Only a parsed datum can
+go on to `inspect-term`.
+
+| Line | Handler call | Inspection |
+| --- | --- | --- |
+| `""`, `" \t "` | `(blank UNIT)` | Skipped |
+| `" 007 "` | `(parsed 7)` | `closed` |
+| `"Ab-09"` | `(parsed 'Ab-09)` | `(free Ab-09)` |
+| `"closed"` | `(parsed 'closed)` | `(free closed)` |
+| `"((lambda(x)x)7)"` | `(parsed '((lambda (x) x) 7))` | `closed` |
+| `"(lambda (x) X)"` | `(parsed '(lambda (x) X))` | `(free X)` |
+| `"()"` | `(parsed '())` | `(invalid ())` |
+| `"(u ())"` | `(parsed '(u ()))` | `(invalid (2))` |
+| `"a b"`, `"()()"`, `"("`, `")"` | `(malformed UNIT)` | Skipped |
+| `"7x"`, `"-1"`, `"'x"`, `"x;note"`, `"λ"` | `(malformed UNIT)` | Skipped |
+
+The [parser tests](../../tests/lambda-line-test.rkt) compare both
+the tree and its scope report with hand-written quotations. They
+also check 64 nested applications. Each `(` saves the current
+siblings on a stack. Each `)` restores their parent. An unfinished
+List on one line cannot consume a closing parenthesis from the next.
+
+### Checking the line parser
+
+Try the [two clients](#try-the-line-parser) with a checker flag before
+`--program`. Both run successfully unchecked. The fractions below
+count fully checked expressions across the entry and its libraries.
+Plain `--check` gave the same report and exit status as `--check=hm`.
+
+| Entry | Simple | HM | System F and Fω |
+| --- | --- | --- | --- |
+| `line-demo.attl` | FAIL 200/302 | FAIL 200/302 | PARTIAL 44/302 |
+| `line-scope.attl` | FAIL 387/530 | FAIL 389/530 | PARTIAL 61/530 |
+
+* Simple and HM assign one argument type to the `accept` function in
+  [`classify`](../../examples/lambda-line.attl#L26). The name branch
+  passes a Symbol. The number branch passes a Rat at 34:19, causing
+  a conflict. [Closing a List](../../examples/lambda-line.attl#L59)
+  adds it as a child to another List. Both systems report a need for
+  a recursive type at 59:15 and 59:48. The second client also includes
+  the [scope checker's conflicts](#checking-the-interpreter).
+* System F and Fω leave obligations open. For instance, the parameter
+  of `whitespace?` at 12:19 lacks a type annotation, and `print` in
+  each entry lacks a type argument. PARTIAL gives no assurance that
+  supplying these types would resolve every obligation.
+* All four systems leave the possible Error from `make-byte` unproved,
+  starting at 8:26. The constants here are all in range. The second
+  client also uses `exit` at 5:19, whose contract allows an Error for
+  an unsupported status.
+
+### Planned command-line utility
+
+Ignore blank lines. For other lines write `invalid` for either a
+parse or shape failure, `free x` for the first free name `x` or
+`closed`. Append LF exactly once. `closed` as input gives `free closed`.
+Continue after diagnostics. End on `Ok(NONE)` with status 0. A real
+read or write failure stops the program with status 1 before another
+effect. Use `is-ok` before unwrapping any Result.
 
 Use the [exact I6 byte transcript](../../PLAN.md#phase-i6--run-the-utility-and-measure-practical-use).
 Require a response to LF while the sender keeps the pipe open. CRLF is

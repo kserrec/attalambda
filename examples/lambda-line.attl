@@ -1,0 +1,71 @@
+#lang attalambda
+
+(module lambda-line
+  (import)
+  (export parse-line)
+
+  ; ASCII delimiters. The caller has already removed the line ending.
+  (def space? = (byte-eq (make-byte 32)))
+  (def tab? = (byte-eq (make-byte 9)))
+  (def open? = (byte-eq (make-byte 40)))
+  (def close? = (byte-eq (make-byte 41)))
+  (def whitespace? b = (or (space? b) (tab? b)))
+  (def delimiter? b = (or (whitespace? b) (or (open? b) (close? b))))
+
+  (def between low high b = (and (byte-gte b low) (byte-lte b high)))
+  (def digit? = (between (make-byte 48) (make-byte 57)))
+  (def upper? = (between (make-byte 65) (make-byte 90)))
+  (def lower? = (between (make-byte 97) (make-byte 122)))
+  (def letter? b = (or (upper? b) (lower? b)))
+  (def hyphen? = (byte-eq (make-byte 45)))
+  (def name-part? b = (or (letter? b) (or (digit? b) (hyphen? b))))
+  (def decimal-step n b = (add (mult n 10) (sub (byte-value b) 48)))
+
+  ; Classify only complete tokens. In particular, 7x has no numeric prefix
+  ; that can be returned as a separate datum.
+  (def classify first rest accept bad =
+    (cond
+      ((letter? first)
+       (if (all? name-part? rest)
+           (accept (make-symbol (bytes-to-string (cons first rest))))
+           bad))
+      ((digit? first)
+       (if (all? digit? rest)
+           (accept (reduce decimal-step 0 (cons first rest)))
+           bad))
+      (else bad)))
+
+  ; Leave the delimiter for scan so an adjacent parenthesis is never lost.
+  (rec token first reversed input accept bad =
+    (let ((done (classify first (reverse reversed)
+                          (lambda (value) (accept value input)) bad)))
+      (list-case input
+        (lambda (b more)
+          (if (delimiter? b) done (token first (cons b reversed) more accept bad)))
+        done)))
+
+  ; Each frame holds the preceding siblings in reverse order. Closing a
+  ; List restores its own order and adds it as one child of its parent.
+  (rec scan input items parents blank bad parsed =
+    (let ((next (lambda (bytes children stack)
+                  (scan bytes children stack blank bad parsed))))
+      (list-case input
+        (lambda (b more)
+          (cond
+            ((whitespace? b) (next more items parents))
+            ((open? b) (next more NIL (cons items parents)))
+            ((close? b)
+             (list-case parents
+               (lambda (outer stack) (next more (cons (reverse items) outer) stack))
+               bad))
+            (else (token b NIL more
+                         (lambda (value rest) (next rest (cons value items) parents))
+                         bad))))
+        (if (is-nil parents)
+            (list-case items
+              (lambda (value extra) (if (is-nil extra) (parsed value) bad))
+              blank)
+            bad))))
+
+  (def parse-line line blank malformed parsed =
+    (scan (string-to-bytes line) NIL NIL (blank UNIT) (malformed UNIT) parsed)))

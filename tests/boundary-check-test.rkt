@@ -185,7 +185,8 @@
     "foundations.attl"
     "lambda-terms.attl"
     "lambda-interpreter.attl"
-    "lambda-demo.attl"))
+    "lambda-demo.attl"
+    "lambda-line.attl"))
 
 (define (temporary-project procedure)
   ;; The fixture has its own examples and deliberately invalid modules. A

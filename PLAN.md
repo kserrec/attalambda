@@ -2,12 +2,12 @@
 
 ## Current work
 
-**Next is [I5 — Read a small term from a line of text](#phase-i5--read-a-small-term-from-a-line-of-text)**
-on `milestone-practical-lisp`. [I4](#phase-i4--establish-the-evaluation-and-typing-examples)
-verified the [interpreter](docs/design/practical-lisp.md#run-the-interpreter)
-and [compared all four checkers](docs/design/practical-lisp.md#checking-the-interpreter).
-The line parser and command-line utility are the next parts of
-[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs). Follow the
+**Next is [I6 — Run the utility and measure practical use](#phase-i6--run-the-utility-and-measure-practical-use)**
+on `milestone-practical-lisp`. [I5](#phase-i5--read-a-small-term-from-a-line-of-text)
+implemented the [line parser](docs/design/practical-lisp.md#try-the-line-parser)
+in AttaLambda. The planned command-line utility will pass parsed data
+to the [scope checker](docs/design/practical-lisp.md#try-the-scope-checker)
+without evaluating it. Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -1348,9 +1348,10 @@ publication and website work remain separate decisions.
 ### Lisp milestone 5 — Practical Lisp programs
 
 **The [interpreter and demo](docs/design/practical-lisp.md#run-the-interpreter)
-run on `milestone-practical-lisp`.** Their [shared term library](examples/lambda-terms.attl)
-also supports a planned utility that will read terms and report unbound
-names without running them. Both use public `#lang attalambda` modules. The
+and [line parser](docs/design/practical-lisp.md#try-the-line-parser)
+run on `milestone-practical-lisp`.** The planned utility will use the
+parser and [shared term library](examples/lambda-terms.attl) to report
+unbound names without running the terms. All use public `#lang attalambda` modules. The
 [learning tools](#after-the-lisp-foundations) follow this milestone.
 
 Predict what these calls to the library's `interpret` function do.
@@ -1707,25 +1708,52 @@ will turn one line of text into data for the scope checker.
 
 #### Phase I5 — Read a small term from a line of text
 
-- [ ] 1. Specify the line format from I1 using examples. Space, tab
-  and parentheses delimit tokens. A name begins with an ASCII letter
+- [x] 1. Specify the [line format](docs/design/practical-lisp.md#reading-a-line)
+  from I1 using examples. Space, tab and parentheses delimit tokens.
+  A name begins with an ASCII letter
   followed by zero or more ASCII letters, digits or hyphens. A sequence
   of ASCII digits denotes an unsigned decimal whole number. Read the
   whole token before classifying it. Accept `007` as `7`. Reject `7x`,
   `-1`, quotation marks, comments and non-ASCII bytes. Allow adjacent
   parentheses as in `((lambda(x)x)7)`. Require exactly one complete
   datum on each nonblank line.
-- [ ] 2. Implement `examples/lambda-line.attl` as a pure library over
+- [x] 2. Implement [lambda-line.attl](examples/lambda-line.attl) as a pure library over
   String bytes, Symbols, Lists and exact Rats. Export `parse-line`
   taking the line and handlers for blank, malformed and parsed input.
   Use an explicit stack of unfinished Lists. Leave term shape and
   binding to `inspect-term`. Never call the host reader, expander or
   evaluator. This format covers a subset of guest data only.
-- [ ] 3. Compare parsed trees and inspection results with hand-quoted
+- [x] 3. Compare parsed trees and inspection results with hand-quoted
   fixtures. Check empty and whitespace-only lines, multiple digits,
   case, deep nesting, unmatched parentheses, trailing data and recovery
   on the next line. `()` parses as an empty List and fails inspection.
   `closed`, `invalid` and `free` parse as ordinary variable names.
+
+**I5 evidence, 2026-12-26 UTC.** The [parser](examples/lambda-line.attl)
+imports no modules and exports only `parse-line`. It uses a stack of
+Lists, classifies complete tokens and builds exact numbers from digits.
+The [four focused tests](tests/lambda-line-test.rkt) passed. They cover
+handler selection and partial application, propagation of Errors and
+Results, malformed input and recovery, 64 nested applications and
+14 comparisons with hand-quoted trees and their scope reports.
+
+The source launcher at `9fdd1cb` and reviewed Linux build from
+`d3b10b7` ran the new library supplied as a file. Both passed 768
+byte cases, testing every byte alone, after `x` and after `7`.
+Both agreed on the [guide clients](docs/design/practical-lisp.md#try-the-line-parser),
+the reversed library order, three input variations and rejection of
+four private imports. The [ten checks per launcher](docs/design/practical-lisp.md#checking-the-line-parser)
+matched on reports and status, left input unread and produced no
+program output. Default checking matched HM.
+
+All 154 boundary tests and 327 runner tests passed, including
+[parsing and inspecting through a fresh installation](tests/runner-test.rkt).
+The full `./run-all-tests.sh` run on corrected Racket CS 9.3 passed in
+46m08s with 137 test files, 27,898 reported Racket tests, 51 terminal
+tests, purity over 41 production files and a passing boundary check.
+The reader, runtime, checkers and distribution lists are unchanged.
+[I6](#phase-i6--run-the-utility-and-measure-practical-use) will add
+the command-line utility and measure performance.
 
 #### Phase I6 — Run the utility and measure practical use
 
