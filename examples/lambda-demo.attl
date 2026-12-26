@@ -1,0 +1,15 @@
+#lang attalambda
+
+(module lambda-demo
+  (import (lambda-interpreter interpret))
+  (export run-term)
+
+  (def run-term term = (interpret term))
+
+  (def show value =
+    (let ((line (string-append (value-to-string value) "\n")))
+      (if (is-ok (stdout line)) UNIT (exit 1))))
+
+  ; The first inner function remembers x. The second binds its own x.
+  (show (run-term '(((lambda (x) (lambda (y) x)) 42) 7)))
+  (show (run-term '(((lambda (x) (lambda (x) x)) 42) 7))))

@@ -2,11 +2,11 @@
 
 ## Current work
 
-**Next is [I3 — Evaluate with lexical scope and sharing](#phase-i3--evaluate-with-lexical-scope-and-sharing)**
-on `milestone-practical-lisp`. [I2](#phase-i2--recognize-terms-and-resolve-names)
-added the [scope checker](docs/design/practical-lisp.md#try-the-scope-checker)
-for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
-The interpreter and command-line utility are planned. Follow the
+**Next is [I4 — Establish the evaluation and typing examples](#phase-i4--establish-the-evaluation-and-typing-examples)**
+on `milestone-practical-lisp`. [I3](#phase-i3--evaluate-with-lexical-scope-and-sharing)
+implemented the [interpreter and demo](docs/design/practical-lisp.md#run-the-interpreter)
+in AttaLambda for [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs).
+The line parser and command-line utility are planned. Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -1346,30 +1346,32 @@ publication and website work remain separate decisions.
 
 ### Lisp milestone 5 — Practical Lisp programs
 
-**I2 completed the [shared term library](examples/lambda-terms.attl).**
-Build two ordinary `#lang attalambda` programs from public modules. One runs a
-small lambda calculus. The other reads terms and reports unbound names
-without running them. Share the code that understands binding. The
+**The [interpreter and demo](docs/design/practical-lisp.md#run-the-interpreter)
+run on `milestone-practical-lisp`.** Their [shared term library](examples/lambda-terms.attl)
+also supports a planned utility that will read terms and report unbound
+names without running them. Both use public `#lang attalambda` modules. The
 [learning tools](#after-the-lisp-foundations) follow this milestone.
 
-A learner should be able to predict what these two calls do, run them
-from an installed command and explain the difference. Here `interpret`
-is a proposed library export.
+Predict what these calls to the library's `interpret` function do.
 
 ```lisp
 (interpret (quote (((lambda (x) (lambda (y) x)) 42) 7)))
 (interpret (quote (((lambda (x) (lambda (x) x)) 42) 7)))
 ```
 
-The first should return `42`. The inner function remembers the outer
-`x`. The second should return `7`. Its own parameter hides the outer
-one. Only the binder changed. The demo should print the two answers
-on separate lines. The second client reports whether a term is closed,
-meaning every variable occurrence has a binder in scope. Once the
-programs exist, run them from the source root.
+The first returns `42`. The inner function remembers the outer
+`x`. The second returns `7`. Its own parameter hides the outer
+one. Only the binder changed. Run the demo from the source root
+to print the two answers on separate lines.
 
 ```sh
-attalambda --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+```
+
+The planned I6 command will report whether a term is closed,
+meaning every variable occurrence has a binder in scope.
+
+```sh
 attalambda --program examples/lambda-check.attl examples/lambda-line.attl examples/lambda-terms.attl
 ```
 
@@ -1566,14 +1568,14 @@ check. The evaluator and demo belong to [I3](#phase-i3--evaluate-with-lexical-sc
 
 #### Phase I3 — Evaluate with lexical scope and sharing
 
-- [ ] 1. Create `examples/lambda-interpreter.attl` and a small
-  `examples/lambda-demo.attl` entry. The library imports `term-case`
+- [x] 1. Create [lambda-interpreter.attl](examples/lambda-interpreter.attl) and a small
+  [lambda-demo.attl](examples/lambda-demo.attl) entry. The library imports `term-case`
   and `inspect-term` from `lambda-terms` and exports only `interpret`.
   Inspect once at entry. Return either diagnosis unchanged. Evaluate
   only a closed term. Represent a private environment by a function
   that answers for the newest binding of a name and delegates other
   lookups to the previous environment.
-- [ ] 2. Use ordinary lambdas to select a handler for a literal,
+- [x] 2. Use ordinary lambdas to select a handler for a literal,
   a function or a stuck application. A guest lambda captures the
   environment where it was defined. To apply it, evaluate the operator
   first. Bind the evaluation of the operand in the **caller's**
@@ -1582,13 +1584,44 @@ check. The evaluator and demo belong to [I3](#phase-i3--evaluate-with-lexical-sc
   on reaching a function or a literal. Never reduce under a lambda.
   A demanded application of a literal is stuck. Propagate that outcome
   through enclosing calls without forcing further operands.
-- [ ] 3. The demo imports `interpret` and exports its own wrapper
+- [x] 3. The demo imports `interpret` and exports its own wrapper
   `(def run-term term = (interpret term))`. Require exactly `42\n7\n`
   from the demo. Check each output Result. Exercise `--program` and
   `:load-program` with both library orders. In a fresh shell only
   `run-term` becomes visible. Call it on new terms, reload and reset.
   Check `SYMBOL("function")` and the existing List display in separate
   probes. Quoting a call never performs it.
+
+**I3 evidence, 2026-12-25–26 UTC.** The [interpreter tests](tests/lambda-interpreter-test.rkt)
+distinguish the caller's bindings from the function's captured bindings,
+preserve both diagnoses and check exit status 1 if either demo write
+fails. The [installed command](tests/runner-test.rkt) printed exactly
+`42\n7\n` with either library order. Unused loops stayed unevaluated.
+The [shell](tests/program-shell-test.rkt) exposed only `run-term`,
+accepted new terms, reloaded the demo and cleared it on reset.
+All 13 interpreter and shell tests, 327 runner tests and 154 boundary
+tests passed.
+
+The source launcher from `ff79d8a` and reviewed Linux build from
+`d3b10b7` agreed on output, diagnostics and status for the same
+13 program and shell probes and five checks. Both rejected imports
+of all seven private helpers before producing program output.
+In a disposable copy, constructing the function `(lambda (z) z)`
+emitted a marker. An ignored argument produced none, a binding used
+twice produced one and two independent bindings produced two.
+The library contains no tracing code.
+
+All four checkers reported `TYPE_CONFLICT` at column 29 on lines
+14 and 15 of [the demo](examples/lambda-demo.attl#L14). The quoted
+List mixes a Symbol (`lambda`) with a List (`(x)`). Plain `--check`
+matched HM. None of the checks ran the demo.
+
+The full `./run-all-tests.sh` run on corrected Racket CS 9.3 passed
+in 35m24s with 134 test files, 27,885 reported Racket tests, 50
+terminal tests, purity over 41 production files and a passing boundary
+check. [I4](#phase-i4--establish-the-evaluation-and-typing-examples)
+will compare direct and interpreted programs and test sharing of a
+compound argument.
 
 #### Phase I4 — Establish the evaluation and typing examples
 

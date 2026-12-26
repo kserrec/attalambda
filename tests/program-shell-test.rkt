@@ -1,5 +1,5 @@
 #lang racket/base
-(require rackunit racket/string "helpers/program.rkt" "../runner/repl.rkt")
+(require rackunit racket/runtime-path racket/string "helpers/program.rkt" "../runner/repl.rkt")
 
 (define (transcript lines expected status)
   (define out (open-output-string))
@@ -12,6 +12,31 @@
   (check-equal? result status messages)
   (check-equal? (get-output-string out) expected messages)
   messages)
+
+(define-runtime-path examples "../examples")
+
+(test-case "the lambda demo publishes only run-term and works after reloading in either order"
+  (parameterize ([current-directory examples])
+    (define messages
+      (transcript
+       '(":load-program \"lambda-demo.attl\" \"lambda-terms.attl\" \"lambda-interpreter.attl\""
+         ":names"
+         "(run-term '((lambda (x) x) \"hello\"))"
+         "(run-term '(lambda (x) x))"
+         "(run-term '(print \"quiet\"))"
+         "(run-term '(u ()))"
+         "(run-term '((1 2) 3))"
+         ":load-program \"lambda-demo.attl\" \"lambda-interpreter.attl\" \"lambda-terms.attl\""
+         ":names"
+         "(run-term '((lambda (x) x) -7/3))"
+         ":reset" ":names" ":quit")
+       (string-append "42\n7\n=> \"hello\"\n=> SYMBOL(\"function\")\n"
+                      "=> [SYMBOL(\"free\"), SYMBOL(\"print\")]\n"
+                      "=> [SYMBOL(\"invalid\"), [2]]\n"
+                      "=> [SYMBOL(\"stuck\")]\n42\n7\n=> -7/3\n")
+       0))
+    (define loaded "Loaded program.\nUser definitions:\n  run-term\n")
+    (check-equal? messages (string-append loaded loaded "Session reset.\nNo user definitions.\n"))))
 
 (define command ":load-program \"entry file.attl\" \"shared.attl\"")
 (define (files offset)

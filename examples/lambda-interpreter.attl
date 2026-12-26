@@ -1,0 +1,46 @@
+#lang attalambda
+
+(module lambda-interpreter
+  (import (lambda-terms term-case inspect-term))
+  (export interpret)
+
+  ; An internal value selects one of three cases. A closure stays callable
+  ; until the outermost result is observed.
+  (def literal value on-literal on-closure on-stuck = (on-literal value))
+  (def closure call on-literal on-closure on-stuck = (on-closure call))
+  (def stuck on-literal on-closure on-stuck = on-stuck)
+
+  (def observe value =
+    (value (lambda (data) data) (lambda (call) 'function) '(stuck)))
+
+  ; Each binding shadows its own name and leaves the rest in scope.
+  (def extend outer name argument query =
+    (if (symbol-eq name query) argument (outer query)))
+
+  ; Inspection rules out both a lookup here and a malformed subterm.
+  (def empty-environment name = stuck)
+
+  (rec evaluate term env =
+    (term-case term
+      env
+      literal
+      (lambda (name body)
+        ; Remember the environment where the function was defined.
+        (closure (lambda (argument)
+                   (evaluate body (extend env name argument)))))
+      (lambda (operator operand)
+        ((evaluate operator env)
+          (lambda (data) stuck)
+          (lambda (call)
+            ; Share one delayed computation in the caller's environment.
+            (let ((argument (evaluate operand env)))
+              (call argument)))
+          stuck))
+      (lambda (path) stuck)))
+
+  (def interpret term =
+    (let ((report (inspect-term term)))
+      ; Only 'closed is a Symbol. Both diagnostics are Lists.
+      (if (is-symbol report)
+          (observe (evaluate term empty-environment))
+          report))))

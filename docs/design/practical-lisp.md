@@ -3,13 +3,61 @@
 [Practical Lisp programs](../../PLAN.md#lisp-milestone-5--practical-lisp-programs)
 starts with two questions. Does every name have a binding? When do we
 need its value? The scope checker answers the first without running
-the expression. A small interpreter will answer both.
+the expression. The interpreter checks scope and then evaluates a
+closed expression on demand.
 
-**Available on `milestone-practical-lisp` after I2.** The
-[term library](../../examples/lambda-terms.attl) recognizes the syntax
-and checks scope. The interpreter, demo, line parser and command-line
-utility are planned. The published 0.11.0 command predates quotation
-and modules.
+**Available on `milestone-practical-lisp` after I3.** The
+[term library](../../examples/lambda-terms.attl),
+[interpreter](../../examples/lambda-interpreter.attl) and
+[demo](../../examples/lambda-demo.attl) are written in AttaLambda.
+The line parser and command-line utility are planned. The published
+0.11.0 command predates quotation and modules.
+
+## Run the interpreter
+
+From the root of a [prepared checkout](../../README.md#run-it-from-source)
+of `milestone-practical-lisp`, run the demo with its two libraries.
+
+```sh
+racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+```
+
+It prints two answers.
+
+```text
+42
+7
+```
+
+All four optional checks report FAIL for this demo. For example,
+on line 14 of [the entry](../../examples/lambda-demo.attl#L14), the
+quoted `lambda` is a Symbol and its binder `(x)` is a List. The checkers
+require a single element type. They check how the program builds the
+data. An unchecked run can still interpret it.
+
+To try other terms, start the shell in the same directory.
+
+```sh
+racket runner/attalambda.rkt
+```
+
+At the prompt, load the program. This runs the demo again and makes
+its `run-term` function available.
+
+```text
+:load-program "examples/lambda-demo.attl" "examples/lambda-terms.attl" "examples/lambda-interpreter.attl"
+```
+
+| Try at the prompt | Result | Reason |
+| --- | --- | --- |
+| `(run-term '((lambda (x) x) "hello"))` | `"hello"` | The identity function returns its argument. |
+| `(run-term '(lambda (x) x))` | `SYMBOL("function")` | The answer is a function. Apply it inside the quotation to use it. |
+| `(run-term '(print "quiet"))` | `[SYMBOL("free"), SYMBOL("print")]` | The guest has no built-in `print`. |
+| `(run-term '(u ()))` | `[SYMBOL("invalid"), [2]]` | The second element is an empty List. Shape checking comes first. |
+| `(run-term '((1 2) 3))` | `[SYMBOL("stuck")]` | The inner application tries to call a number. |
+
+Use `:names` to see the one exported name. Loading the same program
+again replaces it. `:reset` clears the session and `:quit` leaves the shell.
 
 ## Try the scope checker
 
@@ -48,7 +96,7 @@ guest has a free name. Both unchecked runs answer that question.
 
 ## Which x?
 
-Imagine these calls in a client that imports `interpret`.
+The demo's `run-term` wrapper makes these two calls to `interpret`.
 
 ```lisp
 (interpret (quote (((lambda (x) (lambda (y) x)) 42) 7)))
@@ -133,13 +181,14 @@ and `7` inside the guest to observe which closure it returned.
   public boundary. A closure needed by another application must still
   be callable. A demanded computation can also run forever.
 
-Represent an environment as a function of a name. Each extension
+The interpreter represents an environment as a function of a name. Each extension
 answers for its own name and otherwise asks the preceding environment.
 Scope checking needs only membership. Evaluation stores delayed values.
-An internal value can be a function that selects one of three handlers
-for a literal, a closure or a stuck result. Pass the first two payloads
-directly to the selected handler. No function needs a runtime tag.
-Never put one inside a tagged container, test its tag or print it.
+An internal value is a function that selects one of three cases.
+A literal passes its data to the first handler. A closure passes a
+callable function to the second. A stuck value selects the third
+alternative. Only `observe` converts the final answer to printable
+data. No raw function needs a tag or enters a tagged container.
 The public input is finite quoted data, subject to the existing
 [function restriction](../API.md#value-rendering-and-printing).
 
@@ -152,10 +201,10 @@ reachable libraries, following the [module rules](modules.md#choosing-sources).
 | Module | Imports from these examples | Exports |
 | --- | --- | --- |
 | [`lambda-terms`](../../examples/lambda-terms.attl) | None | `term-case`, `inspect-term` |
-| `lambda-interpreter` | Both exports of `lambda-terms` | `interpret` |
-| `lambda-demo` | `interpret` | Its own `run-term` wrapper |
-| `lambda-line` | None | `parse-line` |
-| `lambda-check` | `parse-line` and `inspect-term` | None |
+| [`lambda-interpreter`](../../examples/lambda-interpreter.attl) | Both exports of `lambda-terms` | `interpret` |
+| [`lambda-demo`](../../examples/lambda-demo.attl) | `interpret` | Its own `run-term` wrapper |
+| `lambda-line` (planned) | None | `parse-line` |
+| `lambda-check` (planned) | `parse-line` and `inspect-term` | None |
 
 `(term-case datum variable literal abstraction application malformed)`
 examines one level. Call just one handler with the name, literal,
@@ -173,8 +222,9 @@ In either walk, `first-problem` skips the operand if the operator
 already gave a diagnosis. Only a successful shape check starts
 scope checking.
 
-The planned `(interpret datum)` calls it once before evaluation. Only the demo
-prints the two results, exactly `42\n7\n`. Its local definition
+`(interpret datum)` calls `inspect-term` once before evaluation. Only
+the demo prints the two results, exactly `42\n7\n`. It checks each
+write and exits with status 1 if either fails. Its local definition
 `(def run-term term = (interpret term))` makes one name available
 after `:load-program`. No import is re-exported.
 
@@ -191,8 +241,8 @@ stays the same. AttaLambda erases static syntax and expands computation
 to variables, unary lambdas and application. Racket still supplies lazy
 evaluation. Only the existing host performs effects. No specification
 amendment, native evaluator, new syntax or checker change is needed.
-Running this guest language would leave [self-hosting](../../PLAN.md#what-would-count-as-self-hosting)
-as a separate experiment.
+The interpreter runs the small guest language. Running AttaLambda
+itself remains a separate [self-hosting experiment](../../PLAN.md#what-would-count-as-self-hosting).
 
 ## Expected behavior of the planned clients
 

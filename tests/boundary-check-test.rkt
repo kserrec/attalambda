@@ -183,7 +183,9 @@
     "file-round-trip.attl"
     "http-server.attl"
     "foundations.attl"
-    "lambda-terms.attl"))
+    "lambda-terms.attl"
+    "lambda-interpreter.attl"
+    "lambda-demo.attl"))
 
 (define (temporary-project procedure)
   ;; The fixture has its own examples and deliberately invalid modules. A

@@ -2997,7 +2997,9 @@
     "file-round-trip.attl"
     "http-server.attl"
     "foundations.attl"
-    "lambda-terms.attl"))
+    "lambda-terms.attl"
+    "lambda-interpreter.attl"
+    "lambda-demo.attl"))
 
 (define (application-inventory-violations project-root)
   (define directory
