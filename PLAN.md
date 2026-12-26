@@ -2,12 +2,14 @@
 
 ## Current work
 
-**Next is [I8 — Verify a clean candidate](#phase-i8--verify-a-clean-candidate)**
-on `milestone-practical-lisp`. [I7](#phase-i7--review-and-teach-both-programs)
-reviewed the [interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
-and prepared the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
-Build from the clean I7 commit and test the resulting archive at both
-installation paths. Follow the
+**[Practical Lisp programs](#phase-i8--verify-a-clean-candidate) passed
+Linux candidate verification** on `milestone-practical-lisp`. Try the
+[interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
+or follow the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
+The branch awaits a merge decision. Publication and website work
+remain separate. The next proposed milestone is
+[learning tools](#after-the-lisp-foundations). Plan it in phases before
+implementation, following the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -65,8 +67,9 @@ for the first three milestones.
 These numbers describe the proposed order in this roadmap. Historical
 milestone numbers and released versions stay as recorded below.
 The first three milestones give the language its Lisp foundations.
-System Fω adds the fourth checker. Practical programming and learning
-tools come next. The later entries are [proposals to develop](#after-the-lisp-foundations),
+System Fω adds the fourth checker. The practical programs exercise
+those foundations. Learning tools and later entries are
+[proposals to develop](#after-the-lisp-foundations),
 with no assigned versions. The [project direction](#direction) still sets
 the priorities.
 
@@ -1883,23 +1886,67 @@ language, runtime, checkers and example sources are unchanged.
 
 #### Phase I8 — Verify a clean candidate
 
-- [ ] 1. Follow [candidate verification](#candidate-verification).
+- [x] 1. Follow [candidate verification](#candidate-verification).
   From a clean checkout compare source, installed and relocated Linux
   commands on the same program files, checks, utility streams and shell
   transcripts. At both installation paths reconstruct the five modules
   from the installed guide alone, with no checkout or system Racket.
   Verify the package manifest, checksum and unchanged bundled examples.
   Repeat preparation for any corrected input.
-- [ ] 2. Record the revision, results, remaining limits and proposed
+- [x] 2. Record the revision, results, remaining limits and proposed
   [learning tools](#after-the-lisp-foundations) in a documentation-only
   commit. Keep merge, release and website decisions separate.
 
+**I8 verification, 2026-12-26 UTC.** Built the Linux x86-64 candidate
+with corrected Racket CS 9.3 from the clean I7 commit
+`22c4572ac3ed3abfc139c8532c051a888e791342`. The manifest matched that
+revision, the clean tree and all 11 files. The 20,482,956-byte archive
+passed `sha256sum -c SHA256SUMS` with digest
+`b42881fddb40ef95e972e2dc5195bb5e917b04f514062126f1936b284361a808`.
+The filename, version string and standard manifest label still follow
+the 0.11.0 release conventions. This build is unpublished and has a
+different checksum from the [public download](docs/releases/0.11.0.md).
+
+The [installation tests](tooling/test-linux-distribution.sh) passed in
+isolated Ubuntu 24.04 without a checkout, system Racket or raco. Both
+paths passed 26 terminal tests each, the guide, all four checkers,
+program input and the shell transcripts. At each location we rebuilt
+the two programs from the installed guide alone. All five module blocks
+and the five original standalone examples matched their source bytes.
+
+Compared **586 cases and 3,197 commands per path**. The source launcher,
+initial installation and relocated installation matched byte for byte
+on standard output, diagnostics and exit statuses. Each path included
+471 unchecked file or program runs, 41 shell sessions and 537 checks
+under each of the four selectors and the default. Plain `--check`
+matched HM. We observed 2,360 completed reports and 390 invalid-source
+rejections across checking and execution.
+
+- All 2,903 earlier commands still matched the [reviewed Fω results](#review-of-system-f-omega).
+  The [L7 exclusions](#phase-l7--verify-the-data-candidate) still apply.
+- The 60 additional cases covered direct and interpreted terms, the
+  [library exercises](docs/design/practical-lisp-assessment.md), missing
+  and private imports, both library orders and recovery after a failed
+  load. The utility replied on an open pipe and handled malformed input,
+  repeated lines and a final unterminated term. Checks left input unread.
+
+The full `./run-all-tests.sh` run on the clean I7 checkout passed in
+59m18s with 140 test files, 27,911 reported Racket tests, 51 terminal
+tests, purity over 41 production files and a passing boundary check.
+
+**Limits.** The [scope utility](docs/design/practical-lisp.md#reading-a-line)
+accepts a restricted line format. Closed terms can diverge. The
+checkers analyze the AttaLambda implementation and quoted data without
+assigning a type to the guest program. The [I6 measurements](docs/design/practical-lisp-measurements.md)
+apply to that earlier build and establish no constant-space guarantee.
+This verification covers Linux x86-64. No build or test input changed.
+
 #### What would count as self-hosting
 
-Completing I8 would demonstrate an interpreter for a small language
-written in AttaLambda. It would still depend on the existing AttaLambda
-implementation. Use the results to decide whether to pursue these
-separate experiments after the practical milestone.
+I8 demonstrated an interpreter for a small language written in
+AttaLambda. Running it still depends on the existing AttaLambda
+implementation and Racket. Keep these experiments separate from
+the proposed learning tools.
 
 1. Reproduce the restricted source reader and expansion of a named
    AttaLambda subset as pure libraries. Compare binding, erasure,
@@ -1987,14 +2034,29 @@ current modes and give a runnable example where the rule makes a difference.
 
 - **4. System Fω.** [Reviewed](#review-of-system-f-omega) and merged into `main` at `6a5e9d0`.
   See the [comparison with System F](docs/design/system-f-omega.md).
-- **5. [Practical Lisp](#lisp-milestone-5--practical-lisp-programs).** Write a command-line utility and an interpreter
-  for a tiny expression language over quoted data. Reuse libraries,
-  measure resource costs and document what remains awkward. Add library
-  operations only when a program needs them. An interpreter here is an
-  ordinary AttaLambda program with explicitly supplied operations.
-- **6. Learning tools.** Show a macro call, its expansion and its
-  type-erased program together. Compare checker verdicts and source
-  explanations in the shell. Make the exercise reproducible without AI.
+- **5. [Practical Lisp](#lisp-milestone-5--practical-lisp-programs).**
+  [Verified on the milestone branch](#phase-i8--verify-a-clean-candidate).
+  The interpreter and utility share a library for inspecting terms.
+  See the [costs](docs/design/practical-lisp-measurements.md) and
+  [limits for library authors](docs/design/practical-lisp-assessment.md).
+  Add library operations only when a program needs them.
+- **6. Learning tools.** Let learners inspect a macro call, its
+  expansion and the program left after erasing types side by side.
+  Compare all four checker verdicts at the same source location in
+  the shell. Use the existing expander and checker evidence. Keep
+  inspection separate from execution, leave program input untouched
+  and make the explanations reproducible offline without AI. Start
+  the design with two exercises.
+  - In the [macro client](docs/design/practical-lisp-assessment.md#debug-one-expansion),
+    replace `3` with `TRUE` in `(total start 3 5)`. Trace the List
+    conflict from the second expansion back to the changed argument.
+    Show why the two references to `start` in the expansion have
+    different bindings.
+  - In [one computation, four checks](#one-computation-four-checks),
+    compare the two explicit instantiations. Explain why System F
+    and Fω accept one and reject the other while both erase to the
+    same term and print `42` when run. Show what remains unproved
+    under simple and HM.
 - **7–8. Stronger checks.** Start with the guarded List sum and guarded
   Result unwrap. Keep occurrence typing separate from general refinements.
   For effects, distinguish constructing a request from performing it.

@@ -70,8 +70,9 @@ with its file and run the extracted programs in a temporary directory.
 The Linux consumer reconstructs them from the installed guide alone,
 checks both entries in all five modes including the default, and runs
 the shell transcript. [I8](../../PLAN.md#phase-i8--verify-a-clean-candidate)
-will verify the clean archive at both installation paths. The archive
-still bundles only the five original standalone examples.
+verified the clean archive from `22c4572` at both installation paths.
+The five original standalone examples matched the checkout. The
+candidate remains unpublished.
 
 ## Current public support
 
