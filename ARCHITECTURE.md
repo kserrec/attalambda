@@ -859,6 +859,24 @@ Public exports use canonical language vocabulary. Underscore prefixes must not
 exist solely to avoid Racket bindings. Host collisions are handled at module
 boundaries through renaming and selective export.
 
+## An interpreter at the application layer
+
+The [practical Lisp programs](docs/design/practical-lisp.md) on
+`milestone-practical-lisp` use five public AttaLambda modules. The
+[scope utility](examples/lambda-check.attl) sends input through the
+[line parser](examples/lambda-line.attl) and the [term library](examples/lambda-terms.attl).
+The [demo](examples/lambda-demo.attl) sends quoted data through the
+[interpreter](examples/lambda-interpreter.attl), which uses the same
+library. Only the two entry files perform effects.
+
+The interpreter implements a small language as ordinary functions
+over data. A closure remembers its defining environment. A single
+lazy binding shares the operand in the caller's environment. The
+line parser never invokes the AttaLambda reader. The interpreter
+cannot resolve guest names through the host or the surrounding
+AttaLambda module. The runner and type checkers see ordinary source
+files and data throughout. See the [tests that distinguish these choices](docs/design/practical-lisp.md#how-would-a-mistake-show-up).
+
 ## Repository layout
 
 | Path | Responsibility |

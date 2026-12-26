@@ -2,14 +2,15 @@
 
 This guide covers the self-contained AttaLambda release archive and
 local builds for the target named above.
-**This build is the System Fω candidate.** Its version string and
+**This build is the practical Lisp candidate.** Its version string and
 archive name still use @VERSION@. The public 0.11.0 download predates
 the fourth checker, modules, macros and quotation. Check
 `BUILD-MANIFEST.txt` for the source commit and working tree status.
 The help for this build lists `system-f-omega`.
 Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
-register a package.
+register a package. To run an interpreter written in AttaLambda,
+see [Explore a lambda calculus](#explore-a-lambda-calculus).
 
 ## Download, verify, and extract
 
@@ -589,6 +590,441 @@ import, cycle or unused file rejects the program before execution. The
 ordinary file restrictions and statuses apply to every file. The
 checker sees private and unused definitions too, and it never runs the
 program.
+
+## Explore a lambda calculus
+
+What changes if a function gives its parameter the same name as an
+outer variable? These two programs let you inspect a term and then
+try it. The interpreter and the scope checker are written in AttaLambda.
+They share a library. The checker can inspect even a term that would
+run forever.
+
+The five modules below are printed here in full. The archive's
+`examples` directory still holds the five standalone examples.
+Use a fresh extraction. Save each module in the archive root beside
+this guide, under the exact filename shown. Copy from `#lang attalambda`
+through the last parenthesis, omitting the Markdown fences. Save as
+UTF-8. Run the commands from that same directory.
+
+### Which argument wins?
+
+After saving the first three files, run the demo.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --program lambda-demo.attl lambda-interpreter.attl lambda-terms.attl
+```
+
+```text
+42
+7
+```
+
+In `(((lambda (x) (lambda (y) x)) 42) 7)`, the inner function
+remembers that the outer `x` stands for `42`. Its own parameter
+`y` gets `7` and goes unused. In the second example the inner
+function is `(lambda (x) x)`. Its new `x` hides the old one, so
+the answer is `7`.
+
+### Which names have bindings?
+
+After saving all five files, start the scope checker.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --program lambda-check.attl lambda-line.attl lambda-terms.attl
+```
+
+Enter one term per line. On Linux, press Ctrl+D on an empty line to
+finish. The command responds after each complete line.
+
+```text
+(lambda (x) x)
+(lambda (x) (x y))
+()
+7x
+closed
+```
+
+```text
+closed
+free y
+invalid
+invalid
+free closed
+```
+
+The first term binds every variable. In the second, `y` is free.
+An empty List is data but has the wrong shape for a term. The token
+`7x` is malformed. Even `closed` is just a name in the input.
+
+Use a name, a function `(lambda (x) body)` or an application `(f x)`.
+Only `lambda` is reserved. Write two applications as `((f x) y)`.
+This line format reads ASCII names starting with a letter and
+continuing with letters, digits or hyphens. It also reads unsigned
+decimal integers. Use parentheses, spaces and tabs as separators.
+Keep each term on one line. Omit quotation marks, comments and
+string literals. Blank lines are skipped. The first free name is
+reported only if the whole term is well formed. Bad terms do not
+end the session. End of input succeeds, and a failed read or write
+exits with status 1.
+
+### Try a term in the shell
+
+Start the interactive shell, then enter the transcript below. Loading
+the demo runs it again. Only `run-term` becomes available by name.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --repl --no-history
+```
+
+```text
+:load-program "lambda-demo.attl" "lambda-interpreter.attl" "lambda-terms.attl"
+:names
+(run-term '(((lambda (x) (lambda (z) x)) 42) 7))
+(run-term '((lambda (x) 42) (1 2)))
+(run-term '((lambda (x) x) (1 2)))
+(run-term '((lambda (x) 42) missing))
+(run-term '(u ()))
+(run-term '(lambda (x) x))
+:quit
+```
+
+The program output and expression results are shown below. The shell
+also confirms the load and lists `run-term` in response to `:names`.
+
+```text
+42
+7
+=> 42
+=> 42
+=> [SYMBOL("stuck")]
+=> [SYMBOL("free"), SYMBOL("missing")]
+=> [SYMBOL("invalid"), [2]]
+=> SYMBOL("function")
+```
+
+The apostrophe supplies a tree as data. Renaming `y` to a fresh
+`z` preserves the answer. The next two calls differ only in whether
+the function needs its argument. Calling `1` as a function gets
+stuck when demanded. A free name or a malformed term always fails
+inspection, even in an unused argument. The path `[2]` means the
+second element of the outer List. The last answer represents a
+function. To use it, apply it inside the quoted term.
+
+The small language has no predeclared operations. A quoted Rat,
+String or ASCII Char can pass through as a literal. The interpreter
+has no access to the surrounding program's names. It can loop on
+a closed term. For example, the scope checker answers `closed` for
+`((lambda (x) (x x)) (lambda (x) (x x)))`. Asking `run-term` for
+its value would keep evaluating the same application.
+
+### What does a type checker see?
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=hm --program lambda-demo.attl lambda-interpreter.attl lambda-terms.attl
+@EXECUTABLE@ --check=system-f --program lambda-check.attl lambda-line.attl lambda-terms.attl
+```
+
+Run each command separately. The first reports FAIL (status 1), the
+second PARTIAL (status 2). These are expected results. You can put
+any of the four check flags before `--program`.
+
+| Entry | Simple | HM or default | System F | System Fω |
+| --- | --- | --- | --- | --- |
+| `lambda-demo.attl` | FAIL | FAIL | FAIL | FAIL |
+| `lambda-check.attl` | FAIL | FAIL | PARTIAL | PARTIAL |
+
+Checking covers the AttaLambda files, including their libraries.
+It never runs the programs, reads the utility's input or assigns a
+type to a term being interpreted. For instance, the demo's quoted
+List mixes a Symbol and a List where all four checkers require
+one element type. In the utility, the inference systems find
+conflicts such as returning a Symbol for success and a List for a
+diagnosis. The explicit systems lack parameter types and type
+arguments. A partial check leaves obligations open.
+
+### `lambda-terms.attl`
+
+Both programs use this library. It checks the shape of the entire tree
+before looking for an unbound variable.
+
+```lisp
+#lang attalambda
+
+(module lambda-terms
+  (import)
+  (export term-case inspect-term)
+
+  ; Inspect only the outer form. Each caller decides which children to visit.
+  (def singleton xs accept reject =
+    (list-case xs
+      (lambda (item rest) (if (is-nil rest) (accept item) reject))
+      reject))
+
+  (def exactly-two xs accept reject =
+    (list-case xs
+      (lambda (first rest) (singleton rest (accept first) reject))
+      reject))
+
+  (def lambda-marker? value =
+    (if (is-symbol value) (symbol-eq value 'lambda) FALSE))
+
+  (def binder-case abstraction malformed binder body =
+    (let ((bad-binder (malformed '(2)))
+          (bad-name (malformed '(2 1))))
+      (if (is-list binder)
+          (singleton binder
+            (lambda (name)
+              (cond ((not (is-symbol name)) bad-name)
+                    ((symbol-eq name 'lambda) bad-name)
+                    (else (abstraction name body))))
+            bad-binder)
+          bad-binder)))
+
+  (def term-case datum variable literal abstraction application malformed =
+    (let ((bad-form (malformed NIL)))
+      (cond
+        ((is-list datum)
+         (list-case datum
+           (lambda (first rest)
+             (if (lambda-marker? first)
+                 (exactly-two rest (binder-case abstraction malformed) bad-form)
+                 (singleton rest (application first) bad-form)))
+           bad-form))
+        ((lambda-marker? datum) bad-form)
+        ((is-symbol datum) (variable datum))
+        (else (literal datum)))))
+
+  ; Only visit the operand when the operator passed this check.
+  (def first-problem left right = (if (is-some left) left right))
+  (def no-problem ignored = NONE)
+
+  ; Keep the newest position at the front. Only a failure needs a path
+  ; in source order, followed by the position inside the malformed form.
+  (rec syntax-problem term path =
+    (term-case term
+      no-problem
+      no-problem
+      (lambda (name body) (syntax-problem body (cons 3 path)))
+      (lambda (f x)
+        (first-problem (syntax-problem f (cons 1 path))
+                       (syntax-problem x (cons 2 path))))
+      (lambda (local) (some (append (reverse path) local)))))
+
+  ; Extend the scope of the body only. Both sides of an application
+  ; inherit the same incoming scope.
+  (def bind prior name query =
+    (if (symbol-eq name query) TRUE (prior query)))
+
+  (rec free-name term bound? =
+    (term-case term
+      (lambda (name) (if (bound? name) NONE (some name)))
+      no-problem
+      (lambda (name body) (free-name body (bind bound? name)))
+      (lambda (f x) (first-problem (free-name f bound?) (free-name x bound?)))
+      no-problem))
+
+  ; A malformed term takes priority over an earlier free name.
+  (def inspect-term term =
+    (option-case (syntax-problem term NIL)
+      (lambda (path) (list 'invalid path))
+      (option-case (free-name term (lambda (name) FALSE))
+        (lambda (name) (list 'free name))
+        'closed))))
+```
+
+### `lambda-interpreter.attl`
+
+The interpreter represents a function by its body and the bindings
+it remembers. The argument waits in the caller’s environment until
+the body needs it. All uses of that binding share the result.
+
+```lisp
+#lang attalambda
+
+(module lambda-interpreter
+  (import (lambda-terms term-case inspect-term))
+  (export interpret)
+
+  ; An internal value selects one of three cases. A closure stays callable
+  ; until the outermost result is observed.
+  (def literal value on-literal on-closure on-stuck = (on-literal value))
+  (def closure call on-literal on-closure on-stuck = (on-closure call))
+  (def stuck on-literal on-closure on-stuck = on-stuck)
+
+  (def observe value =
+    (value (lambda (data) data) (lambda (call) 'function) '(stuck)))
+
+  ; Each binding shadows its own name and leaves the rest in scope.
+  (def extend outer name argument query =
+    (if (symbol-eq name query) argument (outer query)))
+
+  ; Inspection rules out both a lookup here and a malformed subterm.
+  (def empty-environment name = stuck)
+
+  (rec evaluate term env =
+    (term-case term
+      env
+      literal
+      (lambda (name body)
+        ; Remember the environment where the function was defined.
+        (closure (lambda (argument)
+                   (evaluate body (extend env name argument)))))
+      (lambda (operator operand)
+        ((evaluate operator env)
+          (lambda (data) stuck)
+          (lambda (call)
+            ; Share one delayed computation in the caller's environment.
+            (let ((argument (evaluate operand env)))
+              (call argument)))
+          stuck))
+      (lambda (path) stuck)))
+
+  (def interpret term =
+    (let ((report (inspect-term term)))
+      ; Only 'closed is a Symbol. Both diagnostics are Lists.
+      (if (is-symbol report)
+          (observe (evaluate term empty-environment))
+          report))))
+```
+
+### `lambda-demo.attl`
+
+The demo prints two examples and exports one function for the shell.
+
+```lisp
+#lang attalambda
+
+(module lambda-demo
+  (import (lambda-interpreter interpret))
+  (export run-term)
+
+  (def run-term term = (interpret term))
+
+  (def show value =
+    (let ((line (string-append (value-to-string value) "\n")))
+      (if (is-ok (stdout line)) UNIT (exit 1))))
+
+  ; The first inner function remembers x. The second binds its own x.
+  (show (run-term '(((lambda (x) (lambda (y) x)) 42) 7)))
+  (show (run-term '(((lambda (x) (lambda (x) x)) 42) 7))))
+```
+
+### `lambda-line.attl`
+
+The parser turns one line into data. It calls exactly one handler for
+a blank line, malformed input or a complete tree.
+
+```lisp
+#lang attalambda
+
+(module lambda-line
+  (import)
+  (export parse-line)
+
+  ; ASCII delimiters. The caller has already removed the line ending.
+  (def space? = (byte-eq (make-byte 32)))
+  (def tab? = (byte-eq (make-byte 9)))
+  (def open? = (byte-eq (make-byte 40)))
+  (def close? = (byte-eq (make-byte 41)))
+  (def whitespace? b = (or (space? b) (tab? b)))
+  (def delimiter? b = (or (whitespace? b) (or (open? b) (close? b))))
+
+  (def between low high b = (and (byte-gte b low) (byte-lte b high)))
+  (def digit? = (between (make-byte 48) (make-byte 57)))
+  (def upper? = (between (make-byte 65) (make-byte 90)))
+  (def lower? = (between (make-byte 97) (make-byte 122)))
+  (def letter? b = (or (upper? b) (lower? b)))
+  (def hyphen? = (byte-eq (make-byte 45)))
+  (def name-part? b = (or (letter? b) (or (digit? b) (hyphen? b))))
+  (def decimal-step n b = (add (mult n 10) (sub (byte-value b) 48)))
+
+  ; Classify only complete tokens. In particular, 7x has no numeric prefix
+  ; that can be returned as a separate datum.
+  (def classify first rest accept bad =
+    (cond
+      ((letter? first)
+       (if (all? name-part? rest)
+           (accept (make-symbol (bytes-to-string (cons first rest))))
+           bad))
+      ((digit? first)
+       (if (all? digit? rest)
+           (accept (reduce decimal-step 0 (cons first rest)))
+           bad))
+      (else bad)))
+
+  ; Leave the delimiter for scan so an adjacent parenthesis is never lost.
+  (rec token first reversed input accept bad =
+    (let ((done (classify first (reverse reversed)
+                          (lambda (value) (accept value input)) bad)))
+      (list-case input
+        (lambda (b more)
+          (if (delimiter? b) done (token first (cons b reversed) more accept bad)))
+        done)))
+
+  ; Each frame holds the preceding siblings in reverse order. Closing a
+  ; List restores its own order and adds it as one child of its parent.
+  (rec scan input items parents blank bad parsed =
+    (let ((next (lambda (bytes children stack)
+                  (scan bytes children stack blank bad parsed))))
+      (list-case input
+        (lambda (b more)
+          (cond
+            ((whitespace? b) (next more items parents))
+            ((open? b) (next more NIL (cons items parents)))
+            ((close? b)
+             (list-case parents
+               (lambda (outer stack) (next more (cons (reverse items) outer) stack))
+               bad))
+            (else (token b NIL more
+                         (lambda (value rest) (next rest (cons value items) parents))
+                         bad))))
+        (if (is-nil parents)
+            (list-case items
+              (lambda (value extra) (if (is-nil extra) (parsed value) bad))
+              blank)
+            bad))))
+
+  (def parse-line line blank malformed parsed =
+    (scan (string-to-bytes line) NIL NIL (blank UNIT) (malformed UNIT) parsed)))
+```
+
+### `lambda-check.attl`
+
+The utility uses only the parser and the scope library. It checks each
+write before asking for another line.
+
+```lisp
+#lang attalambda
+
+(module lambda-check
+  (import (lambda-line parse-line) (lambda-terms inspect-term))
+  (export)
+
+  ; inspect-term returns 'closed, (free name) or (invalid path).
+  (def message report =
+    (cond
+      ((is-symbol report) "closed")
+      ((symbol-eq (head report) 'free)
+       (string-append "free " (symbol-name (head (tail report)))))
+      (else "invalid")))
+
+  (def reply text = (is-ok (stdout (string-append text "\n"))))
+  (def blank u = TRUE)
+  (def malformed u = (reply "invalid"))
+  (def parsed tree = (reply (message (inspect-term tree))))
+
+  ; Demand the selected handler's answer before reading another line.
+  (rec run u =
+    (let ((input (read-line u)))
+      (if (is-ok input)
+          (option-case (unwrap-ok input)
+            (lambda (line)
+              (if (parse-line line blank malformed parsed) (run UNIT) (exit 1)))
+            UNIT)
+          (exit 1))))
+
+  (run UNIT))
+```
 
 ## Small Lisp sugar
 

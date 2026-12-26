@@ -2,12 +2,12 @@
 
 ## Current work
 
-**Next is [I7 — Review and teach both programs](#phase-i7--review-and-teach-both-programs)**
-on `milestone-practical-lisp`. The [interpreter](docs/design/practical-lisp.md#run-the-interpreter)
-and [scope utility](docs/design/practical-lisp.md#check-terms-from-standard-input)
-run in AttaLambda. [I6](#phase-i6--run-the-utility-and-measure-practical-use)
-measured both programs and [assessed the language for library authors](docs/design/practical-lisp-assessment.md).
-Follow the
+**Next is [I8 — Verify a clean candidate](#phase-i8--verify-a-clean-candidate)**
+on `milestone-practical-lisp`. [I7](#phase-i7--review-and-teach-both-programs)
+reviewed the [interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
+and prepared the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
+Build from the clean I7 commit and test the resulting archive at both
+installation paths. Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -1639,7 +1639,7 @@ compound argument.
   | `((lambda (x) x) (lambda (y) y))` | Symbol `function` | Returning a function needs no evaluation of its body. |
   | `((lambda (x) ((lambda (f) ((lambda (x) (f x)) 7)) (lambda (y) y))) 42)` | `7` | The operand sees the caller's `x`. |
   | `((lambda (x) ((lambda (f) ((lambda (x) (f 7)) 9)) (lambda (y) x))) 42)` | `42` | The closure sees its own `x`. |
-  | `((lambda (x) 42) (1 2))` | `42` | Checking syntax does not demand a well-shaped argument. |
+  | `((lambda (x) 42) (1 2))` | `42` | The shape pass accepts `(1 2)`. The body ignores it. |
   | `((lambda (x) x) (1 2))` | `(stuck)` | The argument is demanded. |
   | `((lambda (x) 42) loop)` and `(lambda (x) loop)` | `42` and the Symbol `function` | Neither demands the loop. |
   | `((1 loop) loop)` | `(stuck)` | A stuck operator demands neither operand. |
@@ -1826,12 +1826,12 @@ and prepare the offline guide.
 
 #### Phase I7 — Review and teach both programs
 
-- [ ] 1. Have an independent reader trace scope, sharing, errors,
+- [x] 1. Have an independent reader trace scope, sharing, errors,
   purity and the comparison table. Test that deliberate mistakes in
   isolated copies, including dynamic scope, eager operands and a
   skipped validation branch, are caught. Fix confirmed findings with
   regression tests. Check all earlier examples and checker reports.
-- [ ] 2. Document exact source and installed commands, inputs, outputs
+- [x] 2. Document exact source and installed commands, inputs, outputs
   and limits in the design, README and installed guide. Keep the five
   standalone files in the archive. Include the complete new module
   sources in the [guide](distribution/GETTING_STARTED.md.in) so a
@@ -1840,6 +1840,46 @@ and prepare the offline guide.
   test extraction into a temporary directory. Verify the guide and
   commands against source here, then against the actual archive in I8.
   Follow [candidate preparation](#candidate-preparation).
+
+**I7 review, 2026-12-26 UTC.** An independent reader traced scope,
+sharing, inspection, effects and the comparison tables at `8e8c44b`.
+We clarified why [renaming needs a fresh name](docs/design/practical-lisp.md#which-x)
+and why a valid but ignored argument may contain a stuck application.
+The [evaluation tests](tests/lambda-evaluation-test.rkt) passed all
+five cases. Three temporary copies exposed three different mistakes.
+Using the caller's environment for the body changed `42` to `9`.
+Forcing the operand early changed `42` to `(stuck)`. Skipping the
+operand's shape check changed `(invalid (2))` to `42`.
+
+The source launcher and the reviewed Linux build from `d3b10b7` agreed
+on 40 run commands and 185 check commands each, including expected
+rejections. The I1–I6 reports matched the earlier captures. All 25
+checks of the [five original files](docs/static-checking-corpus.md)
+matched their recorded verdicts and coverage. The greeting and all
+26 [standalone acceptance checks](tests/milestone-two-acceptance-test.rkt)
+passed, including the file and loopback HTTP examples.
+
+**I7 guide and verification, 2026-12-26 UTC.** The
+[guide tests](tests/lambda-guide-test.rkt) matched all five embedded
+modules byte for byte and ran both programs, two check commands and
+the shell transcript from a temporary directory. The [README](README.md#run-it-from-source)
+now specifies full Racket CS 9.3 with Expeditor and writable sources
+and caches. The old install command rejected `.` as a package source.
+The absolute checkout path worked in a fresh profile.
+
+The [README commands](README.md#run-a-lambda-calculus-in-attalambda)
+produced identical output from source and the reviewed executable.
+The new [Linux installation test](tooling/test-linux-distribution.sh)
+exercise passed with the rendered guide and that executable. It checked
+the two entries in every mode and reproduced the shell transcript.
+The five original standalone files remain the only bundled examples.
+Testing the newly built archive and its relocation belongs to I8.
+
+Both guide tests and all 233 distribution tests passed. The full
+`./run-all-tests.sh` run on corrected Racket CS 9.3 passed in 42m12s
+with 140 test files, 27,911 reported Racket tests, 51 terminal tests,
+purity over 41 production files and a passing boundary check. The
+language, runtime, checkers and example sources are unchanged.
 
 #### Phase I8 — Verify a clean candidate
 

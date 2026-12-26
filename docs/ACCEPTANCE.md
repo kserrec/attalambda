@@ -7,10 +7,28 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
-## System Fω on the development branch
+## Practical Lisp programs
+
+The [five modules](design/practical-lisp.md#five-modules) on
+`milestone-practical-lisp` exercise existing language features.
+
+| Behavior | Executable evidence |
+| --- | --- |
+| Shape errors before free names, binding and input recovery | [Terms](../tests/lambda-terms-test.rkt), [lines](../tests/lambda-line-test.rkt) and [utility streams](../tests/lambda-check-test.rkt) |
+| Definition and call environments, shared arguments, unused loops and deliberate mistakes | [Interpreter](../tests/lambda-interpreter-test.rkt) and [evaluation](../tests/lambda-evaluation-test.rkt) |
+| Direct code, erasure, quoted data and four checker reports | [Typing tests](../tests/lambda-typing-test.rkt) and [comparison](design/practical-lisp.md#checking-the-interpreter) |
+| Recreate both programs from the offline lesson and try them at the prompt | [Guide extraction](../tests/lambda-guide-test.rkt), [shell](../tests/program-shell-test.rkt) and [Linux installation test](../tooling/test-linux-distribution.sh) |
+
+[I7](../PLAN.md#phase-i7--review-and-teach-both-programs) covers the
+source exercises. [I8](../PLAN.md#phase-i8--verify-a-clean-candidate)
+will repeat them with a clean archive before and after relocation.
+
+<a id="system-fω-on-the-development-branch"></a>
+
+## System Fω on main
 
 The [four-checker comparison](../README.md#keep-the-same-container)
-uses the source launcher on `milestone-system-f-omega`. The
+uses the source launcher on `main`. The
 [published 0.11.0 command](#published-0110--explicit-system-f)
 has three checkers.
 

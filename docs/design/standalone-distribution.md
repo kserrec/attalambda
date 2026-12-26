@@ -18,9 +18,9 @@ published artifacts.
 
 ## Local candidate builds
 
-Use a clean checkout of `main` for modules or the
-[O6 preparation commit](../../PLAN.md#phase-o6--teach-and-prepare-the-executable-candidate)
-on `milestone-system-f-omega` for System Fω. Build using the same isolated
+Use a clean checkout of `main` for modules and System Fω or
+`milestone-practical-lisp` for the [offline interpreter lesson](practical-lisp.md#use-the-linux-build).
+Build using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
 
@@ -62,6 +62,16 @@ creates these files in a temporary directory. It checks the original and
 edited programs, runs them separately and loads the library in the shell.
 [O7](../../PLAN.md#phase-o7--verify-the-system-f-omega-candidate)
 covers the clean build and relocation of this candidate.
+
+For [I7](../../PLAN.md#phase-i7--review-and-teach-both-programs), the
+guide carries the complete source of five modules for two programs.
+The [source tests](../../tests/lambda-guide-test.rkt) compare each block
+with its file and run the extracted programs in a temporary directory.
+The Linux consumer reconstructs them from the installed guide alone,
+checks both entries in all five modes including the default, and runs
+the shell transcript. [I8](../../PLAN.md#phase-i8--verify-a-clean-candidate)
+will verify the clean archive at both installation paths. The archive
+still bundles only the five original standalone examples.
 
 ## Current public support
 

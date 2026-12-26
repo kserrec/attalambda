@@ -6,13 +6,14 @@ need its value? The scope checker answers the first without running
 the expression. The interpreter checks scope and then evaluates a
 closed expression on demand.
 
-**Available on `milestone-practical-lisp` after I6.** The
+**Available on `milestone-practical-lisp`.** The
 [term library](../../examples/lambda-terms.attl),
 [interpreter](../../examples/lambda-interpreter.attl),
 [demo](../../examples/lambda-demo.attl), [line parser](#try-the-line-parser)
 and [command-line utility](#check-terms-from-standard-input)
 are written in AttaLambda. The published
-0.11.0 command predates quotation and modules.
+0.11.0 command predates quotation and modules. Use the source commands
+below or the [offline lesson](#use-the-linux-build).
 
 ## Check terms from standard input
 
@@ -92,6 +93,40 @@ its `run-term` function available.
 
 Use `:names` to see the one exported name. Loading the same program
 again replaces it. `:reset` clears the session and `:quit` leaves the shell.
+
+## Use the Linux build
+
+Use a build of `milestone-practical-lisp` with the
+[offline lesson](../../distribution/GETTING_STARTED.md.in#explore-a-lambda-calculus)
+in `GETTING_STARTED.md`. The version string alone cannot distinguish
+this candidate from the older release. Check the source revision in
+`BUILD-MANIFEST.txt`.
+
+Save the five module blocks from that guide in the extracted archive
+root. Keep their filenames and the first line of each block. From that
+directory, run these commands.
+
+```sh
+./bin/attalambda --program lambda-demo.attl lambda-interpreter.attl lambda-terms.attl
+printf '%s\n' '(lambda (x) x)' '(lambda (x) (x y))' '()' '7x' 'closed' | ./bin/attalambda --program lambda-check.attl lambda-line.attl lambda-terms.attl
+```
+
+Expect the same two [demo answers](#run-the-interpreter) and five
+[scope replies](#check-terms-from-standard-input) shown above. To use
+the same shell examples, start `./bin/attalambda --repl --no-history`
+and omit the `examples/` prefix from each filename.
+
+```text
+:load-program "lambda-demo.attl" "lambda-interpreter.attl" "lambda-terms.attl"
+(run-term '((lambda (x) 42) (1 2)))
+(run-term '((lambda (x) x) (1 2)))
+:quit
+```
+
+Loading prints `42` and `7`. The two expressions give `=> 42` and
+`=> [SYMBOL("stuck")]`. Both operands have valid syntax. Only the
+second function needs the value of `(1 2)`. Compare this with
+the [inspection rules](#inspection-precedes-evaluation).
 
 ## Try the scope checker
 
@@ -203,9 +238,10 @@ occurrence has a binder in scope.
    up `x` stops at the new binding. The result is `7`. Nothing asks
    for the outer argument.
 
-Renaming a binder **and the occurrences it binds** leaves the result
-alone. Changing just `y` to `x` here captures the old reference to `x`.
-That changes which argument the body uses.
+Choosing a **fresh name** for a binder and renaming every occurrence
+it binds preserves the result. For instance, replacing the inner `y`
+with `z` still gives `42`. Replacing it with `x` captures the body's
+reference to the outer `x`. That changes which argument the body uses.
 
 ## What counts as a term
 
@@ -308,6 +344,18 @@ and lazy arguments. The remaining 14 use every sequence of three
 binders named `x` or `y`, returning each distinct name in scope.
 Applying them to `42`, `7` and `9` distinguishes the three bindings.
 All 25 pairs agreed.
+
+### How would a mistake show up?
+
+The [same tests](../../tests/lambda-evaluation-test.rkt) run three
+deliberately altered copies in temporary directories. Each must load,
+run and give the predicted different answer. A timeout cannot pass.
+
+| Change to the copy | Term | Original | Altered |
+| --- | --- | --- | --- |
+| Resolve the body in the caller's environment | `((lambda (x) ((lambda (f) ((lambda (x) (f 7)) 9)) (lambda (y) x))) 42)` | `42` | `9` |
+| Force the operand before entering the body | `((lambda (x) 42) (1 2))` | `42` | `(stuck)` |
+| Skip the operand during shape checking | `((lambda (x) 42) ())` | `(invalid (2))` | `42` |
 
 ## Five modules
 
@@ -666,7 +714,7 @@ polymorphic success. Columns start at zero.
   binary application rule. `(print '(free x))` also passes all four
   and prints `[SYMBOL("free"), SYMBOL("x")]`.
 * Each of the next program's branches alone contains valid data.
-  Together they illustrate why the planned scope result can run
+  Together they illustrate why the scope result can run
   yet fail checking. It prints `SYMBOL("closed")`. Every checker reports
   a conflict at line 2, column 30. Inference checks 6/10 expressions,
   the explicit systems 4/10.

@@ -3,8 +3,8 @@
 This reference covers AttaLambda 0.11.0 and marks additions available
 from source. [Symbols and quotation](#symbols-and-quotation) are on
 `main` together with [hygienic macros](#hygienic-macros).
-[Modules and libraries](#modules-and-libraries) are also on `main`.
-[System Fω](#system-f-omega) is available on `milestone-system-f-omega`.
+[Modules and libraries](#modules-and-libraries) and
+[System Fω](#system-f-omega) are also on `main`.
 Version 0.10.0 introduced checker selection and `list-case`. Version 0.11.0 adds
 [explicit System F](#explicit-system-f). Version 0.8.0 predates static checking.
 Version 0.7.0 includes neither shell nor line input.
@@ -52,7 +52,7 @@ attalambda --check=simple FILE.attl
 attalambda --check=system-f FILE.attl
 ```
 
-The development branch adds [`--check=system-f-omega`](#system-f-omega).
+The source on `main` adds [`--check=system-f-omega`](#system-f-omega).
 An unknown system is command misuse (status 64). The `System:` line
 follows the scope and any module list. When type syntax is present,
 the two inference systems add `Input: erased` after that line. All existing
@@ -191,8 +191,8 @@ See [one file under the three released systems](../README.md#try-system-f-from-s
 
 ### System F Omega
 
-**Available on `milestone-system-f-omega`.** Use the [source setup](../README.md#run-it-from-source)
-or a build of that branch. The selector is exactly `--check=system-f-omega`.
+**Available on `main`.** Use the [source setup](../README.md#run-it-from-source)
+or a build of `main`. The selector is exactly `--check=system-f-omega`.
 It works before a single file or before `--program`. The report says
 `System: system-f-omega`. Plain `--check` still selects HM.
 
@@ -385,6 +385,11 @@ and `function` denote parameters, not an Any or Function runtime type.
 **Available from source on `main`.** Start with the
 [two-file example](../README.md#share-a-form-across-files) or the
 [four-file walkthrough](design/modules.md#four-files).
+On `milestone-practical-lisp`, two clients share a
+[library for inspecting lambda terms](design/practical-lisp.md#five-modules).
+The optional checkers analyze the clients and libraries. Terms
+supplied through quotation or line input receive no static type
+judgment as programs.
 
 ```sh
 attalambda --program main.attl left.attl right.attl numbers.attl
@@ -834,7 +839,11 @@ Then enter `` `(x ,x) `` to see `=> [SYMBOL("x"), 4]`. The same syntax
 works in files and at the prompt. Use `:reset` to clear any user
 definitions shadowing the quotation forms.
 
-On the [macro branch](#hygienic-macros), `:help` includes a macro example
+On `milestone-practical-lisp`, [load the demo](design/practical-lisp.md#run-the-interpreter)
+to try quoted terms with `run-term`. The command runs the entry and
+keeps just that exported name.
+
+With [macros on main](#hygienic-macros), `:help` includes a macro example
 and Tab completes `define-syntax`, `syntax-rules` and user macro names.
 Tab completion includes public language names and successfully committed user
 definitions, including loaded names. Redefinition updates the visible bindings;

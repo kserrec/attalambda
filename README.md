@@ -4,7 +4,7 @@ AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
 rules explain a different result. The release offers `simple`, `hm` and
-[explicit System F](#try-system-f-from-source). This development branch
+[explicit System F](#try-system-f-from-source). The source on `main`
 also offers [System Fω](#try-system-fω-from-source). The
 [guided lessons](https://attalambda.com/learn) start with one function call.
 
@@ -37,11 +37,11 @@ This is a complete AttaLambda program:
 On `main` you can [inspect a call as data](#treat-a-program-as-data),
 [define a new expression form](#define-a-new-form) and
 [share it across files](#share-a-form-across-files).
-All three checkers understand these additions. The public 0.11.0
+All four checkers understand these additions. The public 0.11.0
 Linux download predates them.
 
-On the `milestone-system-f-omega` branch, `--check=system-f-omega`
-adds a fourth checker. The [System Fω examples](docs/design/system-f-omega.md#one-difference-one-rule)
+Try [an interpreter and a scope checker written in AttaLambda](#run-a-lambda-calculus-in-attalambda)
+on `milestone-practical-lisp`. The [System Fω examples](docs/design/system-f-omega.md#one-difference-one-rule)
 show why a function can accept `List` as a type argument and reject
 `(List Rat)` while both calls still print `7` when run.
 
@@ -196,26 +196,28 @@ requires `(print ((type-apply identity Rat) 7))`. Both versions print
 
 ## Run it from source
 
-The commands below use `milestone-system-f-omega` for all four checkers.
-For the three checkers on `main`, replace the branch name with `main`.
-Both branches include symbols, quotation, macros and modules.
-[PLAN.md](PLAN.md#system-f-omega) records the branch tests.
+The commands below use `milestone-practical-lisp` for the
+[interpreter and scope checker](#run-a-lambda-calculus-in-attalambda).
+Both this branch and `main` include four type checkers, symbols,
+quotation, macros and modules. [PLAN.md](PLAN.md#current-work) records
+the verification so far.
 [HANDOFF.md](HANDOFF.md) records the published 0.11.0 binary and its
 installation and relocation tests.
 
-Use an isolated Racket CS 9.3 installation with the milestone's
-[reviewed dependency corrections](tooling/patches/README.md). They preserve shared
-lazy values after Ctrl+C and correct editor source display, history and redraw.
-Explicit preparation changes only that isolated
-installation; do not apply it to a personal or system runtime. The install command
-below registers the checkout in that environment's Racket package registry:
+Use an isolated installation of **full Racket CS 9.3** with Expeditor
+already installed. You need write access to its sources and compiled
+caches. The [preparation step](tooling/patches/README.md) changes the
+promise and editor sources in that installation. It preserves shared
+lazy values after Ctrl+C and corrects source display, history and redraw.
+Never apply it to a personal or system runtime. The install command
+registers the checkout in the isolated environment's package registry.
 
 ```sh
-git clone --branch milestone-system-f-omega https://github.com/kserrec/attalambda.git
+git clone --branch milestone-practical-lisp https://github.com/kserrec/attalambda.git
 cd attalambda
 racket tooling/prepare-racket-runtime.rkt --apply
 racket tooling/prepare-racket-runtime.rkt --check
-raco pkg install --auto --name attalambda .
+raco pkg install --auto --name attalambda "$PWD"
 racket runner/attalambda.rkt examples/hello.attl
 ```
 
@@ -242,7 +244,7 @@ To run the complete test and structural-purity suite:
 
 ## Try System Fω from source
 
-Use the [source setup](#run-it-from-source) on `milestone-system-f-omega`.
+Use the [source setup](#run-it-from-source) or a checkout of `main`.
 The public 0.11.0 download includes System F and predates Fω.
 
 ### Choose a result type
@@ -404,6 +406,59 @@ runs the program and makes `answer` available. The import stays local
 to the entry. Try [two clients of one library](docs/design/modules.md#four-files)
 or [compare all three checkers on a shared identity function](docs/design/lisp.md#sharing-during-checking).
 
+## Run a lambda calculus in AttaLambda
+
+Which argument does a function remember? The first term below returns
+the outer `x`. The second uses a new binding for `x`.
+
+```lisp
+(((lambda (x) (lambda (y) x)) 42) 7)
+(((lambda (x) (lambda (x) x)) 42) 7)
+```
+
+From the [source checkout](#run-it-from-source), run the interpreter
+demo. Then send five lines to the scope checker.
+
+```sh
+racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
+printf '%s\n' '(lambda (x) x)' '(lambda (x) (x y))' '()' '7x' 'closed' | racket runner/attalambda.rkt --program examples/lambda-check.attl examples/lambda-line.attl examples/lambda-terms.attl
+```
+
+For the Linux build of this branch, copy the five modules from
+[Explore a lambda calculus](distribution/GETTING_STARTED.md.in#explore-a-lambda-calculus)
+in the included guide into the extracted archive root. Run these
+commands there. The public 0.11.0 archive predates this lesson.
+
+```sh
+./bin/attalambda --program lambda-demo.attl lambda-interpreter.attl lambda-terms.attl
+printf '%s\n' '(lambda (x) x)' '(lambda (x) (x y))' '()' '7x' 'closed' | ./bin/attalambda --program lambda-check.attl lambda-line.attl lambda-terms.attl
+```
+
+The demo prints the first two lines. The scope checker prints the rest.
+
+```text
+42
+7
+closed
+free y
+invalid
+invalid
+free closed
+```
+
+The checker reads one [small S-expression](docs/design/practical-lisp.md#reading-a-line)
+per line. It looks for the first unbound name without evaluating the
+term. An empty List has the wrong shape and `7x` is a malformed token.
+Even `closed` is a variable when supplied as input.
+
+The interpreter checks the entire term before evaluating it on demand.
+A closed term can still loop. Try [other terms at the prompt](docs/design/practical-lisp.md#run-the-interpreter)
+and [compare the four type reports](docs/design/practical-lisp.md#checking-the-interpreter).
+Adding `--check` before `--program` checks the AttaLambda files and
+leaves input unread. The type checkers see the quoted terms as data.
+For example, all four reject the mixed Lists in the demo, which
+still runs without a checker.
+
 ## What makes AttaLambda unusual?
 
 - Every ordinary function is built from nested one-argument lambdas. Partial
@@ -437,8 +492,9 @@ separate statuses.
 
 ## Examples
 
-The repository includes five programs written entirely through the public
-`#lang attalambda` surface:
+The five standalone programs below use only public `#lang attalambda`
+operations. The [two programs above](#run-a-lambda-calculus-in-attalambda)
+use [five additional modules](docs/design/practical-lisp.md#five-modules).
 
 | Example | What it does |
 | --- | --- |
@@ -464,7 +520,7 @@ particular, `file-round-trip.attl` creates or replaces
 ## Project status
 
 Version 0.11.0 adds explicit System F to the two inference systems.
-The [development checker](#try-system-fω-from-source) adds higher kinds.
+The [fourth checker on main](#try-system-fω-from-source) adds higher kinds.
 The default checker, runtime tags and pure lambda calculus remain in place.
 The language also supports `list-case`, interactive use, file execution,
 pure value renderers and generic `print` through the stdout boundary. See

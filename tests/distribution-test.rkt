@@ -188,6 +188,7 @@
 (check-true (string-contains? consumer-source "static_checking_acceptance=passed-at-both-paths"))
 (check-true (string-contains? consumer-source "STATIC_CHECK_ACCEPTANCE"))
 (check-true (string-contains? consumer-source "packaged_system_f_omega=passed"))
+(check-true (string-contains? consumer-source "packaged_practical_lisp=passed"))
 
 (define macos-build-source
   (file->string macos-build-script))

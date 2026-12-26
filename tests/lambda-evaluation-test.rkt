@@ -10,7 +10,7 @@
 
 ;; Run a batch in one bounded process. A regression in demand could force
 ;; even a loop that should have remained under a lambda.
-(define (observations expressions [library interpreter])
+(define (observations expressions [library interpreter] [inspector terms])
   (define entry
     (string-append
      "(module client (import (lambda-interpreter interpret)) (export)\n"
@@ -25,7 +25,7 @@
      (define result
        (run-command (current-environment-variables) racket-executable
                     (list (path->string launcher) "--program" "client.attl"
-                          (path->string library) (path->string terms))
+                          (path->string library) (path->string inspector))
                     150))
      (check-equal? (command-result-status result) 0 (result-diagnostic result))
      (check-equal? (command-result-stderr result) #"")
@@ -100,9 +100,10 @@
 
 ;; Change only temporary copies of the library. Match the S-expressions
 ;; so that comments and indentation are immaterial.
-(define library-form
-  (call-with-input-file interpreter
+(define (read-library path)
+  (call-with-input-file path
     (lambda (in) (read-line in) (read in))))
+(define library-form (read-library interpreter))
 
 (define (replace-once form target replacement)
   (define hits 0)
@@ -113,6 +114,40 @@
   (define changed (walk form))
   (check-equal? hits 1 (format "~s" target))
   changed)
+
+(test-case "finite witnesses distinguish scope, demand and inspection mistakes"
+  ;; Each modified library must still load and run. A timeout or an
+  ;; expansion failure cannot count as distinguishing the two programs.
+  (define dynamic
+    (replace-once
+     (replace-once library-form
+                   '(lambda (argument) (evaluate body (extend env name argument)))
+                   '(lambda (argument caller) (evaluate body (extend caller name argument))))
+     '(call argument) '(call argument env)))
+  ;; Force a guest operand to a value before entering the body. A stuck
+  ;; operand exposes that mistake without having to wait for a loop.
+  (define eager
+    (replace-once library-form '(call argument)
+                  '(argument (lambda (data) (call argument))
+                             (lambda (function) (call argument))
+                             stuck)))
+  (define unchecked
+    (replace-once (read-library terms) '(syntax-problem x (cons 2 path)) 'NONE))
+  (define cases
+    (map guest (list captured '((lambda (x) 42) (1 2)) '((lambda (x) 42) ()))))
+  (define invalid "[SYMBOL(\"invalid\"), [2]]")
+  (check-equal? (observations cases) (list "42" "42" invalid))
+  (with-files
+   (list (list "dynamic.attl" (format "~s" dynamic))
+         (list "eager.attl" (format "~s" eager))
+         (list "unchecked.attl" (format "~s" unchecked)))
+   (lambda ()
+     (check-equal? (observations cases (path->complete-path "dynamic.attl"))
+                   (list "9" "42" invalid))
+     (check-equal? (observations cases (path->complete-path "eager.attl"))
+                   (list "42" "[SYMBOL(\"stuck\")]" invalid))
+     (check-equal? (observations cases interpreter (path->complete-path "unchecked.attl"))
+                   '("42" "42" "42")))))
 
 (test-case "the operand let expands to one unary application"
   (define explicit

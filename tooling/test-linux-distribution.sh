@@ -761,6 +761,31 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
         assert b"numbers.attl:" in conflict.stdout and b"[TYPE_CONFLICT]" in conflict.stdout
     print("packaged_modules=passed")
 
+    # Reconstruct both programs from this installation's guide alone.
+    practical = guide_section("Explore a lambda calculus")
+    write_examples(practical, ["lambda-terms.attl", "lambda-interpreter.attl", "lambda-demo.attl",
+                               "lambda-line.attl", "lambda-check.attl"])
+    answers, lines, replies, transcript, results = [
+        x.split("```", 1)[0].encode() for x in practical.split("```text\n")[1:]]
+    demo = ["--program", "lambda-demo.attl", "lambda-interpreter.attl", "lambda-terms.attl"]
+    utility = ["--program", "lambda-check.attl", "lambda-line.attl", "lambda-terms.attl"]
+    for args, data, expected, statuses in [
+            (demo, b"", answers, (1, 1, 1, 1)),
+            (utility, lines, replies, (1, 1, 2, 2))]:
+        run = invoke(args, 0, input=data)
+        assert (run.stdout, run.stderr) == (expected, b""), run
+        with tempfile.TemporaryFile(dir=work) as pending:
+            pending.write(lines)
+            pending.seek(0)
+            reports = {flag: check_report(args, status, flag=flag, stdin=pending).stdout
+                       for flag, status in zip(systems, statuses, strict=True)}
+            assert check_report(args, 1, stdin=pending).stdout == reports["--check=hm"]
+            assert pending.tell() == 0
+    session = invoke(repl, 0, input=transcript)
+    assert session.stdout == results, session
+    assert session.stderr == b"Loaded program.\nUser definitions:\n  run-term\n", session
+    print("packaged_practical_lisp=passed")
+
     # Recursion selects both list-case branches. Only ordinary execution prints.
     summation = source('(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))\n'
                        '(print (sum (list 1 2 3)))')
