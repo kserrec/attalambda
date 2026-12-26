@@ -21,8 +21,9 @@ The [five modules](design/practical-lisp.md#five-modules) on
 
 [I7](../PLAN.md#phase-i7--review-and-teach-both-programs) covers the
 source exercises. [I8](../PLAN.md#phase-i8--verify-a-clean-candidate)
-verified the Linux archive from `22c4572` before and after relocation.
-Both installations reproduced the lesson from the guide alone.
+verified the Linux archive from `22c4572`. The [reviewed build](../PLAN.md#verification-of-the-reviewed-practical-lisp-programs)
+from `ff07240` reproduced the lesson from the guide alone and matched
+all 3,197 I8 commands before and after relocation.
 
 <a id="system-fω-on-the-development-branch"></a>
 

@@ -2,15 +2,14 @@
 
 ## Current work
 
-**[Practical Lisp programs](#phase-i8--verify-a-clean-candidate) passed
-Linux candidate verification** on `milestone-practical-lisp`. The
-[I1–I8 review](#review-of-practical-lisp-programs) adds regression tests
-and follows up on memory use. Try the
+**[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
+passed [review](#review-of-practical-lisp-programs) and
+[Linux candidate verification](#verification-of-the-reviewed-practical-lisp-programs)**
+on `milestone-practical-lisp`. Try the
 [interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
 or follow the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
-Repeat [candidate verification](#candidate-verification) on the reviewed
-commit before a merge decision. Publication and website work remain
-separate. The next proposed milestone is
+The branch awaits a merge decision. Publication and website work
+remain separate. The next proposed milestone is
 [learning tools](#after-the-lisp-foundations). Plan it in phases before
 implementation, following the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
@@ -1949,7 +1948,7 @@ This verification covers Linux x86-64. No build or test input changed.
 
 The review covers I1 through I8 on `milestone-practical-lisp`, starting
 at `6d17d31`. The five example modules, runtime, language, checkers and
-installation contents stay as in I8.
+list of installed files stay as in I8.
 
 1. **Scope, demand and purity.** A temporary driver fed the public
    `parse-line` and `interpret` libraries 490 terms. A separate evaluator
@@ -2014,8 +2013,39 @@ command. Two unchanged focused reruns passed in 3m54s and 3m47s.
 The observed builds took about 166s and 159s of their 180s allowance.
 The revised suite passed the same test. We kept the deadlines. If it
 recurs, record the failed command and elapsed time before making any
-change. Repeat [candidate verification](#candidate-verification) on
-the clean review commit.
+change.
+
+#### Verification of the reviewed practical Lisp programs
+
+**Linux x86-64, 2026-12-26 UTC.** Built from clean commit
+`ff07240be6310aa197f2b420c8e7237729ac96a8` on corrected Racket CS 9.3.
+The 20,483,409-byte archive passed `sha256sum -c SHA256SUMS` with digest
+`dfc6ce55e023a61c946127509b130f1f711ed4383611cb2163de880b334e9dd6`.
+The manifest named that commit and the same 11 files as I8. The
+executable and manifest differed in bytes from I8. The guide, bundled
+examples and other files matched exactly. This candidate still carries
+the 0.11.0 label and remains unpublished.
+
+The [installation checks](tooling/test-linux-distribution.sh) passed
+in isolated Ubuntu 24.04 without Racket or raco. Each location passed
+26 terminal tests and reproduced both programs from the installed guide.
+The source launcher, initial installation and relocated installation
+each matched all **586 cases and 3,197 commands** from [I8](#phase-i8--verify-a-clean-candidate)
+byte for byte on output, diagnostics and status. The I8 limits still apply.
+
+**Timing under load.** The first installation run missed the HTTP
+example's announcement while both command comparisons ran. With the
+same archive and load, three timed runs needed 218–227 polls, beyond
+the test's 200. After the source comparison finished, three runs
+needed 118–122 polls. All six served the expected loopback response
+and exited 0. The complete installation rerun passed with the original
+deadlines. Stagger these jobs when testing on a busy machine.
+
+The full `./run-all-tests.sh` run on the clean review commit passed
+in 61m16s, including static embedding. All 140 files passed with
+27,911 reported Racket tests, 51 terminal tests, purity over 41
+production files and a passing boundary check. Only the verification
+record and documentation links changed afterward.
 
 #### What would count as self-hosting
 

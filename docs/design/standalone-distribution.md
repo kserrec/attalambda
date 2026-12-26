@@ -71,8 +71,9 @@ The Linux consumer reconstructs them from the installed guide alone,
 checks both entries in all five modes including the default, and runs
 the shell transcript. [I8](../../PLAN.md#phase-i8--verify-a-clean-candidate)
 verified the clean archive from `22c4572` at both installation paths.
-The five original standalone examples matched the checkout. The
-candidate remains unpublished.
+The [reviewed build](../../PLAN.md#verification-of-the-reviewed-practical-lisp-programs)
+from `ff07240` passed the same checks. The five original standalone
+examples matched the checkout. The candidate remains unpublished.
 
 ## Current public support
 
