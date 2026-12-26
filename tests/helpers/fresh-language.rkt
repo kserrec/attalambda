@@ -165,7 +165,8 @@
     "lambda-terms.attl"
     "lambda-interpreter.attl"
     "lambda-demo.attl"
-    "lambda-line.attl"))
+    "lambda-line.attl"
+    "lambda-check.attl"))
 
 (define (regular-file-path? path)
   (with-handlers ([exn:fail? (lambda (failure) #f)])

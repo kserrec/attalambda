@@ -182,8 +182,20 @@
                  "(module parse (import (lambda-line parse-line) (lambda-terms inspect-term)) (export)
                     (def reject u = (exit 1))
                     (print (parse-line \"((lambda(x)x)007)\" reject reject inspect-term)))"))))
-     (check-equal? (installed (append parse-args (list (example "lambda-line.attl") terms)) 0)
+     (define parser (example "lambda-line.attl"))
+     (check-equal? (installed (append parse-args (list parser terms)) 0)
                    #"SYMBOL(\"closed\")")
+     (define checker (example "lambda-check.attl"))
+     (define check-args (list "--program" checker parser terms))
+     (check-equal? (installed check-args 0) #"")
+     ;; The final unterminated term is closed. Evaluating it would loop.
+     (check-equal?
+      (installed check-args 0
+                 #"\n(lambda (x) x)\r\n(u ())\n7x\nclosed\n((lambda (x) (x x)) (lambda (x) (x x)))")
+      #"closed\ninvalid\ninvalid\nfree closed\nclosed\n")
+     (check-equal? (installed (list "--program" checker terms parser) 0
+                              #" \t\r7\r(x y)\rz\rbad?\r\nfree\n\n7\n")
+                   #"closed\nfree x\nfree z\ninvalid\nfree free\nclosed\n")
      (define interpreter (example "lambda-interpreter.attl"))
      (define demo (example "lambda-demo.attl"))
      (for ([libraries (in-list (list (list interpreter terms) (list terms interpreter)))])

@@ -2,12 +2,12 @@
 
 ## Current work
 
-**Next is [I6 — Run the utility and measure practical use](#phase-i6--run-the-utility-and-measure-practical-use)**
-on `milestone-practical-lisp`. [I5](#phase-i5--read-a-small-term-from-a-line-of-text)
-implemented the [line parser](docs/design/practical-lisp.md#try-the-line-parser)
-in AttaLambda. The planned command-line utility will pass parsed data
-to the [scope checker](docs/design/practical-lisp.md#try-the-scope-checker)
-without evaluating it. Follow the
+**Next is [I7 — Review and teach both programs](#phase-i7--review-and-teach-both-programs)**
+on `milestone-practical-lisp`. The [interpreter](docs/design/practical-lisp.md#run-the-interpreter)
+and [scope utility](docs/design/practical-lisp.md#check-terms-from-standard-input)
+run in AttaLambda. [I6](#phase-i6--run-the-utility-and-measure-practical-use)
+measured both programs and [assessed the language for library authors](docs/design/practical-lisp-assessment.md).
+Follow the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
 
 The [System Fω checker](docs/design/system-f-omega.md) merged into
@@ -1348,9 +1348,10 @@ publication and website work remain separate decisions.
 ### Lisp milestone 5 — Practical Lisp programs
 
 **The [interpreter and demo](docs/design/practical-lisp.md#run-the-interpreter)
-and [line parser](docs/design/practical-lisp.md#try-the-line-parser)
-run on `milestone-practical-lisp`.** The planned utility will use the
-parser and [shared term library](examples/lambda-terms.attl) to report
+and [scope utility](docs/design/practical-lisp.md#check-terms-from-standard-input)
+run on `milestone-practical-lisp`.** The utility uses the
+[line parser](docs/design/practical-lisp.md#try-the-line-parser)
+and [shared term library](examples/lambda-terms.attl) to report
 unbound names without running the terms. All use public `#lang attalambda` modules. The
 [learning tools](#after-the-lisp-foundations) follow this milestone.
 
@@ -1370,7 +1371,7 @@ to print the two answers on separate lines.
 racket runner/attalambda.rkt --program examples/lambda-demo.attl examples/lambda-interpreter.attl examples/lambda-terms.attl
 ```
 
-The planned I6 command will report whether a term is closed,
+The I6 command reports whether a term is closed,
 meaning every variable occurrence has a binder in scope.
 
 ```sh
@@ -1472,7 +1473,7 @@ and Lists. The quoted call is data.
   before destructuring. Test both an ignored argument and a shared
   argument. No raw function may enter a tagged container, tag predicate
   or renderer. Prove the design works without relying on mutual `rec`.
-- [x] 3. Record the [expected outcomes for I2–I6](docs/design/practical-lisp.md#expected-behavior-of-the-planned-clients)
+- [x] 3. Record the [expected outcomes for I2–I6](docs/design/practical-lisp.md#expected-behavior-of-the-clients)
   before implementation.
   Distinguish outer reader rejection, expansion, guest inspection,
   evaluation and observation. Reproduce the [direct comparison](#one-computation-four-checks)
@@ -1757,7 +1758,7 @@ the command-line utility and measure performance.
 
 #### Phase I6 — Run the utility and measure practical use
 
-- [ ] 1. Create `examples/lambda-check.attl`. Import only `parse-line`
+- [x] 1. Create [lambda-check.attl](examples/lambda-check.attl). Import only `parse-line`
   and `inspect-term` from the two libraries. Follow the
   [line input contract](docs/API.md#effects-and-http). Skip blanks.
   Use `stdout` to write `closed`, `free` followed by a space and the
@@ -1765,7 +1766,7 @@ the command-line utility and measure performance.
   End each response with LF. Continue after diagnostics. Process the
   final unterminated line once. EOF succeeds with status 0. Check each
   Result before the next effect and stop on an I/O failure with status 1.
-- [ ] 2. With `--program`, require this exact exchange. Escapes stand
+- [x] 2. With `--program`, require this exact exchange. Escapes stand
   for bytes. The last term would loop if evaluated.
 
   | Stream | Bytes |
@@ -1779,17 +1780,49 @@ the command-line utility and measure performance.
   on the interpreter is allowed. Run each checker and default checking
   with input waiting. Require a report without consuming any input or
   producing program output. Add results to I4's comparison.
-- [ ] 3. Measure startup separately. Vary term depth, uses of a shared
+- [x] 3. [Measure startup separately](docs/design/practical-lisp-measurements.md).
+  Vary term depth, uses of a shared
   operand and batch length one at a time. Record exact inputs, versions,
   elapsed time and peak memory. Compare direct and interpreted runs on
   the common subset. Check whether processed lines can be released as
   batches grow. Report measured limits without promising constant space
   or termination.
-- [ ] 4. Complete the [usable Lisp assessment](#what-counts-as-a-usable-lisp).
+- [x] 4. Complete the [usable Lisp assessment](#what-counts-as-a-usable-lisp).
   Include a small test client using a hygienic macro and its hand
   expansion. For every obstacle give a minimal example, an attempt
   using the current language and the measured cost. Propose any
   necessary language or library change separately.
+
+**I6 evidence, 2026-12-26 UTC.** The [utility](examples/lambda-check.attl)
+parses and inspects one line at a time. It has no interpreter dependency.
+The [four utility tests](tests/lambda-check-test.rkt) and
+[fresh installation tests](tests/runner-test.rkt) cover the exact
+exchange above, an open pipe, line endings, end of input and failed
+reads and writes. The source launcher at `5444fd3` and the reviewed
+Linux build from `d3b10b7` matched on output, diagnostics and status
+for four streams and five checks each. All checks left waiting input
+unread. [Simple and HM found conflicts in the libraries](docs/design/practical-lisp.md#checking-the-utility).
+System F and Fω gave partial reports. Default checking matched HM.
+
+The [measurements](docs/design/practical-lisp-measurements.md) separate
+startup from work at three depths, three counts of shared uses and four
+batch sizes. The longest batch took 251.69 seconds for 2,048 replies
+after the first response. The input Strings were collectible in a
+separate 256-line probe. The growth in live memory remains unexplained.
+
+The [Lisp assessment](docs/design/practical-lisp-assessment.md) compares
+a macro with its hand expansion, traces a type conflict and shows how
+List construction can demand an argument earlier than direct application.
+The launchers agreed on 26 probes each and the shell transcript. All
+[five assessment tests](tests/practical-lisp-test.rkt), 154 boundary
+tests and 327 runner tests passed. Neither program needed new primitives.
+
+The full `./run-all-tests.sh` run on corrected Racket CS 9.3 passed in
+42m44s with 139 test files, 27,907 reported Racket tests, 51 terminal
+tests, purity over 41 production files and a passing boundary check.
+The reader, runtime, checkers and distribution lists are unchanged.
+[I7](#phase-i7--review-and-teach-both-programs) will review both programs
+and prepare the offline guide.
 
 #### Phase I7 — Review and teach both programs
 

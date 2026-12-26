@@ -1,0 +1,30 @@
+#lang attalambda
+
+(module lambda-check
+  (import (lambda-line parse-line) (lambda-terms inspect-term))
+  (export)
+
+  ; inspect-term returns 'closed, (free name) or (invalid path).
+  (def message report =
+    (cond
+      ((is-symbol report) "closed")
+      ((symbol-eq (head report) 'free)
+       (string-append "free " (symbol-name (head (tail report)))))
+      (else "invalid")))
+
+  (def reply text = (is-ok (stdout (string-append text "\n"))))
+  (def blank u = TRUE)
+  (def malformed u = (reply "invalid"))
+  (def parsed tree = (reply (message (inspect-term tree))))
+
+  ; Demand the selected handler's answer before reading another line.
+  (rec run u =
+    (let ((input (read-line u)))
+      (if (is-ok input)
+          (option-case (unwrap-ok input)
+            (lambda (line)
+              (if (parse-line line blank malformed parsed) (run UNIT) (exit 1)))
+            UNIT)
+          (exit 1))))
+
+  (run UNIT))

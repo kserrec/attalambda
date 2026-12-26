@@ -3000,7 +3000,8 @@
     "lambda-terms.attl"
     "lambda-interpreter.attl"
     "lambda-demo.attl"
-    "lambda-line.attl"))
+    "lambda-line.attl"
+    "lambda-check.attl"))
 
 (define (application-inventory-violations project-root)
   (define directory

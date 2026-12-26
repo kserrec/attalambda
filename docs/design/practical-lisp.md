@@ -6,12 +6,45 @@ need its value? The scope checker answers the first without running
 the expression. The interpreter checks scope and then evaluates a
 closed expression on demand.
 
-**Available on `milestone-practical-lisp` after I5.** The
+**Available on `milestone-practical-lisp` after I6.** The
 [term library](../../examples/lambda-terms.attl),
 [interpreter](../../examples/lambda-interpreter.attl),
-[demo](../../examples/lambda-demo.attl) and [line parser](#try-the-line-parser)
-are written in AttaLambda. The command-line utility is planned. The published
+[demo](../../examples/lambda-demo.attl), [line parser](#try-the-line-parser)
+and [command-line utility](#check-terms-from-standard-input)
+are written in AttaLambda. The published
 0.11.0 command predates quotation and modules.
+
+## Check terms from standard input
+
+From a [prepared checkout](../../README.md#run-it-from-source), run
+the utility with its two libraries. Each line is a separate term.
+
+```sh
+printf '%s\n' '(lambda (x) x)' '(lambda (x) (x y))' '()' '7x' 'closed' | racket runner/attalambda.rkt --program examples/lambda-check.attl examples/lambda-line.attl examples/lambda-terms.attl
+```
+
+```text
+closed
+free y
+invalid
+invalid
+free closed
+```
+
+The first function binds its only variable. The second leaves `y`
+free. The next two lines fail for different reasons. An empty List
+has the wrong shape for a term, and `7x` is an invalid token. The
+last line contains a variable named `closed`. Nothing binds it.
+
+This command checks **scope**. It never evaluates a term. Even
+`((lambda (x) (x x)) (lambda (x) (x x)))` produces `closed` and
+the utility continues. The [line format](#reading-a-line) accepts
+only a subset of the data the interpreter can take. Adding a
+[static checker](#checking-the-utility) checks the utility itself
+and leaves its input unread.
+
+See the [startup, throughput and memory measurements](practical-lisp-measurements.md)
+and [examples for library authors](practical-lisp-assessment.md).
 
 ## Run the interpreter
 
@@ -288,7 +321,7 @@ reachable libraries, following the [module rules](modules.md#choosing-sources).
 | [`lambda-interpreter`](../../examples/lambda-interpreter.attl) | Both exports of `lambda-terms` | `interpret` |
 | [`lambda-demo`](../../examples/lambda-demo.attl) | `interpret` | Its own `run-term` wrapper |
 | [`lambda-line`](../../examples/lambda-line.attl) | None | `parse-line` |
-| `lambda-check` (planned) | `parse-line` and `inspect-term` | None |
+| [`lambda-check`](../../examples/lambda-check.attl) | `parse-line` and `inspect-term` | None |
 
 `(term-case datum variable literal abstraction application malformed)`
 examines one level. Call just one handler with the name, literal,
@@ -315,8 +348,8 @@ after `:load-program`. No import is re-exported.
 `(parse-line line blank malformed parsed)` calls just one handler.
 Pass `UNIT` to either of the first two or the constructed datum to the
 third. This keeps the Symbols `closed`, `free` and `invalid` available
-as input names. The planned `lambda-check` will read lines and write
-verdicts without importing the evaluator.
+as input names. Only `lambda-check` reads lines and writes verdicts.
+It imports no evaluator.
 
 Both programs use ordinary applications, bindings and existing
 [fixed-point recursion](../specifications/02-type-tags-and-absolute-lambda-purity.md#recursive-definitions-amendment-2026-09-07).
@@ -328,7 +361,7 @@ amendment, native evaluator, new syntax or checker change is needed.
 The interpreter runs the small guest language. Running AttaLambda
 itself remains a separate [self-hosting experiment](../../PLAN.md#what-would-count-as-self-hosting).
 
-## Expected behavior of the planned clients
+## Expected behavior of the clients
 
 The [I2 shape cases](../../PLAN.md#phase-i2--recognize-terms-and-resolve-names)
 and [I4 evaluation cases](../../PLAN.md#phase-i4--establish-the-evaluation-and-typing-examples)
@@ -430,19 +463,18 @@ Plain `--check` gave the same report and exit status as `--check=hm`.
   client also uses `exit` at 5:19, whose contract allows an Error for
   an unsupported status.
 
-### Planned command-line utility
+### Line endings and failures
 
-Ignore blank lines. For other lines write `invalid` for either a
-parse or shape failure, `free x` for the first free name `x` or
-`closed`. Append LF exactly once. `closed` as input gives `free closed`.
-Continue after diagnostics. End on `Ok(NONE)` with status 0. A real
-read or write failure stops the program with status 1 before another
-effect. Use `is-ok` before unwrapping any Result.
+The [utility](../../examples/lambda-check.attl) skips blank lines.
+Each other line gets one response ending in LF. A sender keeping a
+pipe open can wait for that response after LF or CRLF. A lone CR may
+require the next byte or EOF. A final unterminated line gets one
+response. An empty stream gets none. See the [exact byte transcript](../../PLAN.md#phase-i6--run-the-utility-and-measure-practical-use).
 
-Use the [exact I6 byte transcript](../../PLAN.md#phase-i6--run-the-utility-and-measure-practical-use).
-Require a response to LF while the sender keeps the pipe open. CRLF is
-one separator. A lone CR may require the next byte or EOF. A final
-unterminated line gets one response. An empty stream gets none.
+End of input returns `Ok(NONE)` and the utility exits with status 0,
+even if some terms were invalid. It checks the Result of every read
+before unwrapping it and of every write before requesting more input.
+A failed read or write ends the program with status 1.
 
 ### Predictions and results
 
@@ -462,10 +494,8 @@ These I1 predictions concern particular source expressions. The
 `option-case`. With just a quoted name the explicit systems report
 PARTIAL for the client, with no conflict between the two answers.
 The [I4 results](#checking-the-interpreter) confirm the demo prediction.
-In I6 check the complete utility and record each verdict, coverage,
-source location and reason. Explain any difference from the prediction.
-Never add an artificial conflict to force a verdict. Even a failing
-check must leave stdin untouched and emit no program output.
+The [utility results](#checking-the-utility) show the effect of using
+the shared library and returning text for every diagnosis.
 
 ## Experiments on the existing language
 
@@ -736,3 +766,37 @@ above. Each launcher ran each case unchecked, under each of the four
 systems and with plain `--check`. Output, diagnostics and status matched
 in all 102 pairs. Plain checking matched HM. All checks left the
 program's input unread and produced no program output.
+
+## Checking the utility
+
+Insert the checker flag before `--program` in the [scope command](#check-terms-from-standard-input).
+The report covers all three modules. Changing the input lines leaves
+the report unchanged. The four checkers never read those lines.
+
+| Flag | Verdict | Status | Definitions checked | Expressions checked | Unproved regions | Conflicts |
+| --- | --- | --- | --- | --- | --- | --- |
+| `--check=simple` | FAIL | 1 | 12/35 | 428/596 | 19 | 8 |
+| `--check=hm` or `--check` | FAIL | 1 | 12/35 | 430/596 | 19 | 10 |
+| `--check=system-f` | PARTIAL | 2 | 0/35 | 77/596 | 194 | 0 |
+| `--check=system-f-omega` | PARTIAL | 2 | 0/35 | 77/596 | 194 | 0 |
+
+* The [entry](../../examples/lambda-check.attl#L8) converts all three
+  diagnoses to Strings. Simple and HM report their conflicts in the
+  libraries. Both find the [parser conflict](#checking-the-line-parser)
+  at 34:19 and need recursive types at 59:15 and 59:48. The other
+  seven and nine conflicts respectively come from `lambda-terms`.
+  For instance, [`inspect-term`](../../examples/lambda-terms.attl#L82)
+  at 82:8 returns either a Symbol or a List.
+* All four leave 17 possible Error results unproved. Eleven come
+  from `make-byte`. The others are in `lambda-check`. Its diagnosis
+  Lists have two elements, but the checkers cannot establish that
+  for `head` and `tail` at 11:19, 12:44 and 12:50. They also cannot
+  infer the Result variant for `unwrap-ok` at 24:24 from the preceding
+  `is-ok` test or rule out an unsupported exit status at 26:71 and 28:11.
+* System F and Fω also report 102 missing annotations and 75 missing
+  type arguments. The original prediction assumed a direct conditional
+  choosing between a Symbol and a List. The implementation uses
+  `option-case` in the library and formats the answer separately.
+  The explicit systems lack evidence for those calls, including the
+  parameter of `message` at 8:15 and the type argument of `if` at 23:7.
+  A partial report leaves the program's type safety unsettled.
