@@ -3,11 +3,14 @@
 ## Current work
 
 **[Practical Lisp programs](#phase-i8--verify-a-clean-candidate) passed
-Linux candidate verification** on `milestone-practical-lisp`. Try the
+Linux candidate verification** on `milestone-practical-lisp`. The
+[I1–I8 review](#review-of-practical-lisp-programs) adds regression tests
+and follows up on memory use. Try the
 [interpreter and scope utility](README.md#run-a-lambda-calculus-in-attalambda)
 or follow the [offline lesson](docs/design/practical-lisp.md#use-the-linux-build).
-The branch awaits a merge decision. Publication and website work
-remain separate. The next proposed milestone is
+Repeat [candidate verification](#candidate-verification) on the reviewed
+commit before a merge decision. Publication and website work remain
+separate. The next proposed milestone is
 [learning tools](#after-the-lisp-foundations). Plan it in phases before
 implementation, following the
 [execution rules](#how-to-execute-the-plan) and [project direction](#direction).
@@ -1811,7 +1814,8 @@ The [measurements](docs/design/practical-lisp-measurements.md) separate
 startup from work at three depths, three counts of shared uses and four
 batch sizes. The longest batch took 251.69 seconds for 2,048 replies
 after the first response. The input Strings were collectible in a
-separate 256-line probe. The growth in live memory remains unexplained.
+separate 256-line probe. The [subsequent review](#review-of-practical-lisp-programs)
+traced the remaining growth to sharing through the top-level loop.
 
 The [Lisp assessment](docs/design/practical-lisp-assessment.md) compares
 a macro with its hand expansion, traces a type conflict and shows how
@@ -1940,6 +1944,78 @@ checkers analyze the AttaLambda implementation and quoted data without
 assigning a type to the guest program. The [I6 measurements](docs/design/practical-lisp-measurements.md)
 apply to that earlier build and establish no constant-space guarantee.
 This verification covers Linux x86-64. No build or test input changed.
+
+#### Review of practical Lisp programs
+
+The review covers I1 through I8 on `milestone-practical-lisp`, starting
+at `6d17d31`. The five example modules, runtime, language, checkers and
+installation contents stay as in I8.
+
+1. **Scope, demand and purity.** A temporary driver fed the public
+   `parse-line` and `interpret` libraries 490 terms. A separate evaluator
+   replaced bound names with binder indices and reduced by substitution,
+   stopping at the outermost value. All results agreed, including
+   free-name diagnoses and stuck applications. Over the names `x` and
+   `y` and literals `0` and `1`, this covers all 402 closed terms through
+   five nodes and all 74 open terms through four. Each variable, literal,
+   application or abstraction counts once. Another 14 terms tested
+   shadowing with three successive arguments. Sharing needs a separate
+   observation, supplied by the [marker tests](tests/lambda-evaluation-test.rkt).
+   The [purity checker](tooling/check-purity.rkt) accepted all 23 expanded
+   definition and entry bodies for the demo and all 36 for the utility
+   in both library orders.
+2. **Memory.** The [controls](docs/design/practical-lisp-measurements.md#what-stays-live-between-lines)
+   isolate the effect of retaining a named fixed point. From 128 to
+   2,048 lines the utility kept 1,920 more lazy functions and 1,920
+   more promises. This happens even without parsing or writing. The
+   [self-application control](docs/design/practical-lisp-measurements.md#what-changes-with-explicit-self-application)
+   avoided that growth but added recursive-type obligations. Keep the
+   ordinary `rec` lesson and its reports. Any change to general recursion
+   needs a separate review of sharing, demand and erasure.
+3. **Tests.** Apply the [project rule](AGENTS.md#tests-and-verification)
+   “Test behavior, representation invariants, error propagation, partial
+   application, and laziness where applicable.” Each deliberate change
+   below was isolated and reversed before rerunning the focused tests.
+
+   | Change | Observation |
+   | --- | --- |
+   | Search the operand first | The existing scope test caught `v` in place of `u` for `(u v)`. |
+   | Continue after failed output | The utility test caught status 0 in place of 1. |
+   | Raise the last digit byte from 57 to 58 | All four parser tests passed even though `9:` was accepted. |
+   | Lower the last uppercase byte from 90 to 89 | All four parser tests passed even though `Z` was rejected. |
+   | Move the demo heading above the interpreter listing | Both guide tests passed with the interpreter code under the demo heading. |
+
+   The [parser test](tests/lambda-line-test.rkt) now checks both ends of
+   each range and adjacent punctuation, identifying the offending input.
+   The [guide test](tests/lambda-guide-test.rkt) checks each file under
+   its own heading. All three previously missed changes failed the new
+   assertions. The I7 tests already exercise dynamic scope, early demand,
+   skipped validation and recomputation. The remaining tests were read
+   or exercised without deliberate changes.
+4. **Teaching.** Checked 56 expression coverage figures against I8 and
+   traced the [self-application example](docs/design/practical-lisp.md#direct-programs-and-quoted-data)
+   through the four checkers. The [macro example](docs/design/practical-lisp-assessment.md#debug-one-expansion)
+   now shows why the reports can point to two locations for the same
+   mixed List. All four rejected the edited client.
+
+**Review verification, 2026-12-26 UTC.** An independent reader checked
+the corrections. We clarified which listing moved and distinguished
+Racket-managed memory from resident memory. The revised
+`./run-all-tests.sh` run on corrected Racket CS 9.3 passed in 74m05s
+with 140 files, 27,911 reported Racket tests, 51 terminal tests, purity
+over 41 production files and a passing boundary check. The test changes
+extend existing cases. No executable or distribution source changed.
+
+**Intermittent baseline timeout.** I7 and I8 passed with identical test
+inputs in 42m12s and 59m18s. A third baseline run alongside other work
+stopped after 70m39s in [static embedding](tests/static-embedding-test.rkt).
+The failure identified a subprocess timeout but did not identify which
+command. Two unchanged focused reruns passed in 3m54s and 3m47s.
+The observed builds took about 166s and 159s of their 180s allowance.
+The revised suite passed the same test. We kept the deadlines. If it
+recurs, record the failed command and elapsed time before making any
+change. Repeat [candidate verification](#candidate-verification) on
+the clean review commit.
 
 #### What would count as self-hosting
 

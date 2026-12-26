@@ -50,10 +50,22 @@ ATT
           #"7x" #"1-0" #"-1" #"+7" #"7/2" #"1.0" #"a_b" #"foo?" #"--" #"'x"
           #"\"x\"" #"x;note" #";" #"#t" #"(x . y)" #"(x 7x)" #"x\v" #"\0" #"a\377"
           (string->bytes/utf-8 "λ")))
+  (define (cases outcome lines)
+    (for/list ([line lines]) (cons line outcome)))
   (define rows
-    (append (list #"" #" \t" #"\t  \t") malformed
-            (list #"(" #"x" #"(" #")" #" " #"()" #"007" #"z-0-")))
-  (define input (apply bytes-append (for/list ([line rows]) (bytes-append line #"\n"))))
+    (append
+     (cases #\B '(#"" #" \t" #"\t  \t"))
+     (cases #\M malformed)
+     ;; Endpoints of 0–9, A–Z and a–z, and the punctuation immediately outside.
+     (cases #\P '(#"0" #"9" #"A" #"Z" #"a" #"z" #"x09AZaz-" #"709"))
+     (for*/list ([prefix '(#"" #"x" #"7")] [byte '(#"/" #":" #"@" #"[" #"\x60" #"{")])
+       (cons (bytes-append prefix byte) #\M))
+     (cases #\M '(#"("))
+     (cases #\P '(#"x"))
+     (cases #\M '(#"(" #")"))
+     (cases #\B '(#" "))
+     (cases #\P '(#"()" #"007" #"z-0-"))))
+  (define input (apply bytes-append (for/list ([row rows]) (bytes-append (car row) #"\n"))))
   (define body
     (string-append
      "(def probe u =
@@ -62,8 +74,10 @@ ATT
             (stdout (parse-line line (lambda (x) \"B\") (lambda (x) \"M\") (lambda (x) \"P\"))))
           (exit 1)))\n"
      (string-join (make-list (length rows) "(probe UNIT)") "\n")))
-  (check-equal? (run-client body input)
-                (string-append "BBB" (make-string (length malformed) #\M) "MPMMBPPP")))
+  (define results (run-client body input))
+  (check-equal? (string-length results) (length rows))
+  (for ([row rows] [result (in-string results)])
+    (check-equal? result (cdr row) (format "line ~s" (car row)))))
 
 (test-case "closing 64 nested Lists restores the parent and sibling order at every depth"
   (define (nest left middle right)

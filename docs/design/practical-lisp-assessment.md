@@ -89,14 +89,20 @@ empty List. In the macro version, the last diagnostic points to
 expansion it points directly to `hand.attl:5:54`.
 
 Change just the `3` to `TRUE` in the macro client. All four checks
-now fail. The Hindley–Milner report traces a conflict in `cons` at
-`rules.attl:6:42` to **expansion 2**. Look up that expansion in
-the report. Its call starts at line 5, column 23 and its three
-arguments start at columns 30, 36 and 41. The middle item has type
-Bool in a List with Rat elements. Replacing `3` with the unbound
-name `missing` instead stops expansion at column 36 with the call,
-definition and rule locations. No program output is needed to
-locate either mistake.
+now fail in **expansion 2**. Its call starts at line 5, column 23,
+with arguments at columns 30, 36 and 41. Compare where each report
+finds the mismatch.
+
+| Checkers | Conflict location | What disagrees |
+| --- | --- | --- |
+| Simple and HM | `rules.attl:6:42` | The generated `cons` puts `TRUE` before a tail containing `5`. The head requires Bool elements, but the tail has Rat elements. |
+| System F and Fω | `client.attl:5:36` | The first item, `start`, has type Rat. The second, `TRUE`, has type Bool. |
+
+Both point to the same requirement. Every element of a List must
+have the same static type. Replacing `3` with the unbound name
+`missing` instead stops expansion at column 36 with the call,
+definition and rule locations. Neither diagnosis requires running
+the program.
 
 ## Read, transform and write data
 

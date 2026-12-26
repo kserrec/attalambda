@@ -46,6 +46,9 @@ and leaves its input unread.
 
 See the [startup, throughput and memory measurements](practical-lisp-measurements.md)
 and [examples for library authors](practical-lisp-assessment.md).
+For long streams, the utility releases earlier input Strings but keeps
+[one more delayed call per line](practical-lisp-measurements.md#what-stays-live-between-lines)
+in the measured runs.
 
 ## Run the interpreter
 
@@ -690,13 +693,27 @@ and 2, respectively. All four unchecked runs succeeded with status 0.
 [[[SYMBOL("lambda"), [SYMBOL("x")], [SYMBOL("x"), SYMBOL("x")]], [SYMBOL("lambda"), [SYMBOL("y")], SYMBOL("y")]], 42]
 ```
 
-For the first three files, inference reports `RECURSIVE_TYPE_REQUIRED`
-on `(x x)` at line 2, column 21 in the plain file and line 5, column 8
-in both annotated files. Both explicit systems lack the plain lambdas' parameter
-types at line 2, columns 18 and 37. Giving `x` a universal type permits
-instantiation at that same type. Substituting `Rat` there instead
-produces `TYPE_CONFLICT` at line
-5, column 28. The argument still has type `(forall (a) (-> a a))`.
+Why can the same call `(x x)` get three verdicts?
+
+* **Simple and HM** assign the lambda parameter `x` one type throughout
+  its body. Call that type `A`. The argument has type `A`, so the
+  function must have type `(-> A B)` for some result type `B`. Both
+  occurrences are `x`, so `A` would have to contain itself. These
+  checkers erase the annotations before inference. They leave this
+  obligation open as `RECURSIVE_TYPE_REQUIRED` in all three files, at
+  2:21 in the plain file and 5:8 in both annotated files.
+* **System F and Fω** lack the plain lambdas' parameter types at 2:18
+  and 2:37. In the second file, `x` has type `(forall (a) (-> a a))`.
+  Call this type `I`. Using `I` as the type argument of the first `x`
+  gives it type `(-> I I)`. It can now take the second `x` and return
+  a value of type `I`. The outer `type-apply` selects `Rat`, so the
+  resulting function can take `42`. This works in System F already.
+  The example uses no higher-kinded type operators.
+* **Changing the inner type argument to `Rat`** gives the first `x`
+  type `(-> Rat Rat)`. The second still has type `I`. Both explicit
+  systems report `TYPE_CONFLICT` at 5:28. All three programs erase to
+  the same computation and still print `42`.
+
 The fourth file conflicts at line 2, columns 18, 22 and 37 because
 elements of a List disagree. The explicit systems also report a missing
 type argument to `print` at line 2, column 1 in every file except the

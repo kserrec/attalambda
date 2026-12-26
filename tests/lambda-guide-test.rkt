@@ -11,7 +11,9 @@
   (cadr (regexp-match #px"\n## Explore a lambda calculus\n(.*?)\n## " (file->string guide))))
 (define names '("lambda-terms.attl" "lambda-interpreter.attl" "lambda-demo.attl"
                 "lambda-line.attl" "lambda-check.attl"))
-(define blocks (regexp-match* #px"```lisp\n(.*?)```" lesson #:match-select cadr))
+(define (listings text)
+  (regexp-match* #px"```lisp\n(.*?)```" text #:match-select cadr))
+(define blocks (listings lesson))
 (define-values (demo-output lines replies transcript shell-output)
   (apply values (map string->bytes/utf-8
                      (regexp-match* #px"```text\n(.*?)```" lesson #:match-select cadr))))
@@ -19,8 +21,13 @@
 (test-case "each guide module has the right filename and the exact example bytes"
   (check-equal? (regexp-match* #px"\n### `([^\n`]+[.]attl)`\n" lesson #:match-select cadr) names)
   (check-equal? (length blocks) (length names))
-  (for ([name names] [block blocks])
-    (check-equal? (string->bytes/utf-8 block) (file->bytes (build-path examples name)) name)))
+  ;; A misplaced heading can leave both the filename order and the code order intact.
+  (define sections (string-split lesson "\n### "))
+  (for ([name names])
+    (define heading (format "`~a`\n" name))
+    (define section (findf (lambda (text) (string-prefix? text heading)) sections))
+    (check-equal? (map string->bytes/utf-8 (listings section))
+                  (list (file->bytes (build-path examples name))) name)))
 
 (test-case "the guide alone supplies everything the source command needs"
   (define dir (make-temporary-file "attalambda-lesson-~a" 'directory))

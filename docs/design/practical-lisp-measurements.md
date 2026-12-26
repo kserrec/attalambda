@@ -144,7 +144,7 @@ was retained by the ports.
 
 The last checkpoint came 312.39 seconds after starting `run-program`.
 Live memory rose by 526,560 bytes from 64 through 2,048 replies.
-This measures the whole Racket process, including the test driver.
+This measures Racket-managed memory, including the test driver.
 
 To identify the input values themselves, a disposable copy of the
 host recorded a weak reference to each value returned by
@@ -161,7 +161,93 @@ the next read it requested three major collections.
 | 256 | 16 | 16 |
 | 256 after releasing controls | 0 | 0 |
 
-The input Strings were collectible while the utility was still
-running. This test does not identify the cause of the smaller heap
-increase or establish that every intermediate value is released.
-These finite runs give no constant-space or termination guarantee.
+The input Strings were collectible while the utility was still running.
+That leaves a different question. What else stays live between lines?
+
+### What stays live between lines?
+
+The [utility](../../examples/lambda-check.attl) keeps a chain of
+functions reachable through its top-level `run` binding. The
+chain grows even on empty lines. Dropping the parser and all output
+from the loop reproduced it.
+
+On 2026-12-26 UTC we repeated the source experiment at `6d17d31`
+on corrected Racket CS 9.3. Each row used a fresh process and the
+same counting ports. After three major collections, we sampled
+`current-memory-use` and the underlying Chez Scheme `object-counts`.
+Each change below is from **128 completed lines** to the last
+checkpoint, just before the port returned EOF.
+
+| Loop | Last line | Additional live promises | Change in Racket memory (bytes) |
+| --- | ---: | ---: | ---: |
+| Utility, `(lambda (x) x)` | 2,048 | 1,920 | +536,896 |
+| Same input, utility with explicit self-application | 2,048 | 0 | +44,456 |
+| Utility, empty lines | 4,096 | 3,968 | +1,042,384 |
+| Read only, `rec`, empty lines | 8,192 | 8,064 | +1,769,312 |
+| Read only, named fixed point | 2,048 | 1,920 | +432,912 |
+| Read only, inline fixed point | 2,048 | 0 | +24,472 |
+| Read only, explicit self-application | 4,096 | 0 | +20,496 |
+| Racket driver reading and writing the same bytes as the first row | 32,768 | 0 | −23,768 |
+
+A **promise** stores a delayed computation and remembers its answer
+when forced. In every row, the changes in the counts of lazy functions
+and pairs each matched the change in composable promises exactly.
+The byte column measures Racket-managed memory after collection,
+including the driver. It cannot assign a precise size to one call.
+
+The two fixed-point rows isolate the effect of naming the loop. Both
+read empty lines and discard them. This is the inline version.
+
+```lisp
+#lang attalambda
+(module self
+  (import)
+  (export)
+  (def fix f = ((lambda (s) (f (s s))) (lambda (s) (f (s s)))))
+  (def step next u =
+    (let ((input (read-line u)))
+      (if (is-ok input)
+          (option-case (unwrap-ok input)
+            (lambda (line) (next UNIT))
+            UNIT)
+          (exit 1))))
+  ((fix step) UNIT))
+```
+
+For the named version replace the final line with these two lines.
+
+```lisp
+  (def loop = (fix step))
+  (loop UNIT))
+```
+
+The [expansion of `rec`](../../lang/expander.rkt#L709) names the
+result of applying the [fixed-point function](../../core/fix.rkt).
+In the example, `loop` holds the first function returned by `step`.
+It captures a delayed `(s s)` as `next`. Once called, that promise
+remembers the next function, which captures another promise. Keeping
+the first function reachable keeps the whole chain reachable. Calling
+`(fix step)` directly lets earlier links go. In the self-application
+control, `step` calls `(next next UNIT)` and the entry calls
+`(step step UNIT)`, without `fix`.
+
+### What changes with explicit self-application?
+
+The second row used a temporary copy of the full utility. To repeat
+it, make three substitutions in [the entry](../../examples/lambda-check.attl).
+
+| Place | Original | Control |
+| --- | --- | --- |
+| Definition | `(rec run u =` | `(def run next u =` |
+| Continue after a successful line | `(run UNIT)` | `(next next UNIT)` |
+| Start | `(run UNIT)` | `(run run UNIT)` |
+
+Both versions replied `closed` exactly 2,048 times and exited 0.
+The control passes the same function to itself on every iteration.
+It avoids the chain but adds a [self-application typing problem](practical-lisp.md#direct-programs-and-quoted-data).
+Simple reports two additional unproved regions and HM one. All four
+verdicts stayed the same.
+
+The example still uses the ordinary `rec` form. Allow for memory growth
+on long streams. These finite runs give no constant-space or termination
+guarantee.
