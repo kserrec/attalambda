@@ -5,7 +5,10 @@
 [AttaLambda 0.12.0](docs/releases/0.12.0.md) ships the reviewed
 [practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
 in its offline guide. The [website](https://attalambda.com/learn#kinds)
-covers all four checkers. The next milestone is [learning tools](#learning-tools).
+covers all four checkers. [Learning tools](#learning-tools) are implemented
+and verified on `milestone-learning-tools`. Try the
+[comparison guide](docs/design/learning-tools.md). This work adds no
+object-language syntax or runtime behavior and has no release number.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Learning tools
@@ -30,14 +33,21 @@ There is no language change or new binary release.
 
 ### Phase T2 — Compare four checks and show erasure
 
-- [ ] 1. Build the comparison from a single snapshot. Reuse the trusted
-  reader, expander, checks and final coverage validation. Support a file
-  or closed program, a selected location and repeated inspection.
-- [ ] 2. Cover the two exercises, repeated and discarded substitutions,
-  quotation, modules, higher kinds, invalid input and effectful bodies.
-  Compare with the four individual checkers and test the actual command.
-- [ ] 3. Teach the workflow, verify all examples and run the full suite,
-  purity and boundary checks. Preserve the published archive.
+- [x] 1. [Compare a saved file or closed program](tooling/learn.rkt).
+  Inspect several positions in the same snapshot. The [term display](tooling/learn/terms.rkt)
+  follows recorded macro replacements and binding identities through
+  erasure. The [verdicts and local judgments](tooling/learn/judgments.rkt)
+  use the same four validated analyses as the individual checks.
+- [x] 2. All seven [focused tests](tests/learn-test.rkt) passed, including
+  the terminal entry point, status handling, both exercises, duplicate and
+  discarded syntax, shadowing, module aliases, input ownership, quotation
+  and kinds. Verified the five published examples and both multi-file
+  practical programs without running them.
+- [x] 3. Added [two walkthroughs](docs/design/learning-tools.md).
+  The full suite passed 141 files with 27,920 Racket tests and 51 terminal
+  tests in 36m50s on corrected Racket CS 9.3 without a registered package.
+  Purity passed over 41 production files. The boundary check passed.
+  The 0.12.0 archive and individual checker commands are unchanged.
 
 ## Release 0.12.0
 
@@ -120,7 +130,7 @@ These numbers describe the proposed order in this roadmap. Historical
 milestone numbers and released versions stay as recorded below.
 The first three milestones give the language its Lisp foundations.
 System Fω adds the fourth checker. The practical programs exercise
-those foundations. [Learning tools](#learning-tools) come next. Later entries are
+those foundations. [Learning tools](#learning-tools) follow those programs. Later entries are
 [proposals to develop](#after-the-lisp-foundations),
 with no assigned versions. The [project direction](#direction) still sets
 the priorities.

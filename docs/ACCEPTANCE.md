@@ -7,6 +7,15 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Offline comparisons
+
+The [learning tool](design/learning-tools.md) is available in this checkout.
+[Tests](../tests/learn-test.rkt) compare all four verdicts with the
+individual checking commands. They check distinct binding identities,
+repeated macro substitutions and identical erasures after changing a type
+argument. Inspection of a program containing output, input and an infinite
+loop completes without demanding it. A saved snapshot survives a file edit.
+
 ## Practical Lisp programs
 
 The [five modules](design/practical-lisp.md#five-modules) in 0.12.0

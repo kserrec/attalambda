@@ -1,87 +1,149 @@
-# Comparing checks without running a program
+# Compare four checkers on one expression
 
-The question behind this tool is what changed when we edited one
-expression. The answer needs three different pieces of evidence.
+You can ask all four checkers about the same saved file. You can also
+see what a macro produced and which term is left after the types
+disappear. The tool never runs your program.
 
-1. What expression did we write, and what did a macro substitute?
-2. Which term did the inference systems see after erasure?
-3. What did each system establish here and in the program as a whole?
+Use a checkout with [corrected Racket CS 9.3](../../tooling/patches/README.md).
+Run the commands below from the checkout root. Use the
+`milestone-learning-tools` branch. The 0.12.0 archive has the four
+individual checkers. The comparison tool is available from source.
 
-This is the design for Phase T2. The commands below are proposed.
+## One function applied to itself
 
-## Scope
+Save this as `identity.attl`.
 
-Use a checkout with corrected Racket CS 9.3. The tool belongs in
-`tooling/` and has its own terminal entry point. It reads a saved file
-or an explicitly supplied, closed program. A learner at a Racket prompt
-can keep one snapshot and ask about several locations. The AttaLambda
-prompt continues to own its running session and its program input.
-The 0.12.0 executable, source grammar, module graph, contracts, type
-rules, interactive commands and runtime stay as they are.
+```lisp
+#lang attalambda
+(print
+  ((type-apply
+     ((lambda ((: x (forall (a) (-> a a))))
+        ((type-apply x (forall (b) (-> b b))) x))
+      (type-lambda (c) (lambda ((: y c)) y)))
+     Rat)
+   42))
+```
 
 ```sh
-racket tooling/learn.rkt example.attl
+racket tooling/learn.rkt identity.attl
+```
+
+Simple and HM each report **PARTIAL**. System F and Fω each report
+**FULL PASS**. Why does the extra type information matter?
+
+The erasure shows the same expression that inference checks.
+
+```lisp
+(print (((lambda (x·0) (x·0 x·0)) (lambda (y·1) y·1)) 42))
+```
+
+A number after a middle dot identifies a binding. Read `x·0` as “the x bound
+by this lambda”. In `(x·0 x·0)`, both occurrences must have one type
+under simple and HM. To accept its own type as input, that type would
+have to contain itself. Neither inference system proves such a type.
+HM can generalize a definition, but this `x` is a lambda parameter.
+
+The explicit systems can use the promise written on `x`. It works at
+every type. The left occurrence takes the entire identity type as a
+type argument, so it accepts the right occurrence as a value.
+
+Now change just `(type-apply x (forall (b) (-> b b)))` to
+`(type-apply x Rat)`. Ask about the second `x` on that line.
+
+```sh
+racket tooling/learn.rkt --at 5 28 identity.attl
+```
+
+The explicit systems now report **FAIL**. They still know the second
+`x` is a polymorphic function. The first occurrence now expects a
+number. You can know the type of an argument and still reject the
+call. The two inference results and the erased computation stay the
+same. Running either file separately prints `42`.
+
+## One call, two bindings with the same spelling
+
+Save `rules.attl` and `client.attl` from
+[the macro exercise](practical-lisp-assessment.md#share-a-binding-form-between-files).
+In the client change `3` to `TRUE`. Try these commands in turn.
+
+```sh
 racket tooling/learn.rkt --at 5 36 --program client.attl rules.attl
 racket tooling/learn.rkt --at 6 42 --in rules.attl --program client.attl rules.attl
 ```
 
-Use the printed start of an expression or macro call, with lines
-from one and columns from zero. Match the path exactly as supplied.
-Default to the first file. A selector never opens another path.
-Report every matching occurrence, including repeated substitutions.
-An erased form has no judgment of its own in inference. A discarded
-argument has no surviving judgment. Neither one counts as a success.
+The first command selects the changed argument. All four checkers know it has
+type `Bool`. In expansion 2, the call and the result of its rule are
 
-## Where the evidence comes from
+```lisp
+(total start TRUE 5)
+(let ((start 0)) (reduce add start (list start TRUE 5)))
+```
 
-- Use the launcher's file inspection and program loader. Read each
-  file once. Keep the spelling and coordinates from that same snapshot.
-  Keep the restricted reader and the existing source diagnostics.
-- Request one validated analysis view from the existing expander.
-  Use the recorded call, rule, parent and emitted occurrences for each
-  macro step. A nested rule can rewrite that intermediate result again.
-  Do not rematch syntax or resolve bindings from printed names.
-- Use the checkers' erasure. Show each definition once, along with the
-  top-level expressions. Label bindings with distinct numbers and use
-  those same numbers at references. Show curried applications and unary
-  lambdas, the application behind each sequential `let`, the fixed-point
-  function behind `rec`, and List construction behind quotation. Keep
-  public operations and literal encodings as readable abbreviations.
-  This view describes lowering. It promises no evaluation trace or
-  termination result. Never demand a term to explain it.
-- Run the same four analyses and coverage checks on that view. Retain
-  their expression IDs, types, proofs, conflicts and gaps. A local
-  result can be known even when the enclosing call fails. Distinguish
-  the selected occurrence from the whole-program verdict. Keep conflicts
-  and gaps visible together. Use the ordinary checker for the complete
-  report and for enforcing a passing exit status.
-- Produce a complete explanation before writing it. Escape control
-  characters in names and paths. Exit 0 for a completed comparison,
-  including disagreements, 64 for incorrect usage or an unknown location,
-  65 for invalid source, 66 for unavailable input, 70 for an internal
-  or output error and 130 for interruption. Never read standard input,
-  write history or instantiate the program.
+Look at the two uses of `start` after erasure. The argument of
+`reduce` belongs to the macro's own lambda. The first List element
+still refers to the client's definition of `7`. The bare `add` is
+the library operation. The client's replacement has its own number.
 
-## Acceptance exercises
+Select the whole call at line 5, column 23 to see its result.
+The second command selects the List in the rule. The two expansions
+get separate judgments there. The empty List in expansion 1 leaves a
+type argument open in the explicit systems. Expansion 2 fails in every
+system. Simple and HM compare the Boolean with the numeric tail of
+the generated List. System F and Fω compare it with the first element.
+[Follow the locations](practical-lisp-assessment.md#debug-one-expansion).
 
-Start with [the macro client](practical-lisp-assessment.md#debug-one-expansion).
-Changing `3` to `TRUE` leaves the file readable. All four checks
-fail. At `client.attl:5:36`, follow the argument into expansion 2 and
-distinguish the caller's `start` from the template's `start`. The
-inference checks find the conflict at `rules.attl:6:42`. The explicit
-systems find it at the argument itself. The other expansion has a
-separate empty List obligation. A second use of the same template
-must never overwrite the first one's evidence.
+## Inspect several locations in one snapshot
 
-In [one computation, four checks](../../PLAN.md#one-computation-four-checks),
-choosing the universal type lets System F and Fω check the term fully.
-Choosing `Rat` makes both reject the second `x`. Simple and HM leave
-the self-application unproved in both files. The two files must yield
-identical erased terms. Running them separately prints `42`.
+From a Racket prompt in the checkout, load the tool and keep one result.
+These are Racket commands. The AttaLambda prompt continues to work as
+before.
 
-Also cover typed and untyped files, aliasing across modules, nested,
-duplicated and discarded macro arguments, quotation and splicing,
-constructor kinds, invalid source, effectful and divergent bodies,
-and snapshot reuse after a file changes. Compare verdicts with
-`--check`. Check that both the terminal and programmatic paths work
-without registering the checkout as a package.
+```racket
+(require "tooling/learn.rkt")
+(define lesson (study '("client.attl" "rules.attl")))
+(show lesson 5 36)
+(show lesson 6 42 "rules.attl")
+```
+
+Use a single path such as `(study "identity.attl")` for an ordinary
+file. Use `(show lesson)` to see everything. After editing files, call
+`study` again to capture the new version.
+
+## How to read a comparison
+
+- The table always describes the whole program. Counts refer to
+  definitions and expressions each checker fully checked. Type syntax
+  can change the denominator. Each checker names its own type variables.
+- A location selects the start of a written form, expression or part of
+  one. Lines begin at 1 and columns at 0. Use the path exactly as supplied.
+  A call can lead to another call. Follow the expansion numbers back
+  to the matching rule. Each copied occurrence gets its own evidence.
+- **Erased** means an explicit type form disappears in inference. A
+  discarded argument contributes no expression. Neither provides a
+  separate successful judgment. An unproved expression has no confirmed
+  type. A conflict anywhere takes priority over open questions.
+- The final view gives each definition once. Multiple arguments become
+  nested unary applications. A `let` becomes a lambda applied to a value.
+  A `rec` uses the [fixed-point function](../../core/fix.rkt).
+  Library names and literal values abbreviate their lambda encodings.
+  This is a static explanation of the computation before evaluation.
+- Use `--help` for usage. A completed comparison exits 0 even if all
+  four systems reject the program. To require a full pass, use the
+  [individual checking command](../API.md#optional-static-checking).
+
+## Implementation and limits
+
+The [entry point](../../tooling/learn.rkt) uses the existing file inspector,
+program loader, restricted reader and expansion-only frontend. Each
+source file is read once. The [term display](../../tooling/learn/terms.rkt)
+uses the expander's recorded substitutions, binding identities and
+validated erasure. The [comparison](../../tooling/learn/judgments.rkt)
+uses the same analyses, proofs and coverage summaries as the four
+checkers. An [executable test](../../tests/learn-test.rkt) compares
+the table against those commands. No program input, shell history,
+network service or AI is needed.
+
+Incorrect usage or an unknown location exits 64. Invalid source exits
+65 and unavailable input exits 66. Internal or output failure exits 70.
+An interruption exits 130. No comparison certifies termination,
+successful I/O or bounded memory.

@@ -6,6 +6,8 @@ on the same source, then change how you write a function and see which
 rules explain a different result. Choose `simple`, `hm`,
 [System F](#try-system-f-from-source) or [System Fω](#try-system-fω-from-source).
 The [guided lessons](https://attalambda.com/learn) start with one function call.
+From this checkout, [compare all four checks](#inspect-a-program-without-running-it)
+and follow a macro call into its expansion.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
 [All source syntax will always be Lisp-style](docs/specifications/01-greenfield-core-language.md#permanent-lisp-syntax-amendment-2026-12-22),
@@ -112,6 +114,23 @@ host protocols partial. See the
 [audited contracts](docs/static-checking-contracts.md), and
 [measured results for all five examples](docs/static-checking-corpus.md).
 The [distribution ledger](docs/design/standalone-distribution.md#public-release-ledger) records published binaries.
+
+### Inspect a program without running it
+
+The [learning tool](docs/design/learning-tools.md) is available from
+the `milestone-learning-tools` checkout with corrected Racket CS 9.3.
+Use this branch for the source setup below in place of the release
+tag. The 0.12.0 download contains the four individual checkers.
+
+```sh
+racket tooling/learn.rkt --at 3 0 examples/hello.attl
+```
+
+All four checkers report a full pass. The tool shows the type of the
+call on line 3, column 0. The greeting appears in the displayed code.
+The call never writes it. Leave out `--at 3 0` to inspect the full file.
+Try [the same computation with two different type arguments](docs/design/learning-tools.md#one-function-applied-to-itself)
+or [trace an error through a macro](docs/design/learning-tools.md#one-call-two-bindings-with-the-same-spelling).
 
 ### Compare two programs
 
