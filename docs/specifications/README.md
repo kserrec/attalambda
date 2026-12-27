@@ -16,7 +16,8 @@ specify [modules and libraries](../design/modules.md), now on `main`.
 The [System Fω amendments](#system-f-omega-amendments-2026-12-25)
 define the fourth optional checker, available in [0.12.0](../releases/0.12.0.md).
 The [occurrence typing amendments](#occurrence-typing-amendments-2026-12-27)
-specify the planned fifth checker. It is unavailable in 0.12.0.
+specify the fifth checker, verified in the [Linux candidate](../../PLAN.md#phase-ot9--verify-a-clean-candidate).
+The public 0.12.0 download has four checkers.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -304,9 +305,10 @@ object-language runtime and host capabilities remain unchanged.
 
 These amendments authorize the [design](../design/occurrence-typing.md)
 for an optional fifth checker on `milestone-occurrence-typing`.
-The [comparison](../design/occurrence-examples.md) distinguishes
-measured 0.12.0 behavior from the proposed judgments. The amendments
-preserve every preceding byte and add no source syntax or runtime behavior.
+The [comparison](../design/occurrence-examples.md) records the four
+released checkers' results alongside the fifth checker's measured
+judgments. The amendments preserve every preceding byte and add no
+source syntax or runtime behavior.
 
 | Amendment | Scope | SHA-256 before amendment at `3a92792` |
 | --- | --- | --- |

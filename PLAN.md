@@ -18,14 +18,17 @@ for a definition like `process` and [check direct calls](#phase-ot6--check-calle
 to reports and a fifth row to the comparison tool.
 [OT8](#phase-ot8--review-the-guarantees-and-prepare-the-candidate) compares
 [all five checkers](docs/static-checking-corpus.md#occurrence-typing-from-source)
-with execution. [OT9](#phase-ot9--verify-a-clean-candidate) is next.
+with execution. [OT9](#phase-ot9--verify-a-clean-candidate) verified
+the Linux candidate. Merging the branch, publishing a release and
+updating the website remain separate decisions.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
 
-**Fifth checker in development.** The review of [learning tools](#learning-tools)
-passed seven focused tests and both structural checks. Kyle approved
-the merge. Verified the fast-forward on GitHub and branched from
+**Fifth checker verified on the milestone branch.** The review of
+[learning tools](#learning-tools) passed seven focused tests and both
+structural checks. Kyle approved the learning tools merge. Verified
+the fast-forward on GitHub and branched from
 `main` at `3a92792`. Follow the [execution rules](#how-to-execute-the-plan)
 and [verification for each phase](#verification-for-each-phase).
 The four released checkers retain their behavior. No release number yet.
@@ -478,14 +481,76 @@ the clean Linux archive before and after relocation.
 
 ### Phase OT9 — Verify a clean candidate
 
-- [ ] 1. Follow [candidate verification](#candidate-verification). Repeat
-  the comparison and old-mode regressions from source and the relocated
-  Linux archive, including multi-file checks and ordinary unchecked runs.
-  Verify the checkout learning tool separately.
-- [ ] 2. Record the exact build, results, remaining limits and evidence
-  for all five modes. Repeat verification after any correction. Stop
-  with a reviewed candidate. Merge, release and website publication
-  remain separate decisions.
+- [x] 1. Followed [candidate verification](#candidate-verification).
+  Compared execution, diagnostics and all five checkers from source
+  and at both installation paths. The checkout [learning tool](tooling/learn.rkt)
+  passed 11 focused tests. Across the [72 examples](docs/design/occurrence-examples.md),
+  its results matched 360 individual checks and 6,518 local judgments.
+  At `guardscope.attl:3:27` only copy 7 has proof of a nonempty List.
+  Copy 11 still needs a guard. In the linked example the renamed call
+  at `client.attl:3:14` points back to the guard in `choices.attl`.
+- [x] 2. Recorded the build, checks and limits below. Only documentation
+  changed after the build. The candidate remains unpublished.
+
+**Linux x86-64, 2026-12-27 UTC.** Built from the clean OT8 commit
+`da19dd0b515990036fe71f00d1c4fed5aa07d536` with corrected Racket CS 9.3.
+The manifest confirmed the commit, clean tree and 11 files. The
+20,626,720-byte archive passed `sha256sum -c SHA256SUMS` with digest
+`9655c2e9f76cc9841d4d860d72c461d53ab6c53be3c2d3316a211807999219dd`.
+It shares the filename and version label of the [public 0.12.0 archive](docs/design/standalone-distribution.md#public-release-ledger).
+Use the commit and checksum to identify this build.
+
+The [installation tests](tooling/test-linux-distribution.sh) passed in
+isolated Ubuntu 24.04 without a checkout, system Racket or raco. Both
+paths passed the guide, input and shell transcripts, all five checkers
+and 26 terminal tests each. The five example files and five modules
+extracted from the guide matched the source bytes at both locations.
+
+**664 cases and 4,262 commands per path.** Source, initial installation
+and relocated installation agreed byte for byte on output, diagnostics
+and exit status. Each path included 546 unchecked runs, 44 shell
+sessions and 612 checks under each selector and plain `--check`.
+Checks left input unread. Plain `--check` matched HM in every case.
+Each row covers the same inputs. For rejected source, the command
+exits with status 65 before a type judgment.
+
+| Checker | Full pass | Partial | Fail | Rejected source |
+| --- | ---: | ---: | ---: | ---: |
+| Simple | 348 | 85 | 113 | 66 |
+| HM | 371 | 84 | 91 | 66 |
+| System F | 176 | 175 | 195 | 66 |
+| System Fω | 206 | 202 | 138 | 66 |
+| Occurrence | 400 | 72 | 74 | 66 |
+
+- All 3,197 commands from the [previous review](#verification-of-the-reviewed-practical-lisp-programs)
+  retained their results. Adding occurrence to those inputs changed one
+  verdict relative to HM. The [file round trip](docs/static-checking-corpus.md#the-five-original-example-files)
+  exposes incompatible branch results. Running it still wrote the expected bytes.
+- All 504 commands from [OT8](#phase-ot8--review-the-guarantees-and-prepare-the-candidate)
+  matched. Six additional cases covered an unknown name, three shell
+  sessions and two edits to the [linked caller](docs/design/occurrence-examples.md#clientattl).
+  Passing `TRUE` failed at `client.attl:4:14`. Passing `(head (list 5))`
+  stayed partial at 4:15. Both calls kept the imported definition's proof.
+
+**Verification limits.** The temporary comparison script reused a command
+list after the move. Its comparison failed because it ran 490 occurrence
+checks twice. Verified both copies against source and repeated those 490
+checks independently at each location. All matched. The table counts
+each planned check once. The [I8 limits](#phase-i8--verify-a-clean-candidate)
+still apply. The checkout tool is separate from the Linux executable.
+The fifth checker adds no source syntax or runtime operations.
+
+**Suite.** The first `./run-all-tests.sh` stopped after 85m48s while
+the command comparisons were running. The [embedding test](tests/static-embedding-test.rkt)
+reported a subprocess timeout. Its log did not identify the command
+or that subprocess's duration. The unchanged test passed alone in
+2m09s and again in the full suite. Sampling the rerun showed the
+`raco exe` build took about 90s of its 180s allowance. We kept the
+original deadlines.
+
+With the comparisons finished, `./run-all-tests.sh` passed all 148 files
+in 37m29s with 28,014 Racket tests and 51 terminal tests. Purity passed
+over 41 production files. The boundary check passed.
 
 ## Learning tools
 

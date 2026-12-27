@@ -12,8 +12,10 @@ release facts are in the
 The [fifth checker](API.md#occurrence-typing) is available from source
 on `milestone-occurrence-typing`. The [measured comparisons](static-checking-corpus.md#occurrence-typing-from-source)
 give the five verdicts, coverage counts and reasons for changes.
-The [phase record](../PLAN.md#phase-ot8--review-the-guarantees-and-prepare-the-candidate)
-distinguishes source testing from pending archive verification.
+The [source review](../PLAN.md#phase-ot8--review-the-guarantees-and-prepare-the-candidate)
+compared the checker's predictions with execution. The [Linux candidate](../PLAN.md#phase-ot9--verify-a-clean-candidate)
+matched the source launcher on 4,262 commands before and after relocation.
+The public [0.12.0 download](releases/0.12.0.md) has four checkers.
 
 | Question | Evidence |
 | --- | --- |

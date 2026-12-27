@@ -24,9 +24,9 @@ Use a clean checkout of `milestone-occurrence-typing` for the
 extracts the sum, ratio and two-input function from the guide. It checks
 their original and edited forms under all five systems and runs each
 separately. It also checks the default against HM and exercises linked
-programs. [OT9](../../PLAN.md#phase-ot9--verify-a-clean-candidate)
-will record verification at both installation paths. The comparison
-tool stays in the checkout. The public 0.12.0 archive remains separate.
+programs. The [verified candidate](../../PLAN.md#phase-ot9--verify-a-clean-candidate)
+from `da19dd0` passed before and after relocation. The comparison tool
+stays in the checkout. The public 0.12.0 archive remains separate.
 Build using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
