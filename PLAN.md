@@ -16,12 +16,17 @@ There is no language change or new binary release.
 
 ### Phase T1 — Design the comparison
 
-- [ ] 1. Inspect the file and program loaders, the expander's recorded
-  macro replacements, validated source and erasure, expression registry,
-  proofs and coverage. Check the [two exercises](#after-the-lisp-foundations).
-- [ ] 2. Specify how to follow a call to its rule, distinguish identical
-  spellings, show the unary term and compare each surviving occurrence.
-  Keep execution, shell history and program input outside the tool.
+- [x] 1. Inspected the validated snapshots, macro substitutions and
+  erasures for the [two exercises](#after-the-lisp-foundations). The
+  changed Boolean survives as a reference in expansion 2. The inference
+  systems find a conflict at the rule's List, the explicit systems at
+  that Boolean. Both direct identity examples print `42` in 0.12.0.
+- [x] 2. The [design](docs/design/learning-tools.md) reuses the reader,
+  binding identities, occurrence IDs, erasure and existing proof summaries.
+  It needs no new language syntax or permissions. The proposed checkout
+  command never enters the user module. The design adds documentation
+  only. The 140-file suite and both structural checks passed on these
+  executable inputs as recorded in R2.
 
 ### Phase T2 — Compare four checks and show erasure
 
