@@ -4,7 +4,7 @@
 ;; One region may contain conflicts and gaps together. Dependencies point only
 ;; to incomplete source bindings, not a recursion rule's local assumption.
 (require racket/list)
-(provide (struct-out problem) (struct-out proof) established-proof
+(provide (struct-out problem) (struct-out proof) (struct-out input-proof) established-proof
          proof-status proof-join)
 
 (define problem-codes
@@ -24,6 +24,9 @@
       (raise-arguments-error who "invalid proof state"
                              "problems" problems "dependencies" dependencies))
     (values problems dependencies)))
+;; The tested occurrence keeps the argument sites observed in each arm.
+;; Coverage can then check the provenance claimed by the final signature.
+(struct input-proof proof (binding positive negative) #:transparent)
 (define established-proof (proof '() '()))
 (define (proof-status state)
   (cond [(ormap (lambda (item) (eq? (problem-code item) 'TYPE_CONFLICT))

@@ -27,7 +27,10 @@
                  (map judgment-proof (analysis-expressions result)))))
 
 (define (analyze-view original #:system [system hm-system])
-  (cond [(equal? system system-f) (analyze-f-view original)]
+  (cond [(equal? system occurrence-system)
+         (define-values (result facts) (analyze-occurrence-view original))
+         result]
+        [(equal? system system-f) (analyze-f-view original)]
         [(equal? system system-f-omega) (analyze original system #t)]
         [(or (equal? system hm-system) (equal? system simple-system))
          (analyze original system #f)]
@@ -35,8 +38,7 @@
 
 (define (analyze-f-view view) (analyze view #f #t))
 
-;; Private until the new contracts, coverage and reports are complete.
-;; Disabling refinement keeps the HM baseline for direct comparisons.
+;; Internal comparison hook. Disabling refinement keeps the HM baseline.
 (define (analyze-occurrence-view view #:refine? [refine? #t])
   (analyze view hm-system #f (if refine? 'refine 'track)))
 

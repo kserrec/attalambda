@@ -7,7 +7,7 @@
 (provide (struct-out arm) collect-arm input-order reversed-inputs
          (struct-out input-case) (struct-out case-domain) (struct-out case-signature)
          close-cases environment-schemes apply-inferred-type valid-signature?
-         (struct-out case-use) (struct-out input-conflict)
+         (struct-out case-use) (struct-out input-conflict) (struct-out reversed-conflict)
          instantiate-cases case-types solve-use valid-use?)
 (struct arm (variable uses nested) #:transparent)
 
@@ -55,10 +55,10 @@
   (define location (source-node-location test))
   (define (conflicts input condition)
     (for/list ([node (in-list (arm-uses input))])
-      (problem 'TYPE_CONFLICT (source-node-location node) owner
-               (format "is-list at ~a:~a excludes this input in the ~a arm"
-                       (source-location-line location) (source-location-column location) condition)
-               #f (solved (arm-variable input)))))
+      (reversed-conflict 'TYPE_CONFLICT (source-node-location node) owner
+                         (format "is-list at ~a:~a excludes this input in the ~a arm"
+                                 (source-location-line location) (source-location-column location) condition)
+                         #f (solved (arm-variable input)) (source-node-id test) condition)))
   (proof (append (conflicts left "true") (conflicts right "false")) '()))
 
 ;; These are private judgments at the tested occurrence and its defining
@@ -70,7 +70,8 @@
 ;; Only the operator of this particular call gets this proof. Keep one
 ;; substitution for both inputs and the result, including shared variables.
 (struct case-use proof (binding operator application argument positive? replacements assumption) #:transparent)
-(struct input-conflict problem (other) #:transparent)
+(struct input-conflict problem (other operator domain positive?) #:transparent)
+(struct reversed-conflict problem (test arm) #:transparent)
 
 (define (instantiate-cases signature fresh state)
   (define replacements
@@ -128,6 +129,7 @@
     (and (input-case? input) (monotype? (input-case-type input))
          (pair? (input-case-uses input)) (list? (input-case-uses input))
          (list? (input-case-nested input))
+         (not (check-duplicates (append (input-case-uses input) (input-case-nested input))))
          (andmap (lambda (id) (memv id restricted)) (type-variables (input-case-type input)))))
   (and (case-domain? domain) (monotype? result) (list? variables) (list? restricted)
        (valid-input? (case-domain-yes domain)) (valid-input? (case-domain-no domain))
@@ -150,7 +152,10 @@
   (define result (apply-type state output))
   (define-values (variables restricted)
     (generalize-variables state environment (case-variables domain result)))
-  (case-signature variables domain result restricted))
+  (define (origins entry)
+    (list (addresses (arm-uses entry)) (addresses (arm-nested entry))))
+  (values (case-signature variables domain result restricted)
+          (input-proof '() '() (case-function-binding split) (origins left) (origins right))))
 
 ;; Only for computing the free variables of a surrounding environment.
 (define (environment-schemes signature)

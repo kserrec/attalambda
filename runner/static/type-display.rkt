@@ -2,7 +2,7 @@
 
 ;; Stable display names are unrelated to fresh solver identities.
 (require racket/list racket/string "types.rkt" "substitution.rkt")
-(provide type->string types->strings scheme->string)
+(provide type->string types->strings scheme->string lisp-types->strings)
 (define (variable-name index)
   (string-append (string (integer->char (+ 97 (modulo index 26))))
                  (if (< index 26) "" (number->string (quotient index 26)))))
@@ -29,6 +29,18 @@
 (define (types->strings types)
   (define names (names-for (append-map type-variables types)))
   (map (lambda (type) (display-type type names)) types))
+
+;; Disjunctive inputs are described in prose. Use the same variable names
+;; across both alternatives, their result and the quantifier clause.
+(define (lisp-types->strings types)
+  (define names (names-for (append-map type-variables types)))
+  (define (show type)
+    (cond [(type-variable? type) (hash-ref names (type-variable-id type))]
+          [(null? (type-form-arguments type)) (display-type type names)]
+          [else
+           (define name (if (arrow? type) "->" (symbol->string (type-form-name type))))
+           (string-append "(" name " " (string-join (map show (type-form-arguments type)) " ") ")")]))
+  (map show types))
 (define (scheme->string value)
   (define variables (scheme-variables value))
   (define names (names-for (append variables (type-variables (scheme-type value)))))

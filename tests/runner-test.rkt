@@ -14,7 +14,7 @@
   (simplify-path project-root-path #f))
 
 (define expected-help
-  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --program ENTRY.attl [LIB.attl ...]\n  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n  attalambda --help\n  attalambda --version\n\nSYSTEM is simple, hm (default), system-f, or system-f-omega.\n")
+  #"Usage:\n  attalambda [--no-history]\n  attalambda --repl [--no-history]\n  attalambda FILE.attl\n  attalambda --check FILE.attl\n  attalambda --check=SYSTEM FILE.attl\n  attalambda --program ENTRY.attl [LIB.attl ...]\n  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n  attalambda --help\n  attalambda --version\n\nSYSTEM is simple, hm (default), system-f, system-f-omega, or occurrence.\n")
 
 (define (check-runner-failure result expected-status expected-stderr)
   (check-false (command-result-timed-out? result)

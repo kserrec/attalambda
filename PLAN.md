@@ -8,13 +8,15 @@ in its offline guide. The [website](https://attalambda.com/learn#kinds)
 covers the four released checkers. [Learning tools](#learning-tools)
 landed on `main` at `3a92792`. Try the [comparison guide](docs/design/learning-tools.md)
 from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md)
-is on `milestone-occurrence-typing`. The private checker now handles
+is on `milestone-occurrence-typing`. From this branch, use
+`--check=occurrence` for a file or a closed program. The checker handles
 guarded [List](#phase-ot3--prove-guarded-list-operations) and
 [Result](#phase-ot4--prove-guarded-result-operations) operations.
 It can [infer two inputs](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded-function)
 for a definition like `process` and [check direct calls](#phase-ot6--check-callers-against-the-inferred-inputs).
-[OT7](#phase-ot7--explain-and-expose-the-fifth-check) will add the
-command-line selector and explain the evidence in reports.
+[OT7](#phase-ot7--explain-and-expose-the-fifth-check) added explanations
+to reports and a fifth row to the comparison tool.
+[OT8](#phase-ot8--review-the-guarantees-and-prepare-the-candidate) is next.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -24,7 +26,7 @@ passed seven focused tests and both structural checks. Kyle approved
 the merge. Verified the fast-forward on GitHub and branched from
 `main` at `3a92792`. Follow the [execution rules](#how-to-execute-the-plan)
 and [verification for each phase](#verification-for-each-phase).
-The four public checkers retain their behavior. No release number yet.
+The four released checkers retain their behavior. No release number yet.
 
 A test can teach the checker something about a variable inside one branch
 of an `if`. This is occurrence typing. In this sum, the only way to reach
@@ -66,7 +68,7 @@ program selects zero without calling `unwrap-ok`.
 `(is-list 5)` and `(is-list TRUE)` both return false. That rules out a List,
 but only one of these inputs can be doubled. How can the checker tell?
 
-The proposed checker learns **which inputs the function accepts** from
+The occurrence checker learns **which inputs the function accepts** from
 both branches. `len` needs a List. Its elements can have any one supported
 data type. `mult` needs a Rat. Both branches return Rat. Check the body
 for those two alternatives, then require each caller to supply one of
@@ -81,12 +83,12 @@ The sum and ratio must work without it.
 
 ### What changes for a learner?
 
-Measured with the Linux 0.12.0 executable, running each file separately
-and checking it under each of the four explicit selectors. Only the
-last column is a target. The two adjacent prints in `process` produce
+The run and the first four checks were measured with the Linux 0.12.0
+executable, running each file separately. OT7 reproduced those results
+and measured the last column from source. The two adjacent prints in `process` produce
 `10` and `3` with no separator. Error entries summarize the output.
 
-| Program or single change | Run | Simple and HM | System F and Fω | Occurrence goal |
+| Program or single change | Run | Simple and HM | System F and Fω | Occurrence |
 | --- | --- | --- | --- | --- |
 | Guarded sum above | `6` | PARTIAL | PARTIAL | FULL PASS |
 | Same sum using `list-case` | `6` | FULL PASS | PARTIAL | FULL PASS |
@@ -123,10 +125,10 @@ in these examples. Preserve the original explanations in all four modes.
 The macro expands the body of `double` to
 `(add (if (is-nil xs) 0 (head xs)) (head xs))`. On 0.12.0 the program
 prints `4`. All four checkers report PARTIAL. HM points twice at the
-same written `head`, once for each copy. The new checker should prove
-the first access safe and leave the second unproved. The program and
-the written expression both stay partial. A learner must be able to
-inspect the two different reasons at the same source position.
+same written `head`, once for each copy. The new checker proves
+the first access safe and leaves the second unproved. The program and
+the written expression both stay partial. [Inspect the two copies](docs/design/learning-tools.md#one-access-copied-into-two-places)
+at the same source position.
 
 ### Scope and specification decision
 
@@ -392,22 +394,44 @@ over 41 production files. The boundary check passed. OT7 is next.
 
 ### Phase OT7 — Explain and expose the fifth check
 
-- [ ] 1. Trace the checked fact through [proof](runner/static/proof.rkt),
-  [coverage](runner/static/coverage.rkt) and [report](runner/static/report.rkt).
-  Show the guard, selected arm and exact use. Explain how each input
-  requirement was inferred and which requirement a failed call violates.
-  Reject missing, duplicated, wrong-branch or unrelated evidence as
-  internal failure. Keep coverage denominators identical to HM.
-- [ ] 2. Add the selector to file and closed-program analysis. Exercise
-  help, invalid arguments and source, interruption, report delivery
-  failure and exit statuses. Conflicts outrank gaps while retaining
-  both. Compare the four old selectors, default checking, ordinary
-  execution and interactive behavior against the baseline.
-- [ ] 3. Add the fifth comparison to the [offline tool](tooling/learn.rkt).
-  Use the macro example to verify that only the guarded copy is proved.
-  Trace facts across a renamed library binding. Test quotation, discarded
-  syntax and erasure of System F and Fω annotations. Compare each local
-  judgment with the individual checker on the same snapshot.
+- [x] 1. [Proofs](runner/static/proof.rkt) retain the argument sites that
+  established each input. [Coverage](runner/static/coverage.rkt) rejects
+  missing, duplicated, misplaced or unrelated evidence. [Reports](runner/static/report.rkt)
+  show the exact use, guard and arm. Failed calls identify the rejected
+  input or component. Coverage denominators matched HM on all 72 programs.
+- [x] 2. Added `--check=occurrence` for files and `--program`. Checked
+  help, both kinds of input, conflicts alongside gaps, rejected source,
+  invalid commands, interruption, output failures and non-execution.
+  Verified exits 0, 1, 2, 64, 65, 66, 70 and 130. The interactive CLI
+  tests passed.
+- [x] 3. Added the fifth comparison to the [offline tool](tooling/learn.rkt).
+  Both tools share [evidence display](runner/static/evidence.rkt). The
+  macro shows a proof at occurrence 7 and a gap at occurrence 11.
+  Verified renamed imports, quotation, discarded syntax and erasure of
+  System F and Fω annotations. All 6,518 local judgments agreed with
+  360 individual checks on the same snapshots, comparing displayed
+  types, proof statuses and problem codes by occurrence.
+
+All 504 source commands across the [72 examples](docs/design/occurrence-examples.md)
+matched expected output and exit status. The 288 original reports,
+72 default checks and 72 unchecked runs matched the saved results byte
+for byte. Occurrence produced 35 full passes, 24 partial results and 13
+failures, matching OT6. All 286 focused tests passed.
+
+A fresh local package installation reproduced all 72 occurrence
+reports and statuses. The four released systems kept their counts and
+statuses on the [five measured examples](docs/static-checking-corpus.md).
+Default checking matched HM. Only [file-round-trip.attl](examples/file-round-trip.attl)
+changed verdict between HM and occurrence. HM stops at the unproved
+`unwrap-ok`. Occurrence proves it from `is-ok` on line 11, then reports
+a conflict at line 13, column 12. The true arm returns `(Result Unit)`
+from `stdout`. The false arm returns `read-result`, which still has type
+`(Result (List Byte))`. The conditional requires a common type.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 147 files
+with 28,002 Racket tests and 51 terminal tests in 40m09s. Purity passed
+over 41 production files. The boundary check passed. OT8 is next.
+Packaged command verification remains in OT9.
 
 ### Phase OT8 — Review the guarantees and prepare the candidate
 

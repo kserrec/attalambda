@@ -32,6 +32,7 @@
                     (static-inference "inference.rkt")
                     (static-analysis "analysis.rkt")
                     (static-coverage "coverage.rkt")
+                    (static-evidence "evidence.rkt")
                     (static-report "report.rkt"))])
        (define class (car entry))
        (define name (cadr entry))

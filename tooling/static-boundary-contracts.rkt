@@ -11,6 +11,7 @@
               analysis-request
               (struct-out source-location)
               (struct-out source-node)
+              (struct-out reference-node)
               (struct-out source-binding)
               (struct-out source-view)
               (struct-out written-type)
@@ -239,12 +240,16 @@
       written-type-location
       written-type-name
       written-type?
-      zero?))
+      zero?
+      reference-node
+      reference-node-spelling
+      reference-node?
+      spelling))
     (static-source
      "lang/static-source.rkt"
      ((require racket/list "static-data.rkt"))
      (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-              read-type-binding location location-key walk-quotation (struct-out splice))
+              read-type-binding location location-key spelling-key walk-quotation (struct-out splice))
      (*
       ->
       :
@@ -494,7 +499,10 @@
       written-kind
       written-type
       written-type-name
-      zero?))
+      zero?
+      reference-node
+      reference-spelling
+      spelling-key))
     (macro-rules
      "lang/macro-rules.rkt"
      ((require (only-in racket/list drop last split-at-right)))
@@ -630,7 +638,9 @@
       symbol->string syntax->list syntax-bindings syntax-e syntax-property syntax?
       target term-id test type type-apply type-binder type-lambda types unit unless
       unquote unquote-splicing uses value values values-by-form view visit visitor
-      walk walk-quotation when))
+      walk walk-quotation when
+      resolved
+      spelling-key))
     (program
      "runner/program.rkt"
      ((require "source-file.rkt" "source-reader.rkt"))
@@ -740,6 +750,7 @@
      ((require racket/list))
      (provide (struct-out problem)
               (struct-out proof)
+              (struct-out input-proof)
               established-proof
               proof-status
               proof-join)
@@ -798,7 +809,11 @@
       unless
       unproved
       values
-      who))
+      who
+      binding
+      input-proof
+      negative
+      positive))
     (static-substitution
      "runner/static/substitution.rkt"
      ((require racket/list "types.rkt"))
@@ -1010,7 +1025,7 @@
     (static-type-display
      "runner/static/type-display.rkt"
      ((require racket/list racket/string "types.rkt" "substitution.rkt"))
-     (provide type->string types->strings scheme->string)
+     (provide type->string types->strings scheme->string lisp-types->strings)
      (+
       <
       Arrow
@@ -1075,11 +1090,14 @@
       value
       values
       variable-name
-      variables))
+      variables
+      lisp-types->strings
+      name
+      show))
     (static-systems
      "runner/static/systems.rkt"
      ()
-     (provide (struct-out type-system) hm-system simple-system system-f system-f-omega system-ref)
+     (provide (struct-out type-system) hm-system simple-system system-f system-f-omega occurrence-system system-ref)
      (cond
       define
       else
@@ -1094,7 +1112,8 @@
       system-f
       system-f-omega
       system-ref
-      type-system))
+      type-system
+      occurrence-system))
     (static-contracts
      "runner/static/contracts.rkt"
      ((require racket/list "types.rkt"))
@@ -1531,7 +1550,7 @@
      (provide (struct-out arm) collect-arm input-order reversed-inputs
               (struct-out input-case) (struct-out case-domain) (struct-out case-signature)
               close-cases environment-schemes apply-inferred-type valid-signature?
-              (struct-out case-use) (struct-out input-conflict)
+              (struct-out case-use) (struct-out input-conflict) (struct-out reversed-conflict)
               instantiate-cases case-types solve-use valid-use?)
      (<
       =
@@ -1713,7 +1732,11 @@
       solution-restricted
       solve-use
       substitute-type
-      valid-use?))
+      valid-use?
+      check-duplicates
+      input-proof
+      origins
+      reversed-conflict))
     (static-inference
      "runner/static/inference.rkt"
      ((require racket/list
@@ -2032,7 +2055,19 @@
       tag
       tasks
       unsatisfied?
-      waiting))
+      waiting
+      conflict
+      head
+      issue
+      match
+      other
+      problem-actual
+      problem-code
+      problem-detail
+      problem-expected
+      proof-problems
+      tail
+      unwrap-ok))
     (static-analysis
      "runner/static/analysis.rkt"
      ((require racket/list
@@ -2286,7 +2321,8 @@
       case-use-assumption
       case-use?
       operator
-      solve-use))
+      solve-use
+      occurrence-system))
     (static-coverage
      "runner/static/coverage.rkt"
      ((require racket/list
@@ -2610,7 +2646,197 @@
       case-use?
       source-binding-recursive?
       valid-use?
-      validate-call))
+      validate-call
+      branch-fact?
+      check-duplicates
+      eqv?
+      for/and
+      hash-remove
+      immutable?
+      input-proof
+      input-proof?
+      observed
+      origins
+      recorded
+      recursive-owner
+      remaining-facts))
+    (static-evidence
+     "runner/static/evidence.rkt"
+     ((require racket/list racket/string "../../lang/static-data.rkt"
+               "analysis.rkt" "inference.rkt" "occurrence.rkt" "proof.rkt"
+               "two-inputs.rkt" "types.rkt" "type-display.rkt"))
+     (provide (struct-out notes) build-notes case-description occurrence-type)
+     (access-line
+      addresses
+      analysis-definitions
+      analysis-nodes
+      analysis-view
+      append
+      application
+      argument
+      at
+      binding
+      branch
+      branch-fact-kind
+      branch-fact-positive?
+      branch-fact-predicate
+      branch-fact-test
+      build-notes
+      caddr
+      cadr
+      car
+      case
+      case-description
+      case-domain-binding
+      case-domain-no
+      case-domain-test
+      case-domain-yes
+      case-domain?
+      case-signature-domain
+      case-signature-restricted
+      case-signature-result
+      case-signature-variables
+      case-signature?
+      case-types
+      case-use-application
+      case-use-argument
+      case-use-binding
+      case-use-operator
+      case-use-positive?
+      case-use-replacements
+      case-use?
+      cdddr
+      cond
+      cons
+      declarations
+      define
+      define-values
+      definition-result-binding
+      definition-result-signature
+      domain
+      else
+      entry
+      err
+      evidence
+      exact-nonnegative-integer?
+      explain
+      fact
+      filter
+      for
+      for-each
+      for/hasheqv
+      for/list
+      format
+      function
+      generated-site-path
+      generated-site-root
+      generated-site?
+      guarded-proof-application
+      guarded-proof-fact
+      guarded-proof-name
+      guarded-proof-operand
+      guarded-proof-operator
+      guarded-proof?
+      hash-ref
+      hash-set!
+      hash-update!
+      id
+      if
+      in-hash
+      in-list
+      input
+      input-case-nested
+      input-case-type
+      input-case-uses
+      input-conflict-domain
+      input-conflict-operator
+      input-conflict-other
+      input-conflict-positive?
+      input-conflict?
+      inputs
+      issue
+      judgment-proof
+      judgment-type
+      judgments
+      key
+      kind
+      lambda
+      lines
+      lisp-types->strings
+      list
+      local
+      location
+      make-hasheqv
+      map
+      memv
+      name
+      nested
+      no
+      node
+      nodes
+      note!
+      notes
+      null?
+      occurrence-type
+      ok
+      operand
+      operator
+      origin
+      other
+      output
+      pair?
+      positive?
+      predicate
+      problem-actual
+      problem-expected
+      provide
+      quantifiers
+      quote
+      racket/list
+      racket/string
+      reference-node-spelling
+      remember
+      remove-duplicates
+      require
+      result
+      reverse
+      reversed-conflict-arm
+      reversed-conflict-test
+      reversed-conflict?
+      root
+      selected
+      selection-line
+      side
+      signature
+      signatures
+      source-binding-id
+      source-binding-location
+      source-binding-value
+      source-node-children
+      source-node-id
+      source-node-location
+      source-view-expressions
+      source-view-registry
+      spelling
+      string-append
+      string-join
+      struct
+      struct-out
+      test
+      text
+      texts
+      type
+      type->string
+      type-form-name
+      type-variable
+      types
+      use
+      values
+      variables
+      view
+      visit
+      when
+      yes))
     (static-report
      "runner/static/report.rkt"
      ((require racket/list
@@ -2624,8 +2850,8 @@
                "type-display.rkt"
                "systems.rkt"
                "system-f-types.rkt"
-               "system-f-omega.rkt"))
-     (provide render-report)
+               "system-f-omega.rkt" "two-inputs.rkt" "evidence.rkt"))
+     (provide render-report occurrence-notes)
      (display-types occurrence-analysis? omega-analysis? omega-types->strings system-f-omega
       for/hash macro-declaration-location modules binding source-binding-location imports
       +
@@ -2842,7 +3068,18 @@
       when
       zero?
       zl
-      zp))
+      zp
+      build-notes
+      case-description
+      case-signature?
+      definition-text
+      evidence
+      expansion-label
+      notes-explain
+      notes-lines
+      occurrence-notes
+      occurrence-system
+      where))
     (static-command
      "runner/static/command.rkt"
      ((require "../source-file.rkt"

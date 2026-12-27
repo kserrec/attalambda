@@ -5,8 +5,8 @@
 (require racket/list racket/string "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "analysis.rkt"
          "coverage.rkt" "inference.rkt" "proof.rkt" "type-display.rkt" "systems.rkt"
-         "system-f-types.rkt" "system-f-omega.rkt")
-(provide render-report)
+         "system-f-types.rkt" "system-f-omega.rkt" "two-inputs.rkt" "evidence.rkt")
+(provide render-report occurrence-notes)
 (define (safe text)
   (apply string-append
          (for/list ([character (in-string text)])
@@ -17,6 +17,23 @@
 (define (location-text location)
   (format "~a:~a:~a" (safe (or (source-location-source location) "source"))
           (or (source-location-line location) "?") (or (source-location-column location) "?")))
+
+(define (expansion-label uses at)
+  (define (chain id)
+    (define parent (macro-use-parent (vector-ref uses id)))
+    (string-append (if parent (string-append (chain parent) " -> ") "")
+                   (format "#~a" (add1 id))))
+  (format "expansion ~a, occurrence ~a" (chain (expansion-site-use at))
+          (add1 (expansion-site-serial at))))
+
+(define (occurrence-notes result)
+  (define trace (analysis-macros result))
+  (define uses (and trace (list->vector (macro-view-uses trace))))
+  (define (where at)
+    (if (and uses (expansion-site? at))
+        (format "~a [~a]" (location-text at) (expansion-label uses at))
+        (location-text at)))
+  (build-notes result where name-text))
 ;; Follow forwarded copies backwards. A live use wins over an inert use
 ;; of the same copy. An intermediate output may disappear altogether.
 (define (macro-report trace view)
@@ -78,10 +95,11 @@
 
 (define (render-report summary source-name [system hm-system] [modules '()])
   (define result (check-summary-analysis summary))
-  (unless (and (not (occurrence-analysis? result))
+  (unless (and (eq? (occurrence-analysis? result) (equal? system occurrence-system))
                (eq? (system-f-analysis? result) (equal? system system-f))
                (eq? (omega-analysis? result) (equal? system system-f-omega)))
     (error 'static-report "inconsistent checking system"))
+  (define evidence (and (occurrence-analysis? result) (occurrence-notes result)))
   (define display-types
     (cond [(omega-analysis? result) omega-types->strings]
           [(system-f-analysis? result) f-types->strings]
@@ -93,13 +111,8 @@
   (define trace (analysis-macros result))
   (define uses (and trace (list->vector (macro-view-uses trace))))
   (define (expansion-text at)
-    (define (chain id)
-      (define parent (macro-use-parent (vector-ref uses id)))
-      (string-append (if parent (string-append (chain parent) " -> ") "")
-                     (format "#~a" (add1 id))))
     (if (and trace (expansion-site? at))
-        (format "  expansion ~a, occurrence ~a\n" (chain (expansion-site-use at))
-                (add1 (expansion-site-serial at))) ""))
+        (format "  ~a\n" (expansion-label uses at)) ""))
   (define definitions (analysis-definitions result))
   (define by-id
     (for/hasheqv ([item (in-list definitions)])
@@ -110,6 +123,12 @@
     (if (null? modules) name
         (format "~a:~a" (safe (source-location-source (source-binding-location binding))) name)))
   (define (path-text path) (string-join (map binding-name path) " -> "))
+  (define (definition-text item)
+    (define name (binding-name (source-binding-id (definition-result-binding item))))
+    (define signature (definition-result-signature item))
+    (if (case-signature? signature)
+        (format "  ~a ~a\n" name (case-description signature))
+        (format "  ~a : ~a\n" name (signature-text signature))))
   (define (problem-text issue)
     (define prefix (safe (problem-detail issue)))
     (case (problem-code issue)
@@ -149,7 +168,7 @@
      (if nested
          (format "  anonymous lambda at ~a (source span ~a characters)\n"
                  (location-text nested) (source-location-span nested)) "")
-     "  " (problem-text issue) "\n"))
+     "  " (or (and evidence ((notes-explain evidence) issue)) (problem-text issue)) "\n"))
   (define (count-line label checked total)
     (format "~a: ~a/~a fully checked (~a)\n" label checked total (coverage-percentage checked total)))
   (define problems (check-summary-problems summary))
@@ -195,11 +214,9 @@
            "This source contains no definitions or expressions; the pass is vacuous.\n") "")
    (if (null? inferred) ""
        (string-append "\nInferred definitions:\n"
-                      (apply string-append
-                             (map (lambda (item)
-                                    (format "  ~a : ~a\n"
-                                            (binding-name (source-binding-id (definition-result-binding item)))
-                                            (signature-text (definition-result-signature item)))) inferred))))
+                      (apply string-append (map definition-text inferred))))
+   (if (and evidence (pair? (notes-lines evidence)))
+       (string-append "\nEvidence:\n  " (string-join (notes-lines evidence) "\n  ") "\n") "")
    (if (null? problems) "" (string-append "\nDiagnostics:\n"
                                           (apply string-append (map diagnostic problems))))
    (if (null? incomplete) ""

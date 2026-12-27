@@ -1,13 +1,15 @@
-# Compare four checkers on one expression
+# Compare five checkers on one expression
 
-You can ask all four checkers about the same saved file. You can also
+You can ask all five checkers about the same saved file. You can also
 see what a macro produced and which term is left after the types
 disappear. The tool never runs your program.
 
 Use a checkout with [corrected Racket CS 9.3](../../tooling/patches/README.md).
 Run the commands below from the checkout root. Use the
-`milestone-learning-tools` branch. The 0.12.0 archive has the four
-individual checkers. The comparison tool is available from source.
+`milestone-occurrence-typing` branch for the fifth row. The 0.12.0
+archive has the four original individual checkers. The comparison
+tool and [occurrence checking](occurrence-typing.md) are available
+from source.
 
 ## One function applied to itself
 
@@ -28,7 +30,7 @@ Save this as `identity.attl`.
 racket tooling/learn.rkt identity.attl
 ```
 
-Simple and HM each report **PARTIAL**. System F and Fω each report
+Simple, HM and occurrence each report **PARTIAL**. System F and Fω each report
 **FULL PASS**. Why does the extra type information matter?
 
 The erasure shows the same expression that inference checks.
@@ -39,8 +41,8 @@ The erasure shows the same expression that inference checks.
 
 A number after a middle dot identifies a binding. Read `x·0` as “the x bound
 by this lambda”. In `(x·0 x·0)`, both occurrences must have one type
-under simple and HM. To accept its own type as input, that type would
-have to contain itself. Neither inference system proves such a type.
+under simple, HM and occurrence. To accept its own type as input, that type
+would have to contain itself. None of these systems proves such a type.
 HM can generalize a definition, but this `x` is a lambda parameter.
 
 The explicit systems can use the promise written on `x`. It works at
@@ -57,7 +59,7 @@ racket tooling/learn.rkt --at 5 28 identity.attl
 The explicit systems now report **FAIL**. They still know the second
 `x` is a polymorphic function. The first occurrence now expects a
 number. You can know the type of an argument and still reject the
-call. The two inference results and the erased computation stay the
+call. The three inference results and the erased computation stay the
 same. Running either file separately prints `42`.
 
 ## One call, two bindings with the same spelling
@@ -71,7 +73,7 @@ racket tooling/learn.rkt --at 5 36 --program client.attl rules.attl
 racket tooling/learn.rkt --at 6 42 --in rules.attl --program client.attl rules.attl
 ```
 
-The first command selects the changed argument. All four checkers know it has
+The first command selects the changed argument. All five checkers know it has
 type `Bool`. In expansion 2, the call and the result of its rule are
 
 ```lisp
@@ -88,9 +90,24 @@ Select the whole call at line 5, column 23 to see its result.
 The second command selects the List in the rule. The two expansions
 get separate judgments there. The empty List in expansion 1 leaves a
 type argument open in the explicit systems. Expansion 2 fails in every
-system. Simple and HM compare the Boolean with the numeric tail of
+system. Simple, HM and occurrence compare the Boolean with the numeric tail of
 the generated List. System F and Fω compare it with the first element.
 [Follow the locations](practical-lisp-assessment.md#debug-one-expansion).
+
+## One access copied into two places
+
+Save the [`both` macro example](../../PLAN.md#can-the-same-written-expression-be-safe-in-only-one-place)
+as `both.attl`. Select the written `head`.
+
+```sh
+racket tooling/learn.rkt --at 3 27 both.attl
+```
+
+The macro copies `head` twice. In occurrence 7 the false arm of
+`is-nil` tells us that `xs` is nonempty. **Proved here** applies only
+to that call. Occurrence 11 is outside the conditional, so it still
+needs a proof. The whole program stays **PARTIAL**. Select line 2,
+column 57 to see which access the guard justifies.
 
 ## Inspect several locations in one snapshot
 
@@ -128,7 +145,7 @@ file. Use `(show lesson)` to see everything. After editing files, call
   Library names and literal values abbreviate their lambda encodings.
   This is a static explanation of the computation before evaluation.
 - Use `--help` for usage. A completed comparison exits 0 even if all
-  four systems reject the program. To require a full pass, use the
+  five systems reject the program. To require a full pass, use the
   [individual checking command](../API.md#optional-static-checking).
 
 ## Implementation and limits
@@ -138,7 +155,7 @@ program loader, restricted reader and expansion-only frontend. Each
 source file is read once. The [term display](../../tooling/learn/terms.rkt)
 uses the expander's recorded substitutions, binding identities and
 validated erasure. The [comparison](../../tooling/learn/judgments.rkt)
-uses the same analyses, proofs and coverage summaries as the four
+uses the same analyses, proofs and coverage summaries as the five
 checkers. An [executable test](../../tests/learn-test.rkt) compares
 the table against those commands. No program input, shell history,
 network service or AI is needed.

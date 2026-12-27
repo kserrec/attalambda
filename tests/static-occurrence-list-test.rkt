@@ -24,7 +24,7 @@
 (define (codes result) (map problem-code (check-summary-problems (summarize-analysis result))))
 (define first-source "(def first xs = (if (is-nil xs) 0 (head xs)))")
 
-(test-case "a private pass cannot be reported under any released system name"
+(test-case "an occurrence pass cannot be reported under a different system name"
   (define summary (summarize-analysis (analyze first-source)))
   (for ([system (list hm-system simple-system system-f system-f-omega)])
     (check-exn #rx"inconsistent checking system"

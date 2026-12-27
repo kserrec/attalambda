@@ -62,12 +62,48 @@
      (check-false (regexp-match? #rx#"CHECK-MUST-NOT-RUN" report))
      (check-equal? (command-result-stderr result) #""))
 
-   (test-case "both explicit systems use the same protected command and output path"
+   (test-case "occurrence checking covers single files, linked programs and all semantic statuses"
+     (define flag "--check=occurrence")
+     (define path (path->string source))
+     (define (check text status)
+       (write-source source (string-append "#lang attalambda\n" text))
+       (define result (run (list flag path)))
+       (verify result status)
+       (check-equal? (command-result-stderr result) #"")
+       (check-regexp-match #rx#"\nSystem: occurrence\n" (command-result-stdout result))
+       (command-result-stdout result))
+     (define full (check "(def first xs = (if (is-nil xs) 0 (head xs))) (first (list 1))" 0))
+     (check-regexp-match #rx#"head uses nonempty xs from is-nil false" full)
+     (define fault (run (list "missing-evidence" path flag) driver))
+     (verify fault 70)
+     (check-equal? (command-result-stdout fault) #"")
+     (check-regexp-match #rx#"UNREPRESENTED_ERROR_ALTERNATIVE" (check "(head NIL)" 2))
+     (define failed (check "(add TRUE (head NIL))" 1))
+     (check-regexp-match #rx#"TYPE_CONFLICT" failed)
+     (check-regexp-match #rx#"UNREPRESENTED_ERROR_ALTERNATIVE" failed)
+     (define lib (build-path directory "choices.attl"))
+     (write-source lib "#lang attalambda\n(module choices (import) (export process)
+                         (def process x = (if (is-list x) (len x) (mult x 2))))")
+     (write-source source "#lang attalambda\n(module client (import (choices (rename process use)))
+                            (export) (use 1) (use NIL))")
+     (define linked (run (list flag "--program" path (path->string lib))))
+     (verify linked 0)
+     (check-regexp-match #rx#"use accepts Rat from is-list false at [^\n]*choices.attl:"
+                         (command-result-stdout linked))
+     (write-source source "#lang attalambda\n(if TRUE 1 unknown)")
+     (for ([args (list (list flag path) (list flag "--program" path (path->string lib))
+                       (list flag "unavailable.attl"))] [status '(65 65 66)])
+       (define result (run args))
+       (verify result status)
+       (check-equal? (command-result-stdout result) #"")))
+
+   (test-case "explicit systems and occurrence use the same protected command and output path"
      (write-source source "#lang attalambda\n(type-apply 1 Rat)")
-     (for* ([flag '("--check=system-f" "--check=system-f-omega")]
+     (for* ([flag '("--check=system-f" "--check=system-f-omega" "--check=occurrence")]
             [mode '("missing-id" "write-failure" "flush-failure" "interrupt-flush")])
        (define result (run (list mode (path->string source) flag) driver))
-       (verify result (if (equal? mode "interrupt-flush") 130 70))))
+       (verify result (if (equal? mode "interrupt-flush") 130 70))
+       (check-true (<= (length (regexp-match* #rx#"Static type check:" (command-result-stdout result))) 1))))
 
    (test-case "the launcher selects the type system and rejects every other --check spelling"
      (write-source source "#lang attalambda\n(def identity x = x)\n(identity 1)\n(identity \"text\")\n")
@@ -95,6 +131,10 @@
                             '("--check=system-f") '("--check=system-f" "one.attl" "two.attl")
                             (list "--check=system-F" (path->string source))
                             '("--check=system-f-omega") '("--check=system-f-omega" "--program")
+                            '("--check=occurrence") '("--check=occurrence" "--program")
+                            '("--check=occurrence" "a.attl" "b.attl")
+                            (list "--check=Occurrence" (path->string source))
+                            (list "--check=occurrence" "--repl" (path->string source))
                             (list "--check=system-fω" (path->string source))
                             '("--check=hm") '("--check=simple" "a.attl" "b.attl")
                             (list "--check=simple" (path->string source) "--no-history")

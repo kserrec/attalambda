@@ -5,7 +5,7 @@
 ;; are no type algorithms or runtime values in this module.
 (require racket/list "static-data.rkt")
 (provide make-source-view parameter-form? parameter-name read-type read-type-binder
-         read-type-binding location location-key walk-quotation (struct-out splice))
+         read-type-binding location location-key spelling-key walk-quotation (struct-out splice))
 
 ;; All three consumers see the same active operands. Only a direct
 ;; element can be a splice, never a whole template or a marker operand.
@@ -42,6 +42,7 @@
   (walk (cadr form) 1 #f))
 
 (define location-key (gensym 'expansion-location))
+(define spelling-key (gensym 'reference-spelling))
 (define (location stx)
   (or (syntax-property stx location-key) (original-location stx)))
 (define (original-location stx)
@@ -222,7 +223,10 @@
       [(identifier? stx)
        (define id (register stx 'reference))
        (define local (binding stx environment))
-       (if local (node id 'reference stx (cdr local) '()) (builtin id stx))]
+       (if local
+           (reference-node id 'reference (location stx) (cdr local) '()
+                           (or (syntax-property stx spelling-key) (syntax-e stx)))
+           (builtin id stx))]
       [(and (pair? datum) (special? (car datum) 'datum environment))
        (literal-node stx (cdr (syntax->datum stx)))]
       [(not pieces) (literal-node stx datum)]

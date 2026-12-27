@@ -20,7 +20,7 @@
   (track (validated-source 'branches.attl text 2 0 17)))
 
 (test-case "private tracking preserves the five measured HM reports and coverage"
-  (check-false (system-ref "occurrence"))
+  (check-eq? (system-ref "occurrence") occurrence-system)
   (for ([row '(("file-round-trip.attl" 2 2 24 32)
                ("foundations.attl" 1 1 126 138)
                ("hello.attl" 0 0 3 3)

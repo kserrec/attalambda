@@ -184,11 +184,18 @@
          (define tag (type-form-name input))
          (define positive? (eq? tag 'List))
          (define selected (if positive? yes no))
+         (define (conflict issue [other #f])
+           (if (eq? 'TYPE_CONFLICT (problem-code issue))
+               (input-conflict 'TYPE_CONFLICT at owner (problem-detail issue)
+                               (problem-expected issue) (problem-actual issue)
+                               other (site index function) (case-signature-domain signature) positive?)
+               issue))
          (define agreement
            (if (eq? tag (type-form-name selected))
-               (check-equation selected input argument (format "~s input of two-input function" tag))
-               (proof (list (input-conflict 'TYPE_CONFLICT at owner "neither input matches"
-                                            (solved yes) input (solved no))) '())))
+               (let ([match (check-equation selected input argument (format "~s input of two-input function" tag))])
+                 (proof (map conflict (proof-problems match)) '()))
+               (proof (list (conflict (problem 'TYPE_CONFLICT at owner "neither input matches"
+                                               (solved yes) input) (solved no))) '())))
          (cond
            [(not (established? agreement)) (reject agreement)]
            [else
@@ -302,11 +309,11 @@
       [(not order) (plain-lambda parameter result)]
       [(not (established? (judgment-proof result))) (judgment #f (judgment-proof result) #f)]
       [else
-       (define signature
+       (define-values (signature evidence)
          (close-cases state (signatures environment) index split id left right (judgment-type result)))
        (define subject (cadr (source-node-children (case-function-test split))))
        (set! nodes (hash-set nodes (source-node-id subject)
-                             (judgment (case-signature-domain signature) established-proof #f)))
+                             (judgment (case-signature-domain signature) evidence #f)))
        (judgment signature established-proof #f)]))
   (define (walk node environment facts)
     (define kind (source-node-kind node))
@@ -319,10 +326,15 @@
          (define entry (contract-ref data))
          (define type (instantiate-here (library-contract-signature entry)))
          (define complete? (eq? (library-contract-status entry) 'complete))
+         (define reason
+           (case (and index (branches-refine? index) data)
+             [(head tail) "No guard establishes whether this List is empty. An empty List returns Error."]
+             [(unwrap-ok) "No guard establishes the Result variant. Unwrapping Err returns Error."]
+             [else (library-contract-reason entry)]))
          (define obligation
            (if complete? established-proof
                (proof (list (problem (library-contract-gap-code entry) (source-node-location node) owner
-                                     (library-contract-reason entry) #f #f)) '())))
+                                     reason #f #f)) '())))
          (finish type obligation
                  (and (positive? (library-contract-arity entry))
                       (call-inputs type (library-contract-arity entry) data 1)))]

@@ -134,17 +134,18 @@ variable; a partial contract's conditional input obligations cannot establish
 its success hint. `contracts.rkt` owns the audited public inventory, including
 data restrictions and explicit Error/unsupported-protocol gaps. Its source/test
 locators are inert strings and identifiers, not runtime imports.
-`systems.rkt` resolves four `--check=SYSTEM` tokens. They are
-`simple`, `hm` (the default), `system-f` and `system-f-omega`. The launcher
+`systems.rkt` resolves five `--check=SYSTEM` tokens on the
+[occurrence typing branch](PLAN.md#phase-ot7--explain-and-expose-the-fifth-check).
+They are `simple`, `hm` (the default), `system-f`, `system-f-omega`
+and `occurrence`. The launcher
 passes the selected system through `command.rkt` to `analyze-view` and
-`render-report`. The two inference systems use `infer-expression` on
+`render-report`. The three inference systems use `infer-expression` on
 the validated erasure. Under `simple` the
 analysis threads one solution through every binding and top-level expression
 and applies the final state to signatures; under `hm` each top-level inference
 still starts from the empty solution and schemes stay closed.
 
-On the [occurrence typing branch](PLAN.md#phase-ot2--track-what-each-branch-knows),
-the private `analyze-occurrence-view` entry point starts with HM inference
+For `--check=occurrence`, `analyze-occurrence-view` starts with HM inference
 and tracks facts for individual variable references.
 [`occurrence.rkt`](runner/static/occurrence.rkt) identifies complete
 conditionals in the expanded, erased tree. Inference checks the test
@@ -187,8 +188,16 @@ without walking the source again. It closes each binding before checking
 its callers. Bare references, ordinary aliases and higher-order uses
 of a two-input function stay partial. A renamed import keeps the
 original binding. Coverage verifies each selection against the exact
-operator, argument, declaration and result. The four public checkers
-keep their original rules. Their report formatter rejects private results.
+operator, argument, declaration and result. It checks the input requirements
+against the uses recorded in each arm.
+
+[Evidence display](runner/static/evidence.rkt) links validated uses back
+to the selecting guard, branch and source locations. Renamed imports keep
+their local spelling for display. Only binding identity determines which
+proof applies. The [comparison tool](tooling/learn.rkt) checks a single
+source snapshot with all five systems. It uses the same evidence as the
+individual report, indexed by expanded occurrence so a proof for one
+copy of an expression cannot appear on another.
 
 For [System F](docs/design/system-f.md), the frontend preserves the
 annotations, type binders and applications in the validated source view.

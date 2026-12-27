@@ -4,7 +4,7 @@
 ;; Prefabs have the same identity across phases and executable embedding.
 (require racket/list)
 (provide analysis-request-key analysis-result-key analysis-request
-         (struct-out source-location) (struct-out source-node)
+         (struct-out source-location) (struct-out source-node) (struct-out reference-node)
          (struct-out source-binding) (struct-out source-view)
          (struct-out written-type) (struct-out written-kind) (struct-out kinded-binder)
          (struct-out parameter-node)
@@ -16,6 +16,8 @@
 (define analysis-request 'attalambda-static-v1)
 (struct source-location (source line column position span) #:prefab)
 (struct source-node (id kind location data children) #:prefab)
+;; Display only. The binding token in data remains the sole identity.
+(struct reference-node source-node (spelling) #:prefab)
 (struct source-binding (id name location value recursive? dependencies) #:prefab)
 (struct source-view (bindings expressions registry forms annotations) #:prefab)
 ;; List tags (lambda) and (application) distinguish type syntax from
@@ -140,6 +142,9 @@
     (define kind (source-node-kind node))
     (define data (source-node-data node))
     (define children (source-node-children node))
+    (when (reference-node? node)
+      (check (and (eq? kind 'reference) (symbol? (reference-node-spelling node)))
+             "invalid reference spelling"))
     (when (parameter-node? node)
       (check (and (eq? kind 'lambda) (location? (parameter-node-parameter-location node)))
              "invalid parameter metadata")
@@ -228,6 +233,7 @@
     (cond [(memq (source-node-kind node) '(type-lambda type-apply))
            (set! changed? #t)
            (car children)]
+          [(reference-node? node) node]
           [else (struct-copy source-node node [children children])]))
   (define bindings
     (for/list ([binding (in-list (source-view-bindings view))])

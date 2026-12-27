@@ -2,6 +2,10 @@
 
 (require rackunit racket/port racket/string racket/runtime-path racket/system
          "../tooling/learn.rkt" "helpers/program.rkt"
+         (submod "../tooling/learn.rkt" test-support)
+         (only-in "../tooling/learn/judgments.rkt" local-result)
+         "../runner/static/analysis.rkt" "../runner/static/coverage.rkt"
+         "../runner/static/inference.rkt" "../runner/static/proof.rkt"
          "../runner/static/command.rkt" "../runner/static/systems.rkt")
 
 (define (capture args [expected 0])
@@ -19,7 +23,18 @@
   (capture (append focus (if (list? file) (cons "--program" file) (list file)))))
 
 (define (compare-verdicts input output)
-  (for ([system (in-list (list simple-system hm-system system-f system-f-omega))])
+  (define saved (study input))
+  (define summaries (lesson-summaries saved))
+  (define systems (list simple-system hm-system system-f system-f-omega occurrence-system))
+  (check-equal? (length summaries) (length systems))
+  (for ([system (in-list systems)] [summary (in-list summaries)])
+    ;; The explicit systems allocate fresh rigid variables on each run.
+    ;; Compare every local type under stable display names and its proof status.
+    (define (rows result)
+      (for/hasheqv ([(id item) (in-hash (analysis-nodes result))])
+        (values id (list (local-result system result id) (proof-status (judgment-proof item))))))
+    (check-equal? (rows (check-summary-analysis summary))
+                  (rows ((current-check-analyze) (lesson-view saved) system)))
     (define status
       (parameterize ([current-output-port (open-output-nowhere)])
         (run-check input system)))
@@ -56,11 +71,71 @@
      (check-equal? (erasure right) (erasure (report "plain.attl")))
      (check-true (string-contains? (erasure right) "(lambda (x·0) (x·0 x·0))"))
      (check-regexp-match #rx"simple +erased" right)
+     (check-regexp-match #rx"occurrence +erased" right)
      (check-regexp-match #rx"system-f-omega +FULL PASS" right)
      (check-regexp-match #rx"wrong.attl:5:28  TYPE_CONFLICT" wrong)
      (check-regexp-match #rx"Expected Rat, found .forall" wrong)
      (check-regexp-match #rx"RECURSIVE_TYPE_REQUIRED" wrong)
      (check-regexp-match #rx"MISSING_TYPE_ARGUMENT" wrong))))
+
+(test-case "a macro copies one access into a guarded and an unguarded position"
+  (with-files
+   '(("both.attl" "(define-syntax both (syntax-rules () ((_ xs e) (add (if (is-nil xs) 0 e) e))))
+(def double xs = (both xs (head xs)))
+(print (double (list 2)))"))
+   (lambda ()
+     (define operator (report "both.attl" '("--at" "3" "27")))
+     (compare-verdicts "both.attl" operator)
+     (check-regexp-match #rx"occurrence +PARTIAL +0/1 +5/11" operator)
+     (check-regexp-match #rx"occurrence +proved here\n    both.attl:3:27 .*occurrence 7]" operator)
+     (check-regexp-match #rx"occurrence +unproved" operator)
+     (check-regexp-match #rx"occurrence 11  UNREPRESENTED_ERROR_ALTERNATIVE\n    No guard" operator)
+     (for ([output (list operator (report "both.attl" '("--at" "3" "26"))
+                         (report "both.attl" '("--at" "2" "57")))])
+       (check-equal? (length (regexp-match* #rx"head uses nonempty xs from is-nil false" output)) 1)))))
+
+(test-case "a renamed call explains the requirement in its defining module"
+  (with-files
+   '(("client.attl" "(module client (import (choices (rename process use))) (export)
+  (print (use (list TRUE FALSE)))
+  (print (use 5)))")
+     ("choices.attl" "(module choices (import) (export process)
+  (def process x =
+    (if (is-list x) (len x) (mult x 2))))"))
+   (lambda ()
+     (define files '("client.attl" "choices.attl"))
+     (define at-call (report files '("--at" "3" "10")))
+     (compare-verdicts files at-call)
+     (define yes "use accepts (List Bool) from is-list true at choices.attl:4:9, required at choices.attl:4:25")
+     (define no "use accepts Rat from is-list false at choices.attl:4:9, required at choices.attl:4:34")
+     (check-true (string-contains? at-call yes))
+     (check-false (string-contains? at-call no))
+     (define guard (report files '("--at" "4" "9" "--in" "choices.attl")))
+     (check-true (string-contains? guard yes))
+     (check-true (string-contains? guard no))
+     (write-module "client.attl" "(module client (import (choices (rename process use))) (export)
+  (print (use TRUE)))")
+     (define wrong (report files '("--at" "3" "14")))
+     (check-regexp-match #rx"occurrence +FAIL" wrong)
+     (check-true (string-contains? wrong "use accepts (List a) or Rat. This argument has type Bool.")))))
+
+(test-case "only the live unquote can prove an access"
+  (with-files
+   '(("quotes.attl" "(define-syntax skip (syntax-rules () ((_ e) 1)))
+(print (skip (head (list))))
+(print '(head xs))
+(def first xs = (if (is-nil xs) (list 0) (quasiquote ((unquote (head xs))))))
+(print (first (list 7)))"))
+   (lambda ()
+     (define output (report "quotes.attl"))
+     (compare-verdicts "quotes.attl" output)
+     (check-regexp-match #rx"occurrence +FULL PASS" output)
+     (check-equal? (length (regexp-match* #rx"head uses nonempty" output)) 1)
+     (for ([focus '(("--at" "3" "14") ("--at" "4" "9"))])
+       (define inert (report "quotes.attl" focus))
+       (check-regexp-match #rx"No separate expression judgment" inert)
+       (check-false (string-contains? inert "head uses")))
+     (check-regexp-match #rx"head uses nonempty" (report "quotes.attl" '("--at" "5" "64"))))))
 
 (define rules
   "(module rules (import) (export total)
@@ -169,6 +244,7 @@
      (define output (report "kind.attl"))
      (compare-verdicts "kind.attl" output)
      (check-regexp-match #rx"system-f-omega +FAIL" output)
+     (check-regexp-match #rx"occurrence +erased" (report "kind.attl" '("--at" "3" "7")))
      (check-true (string-contains? (erasure output) "(print seven·0)"))
      (define launched
        (with-output-to-string

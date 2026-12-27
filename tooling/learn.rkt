@@ -10,6 +10,7 @@
 (provide study show run-lesson)
 
 (struct lesson (file forms view summaries))
+(module+ test-support (provide lesson-view lesson-summaries))
 (define help
   (string-append
    "racket tooling/learn.rkt [--at LINE COLUMN [--in FILE]] FILE.attl\n"

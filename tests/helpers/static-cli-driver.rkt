@@ -70,6 +70,8 @@
            (validate-catalog (cons (struct-copy library-contract (car catalog) [status 'pending]) (cdr catalog)))]
           [(equal? mode "missing-state")
            (struct-copy analysis (original-analyze view system) [nodes (hasheqv)])]
+          [(equal? mode "missing-evidence")
+           (struct-copy occurrence-analysis (original-analyze view system) [facts (hash)])]
           [(equal? mode "interrupt-analysis")
            (set! owned (thread (lambda () (sync never-evt))))
            (display "analysis-ready\n" (current-error-port))

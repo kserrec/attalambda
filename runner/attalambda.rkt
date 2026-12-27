@@ -27,7 +27,7 @@
    "  attalambda --check[=SYSTEM] --program ENTRY.attl [LIB.attl ...]\n"
    "  attalambda --help\n"
    "  attalambda --version\n\n"
-   "SYSTEM is simple, hm (default), system-f, or system-f-omega.\n"))
+   "SYSTEM is simple, hm (default), system-f, system-f-omega, or occurrence.\n"))
 
 (define-syntax (embedded-product-version stx)
   (define source (syntax-source stx))

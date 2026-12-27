@@ -163,6 +163,7 @@
     (static-inference "runner/static/inference.rkt")
     (static-analysis "runner/static/analysis.rkt")
     (static-coverage "runner/static/coverage.rkt")
+    (static-evidence "runner/static/evidence.rkt")
     (static-report "runner/static/report.rkt")
     (static-command "runner/static/command.rkt")
     (static-system-f-types "runner/static/system-f-types.rkt")

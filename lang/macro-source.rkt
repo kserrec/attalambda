@@ -146,7 +146,10 @@
   (define (reference id scope)
     (define target (binding-of scope id))
     (cond [(pair? target) (datum->syntax (term-id target) (syntax-e id) id id)]
-          [(syntax? target) (datum->syntax target (syntax-e target) id id)]
+          [(syntax? target)
+           (define resolved (datum->syntax target (syntax-e target) id id))
+           (if (eq? (syntax-e target) (syntax-e id)) resolved
+               (syntax-property resolved spelling-key (syntax-e id)))]
           [else id]))
   (define count 0)
   (define uses '())
