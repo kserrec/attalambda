@@ -9,17 +9,18 @@ covers the four released checkers. [Learning tools](#learning-tools)
 landed on `main` at `3a92792`. Try the [comparison guide](docs/design/learning-tools.md)
 from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md)
 is on `milestone-occurrence-typing`. [OT2](#phase-ot2--track-what-each-branch-knows)
-will start private implementation.
+tracks branch facts privately alongside HM. [OT3](#phase-ot3--prove-guarded-list-operations)
+will use them to check individual `head` and `tail` applications.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
 
-**Planned fifth checker.** The review of [learning tools](#learning-tools)
+**Fifth checker in development.** The review of [learning tools](#learning-tools)
 passed seven focused tests and both structural checks. Kyle approved
 the merge. Verified the fast-forward on GitHub and branched from
 `main` at `3a92792`. Follow the [execution rules](#how-to-execute-the-plan)
 and [verification for each phase](#verification-for-each-phase).
-No implementation or release number yet.
+The four public checkers retain their behavior. No release number yet.
 
 A test can teach the checker something about a variable inside one branch
 of an `if`. This is occurrence typing. In this sum, the only way to reach
@@ -172,28 +173,37 @@ contracts when values are produced. It cannot promise successful execution.
 
 ### Phase OT2 — Track what each branch knows
 
-- [ ] 1. Reuse the validated, erased source view, HM solver and source
-  accounting on a private path. With the new rules disabled, require
-  the same judgments, gaps and counts as HM on the [corpus](docs/static-checking-corpus.md).
-  Classify each new unit and test the import boundary as it is added.
-- [ ] 2. Recognize a fully applied built-in `if` with a direct predicate
-  on one bound variable. Resolve operators by catalog identity. Follow
-  unary applications, including written intermediate calls and generated
-  `cond` branches. [Generated nodes](lang/static-source.rkt) can lack
-  their own source ID. Identify the test and use in the expanded tree
-  without inventing counted expressions or relying on source positions.
-- [ ] 3. Record the checked guard, branch, binding identity and proof
-  dependencies. Only the same binding under the same assumptions can
-  use that fact. A closure may retain a fact about its captured value.
-  Shadowing, another parameter of the same type, a fresh invocation,
-  an alias or repeated computation supplies no such evidence. Test each,
-  including shadowing of `if` and the predicates themselves.
-- [ ] 4. Check both arms, including unselected code. Keep facts local
-  to the arm, solve constraints on outer bindings together and require
-  a common result type. At the join restore incoming facts. A contradictory
-  path grants no new facts. If an assumption fails, invalidate all evidence
-  derived from it, even when the use and guard occupy different subtrees.
-  Preserve independent diagnostics and judgments.
+- [x] 1. [Private analysis](runner/static/analysis.rkt) reuses HM’s validated,
+  erased view, solver and accounting. All five [corpus](docs/static-checking-corpus.md)
+  files matched HM on judgments, gaps, coverage and complete reports.
+  Classified the [branch tracker](runner/static/occurrence.rkt) and verified
+  the import and operation restrictions with both boundary tests.
+- [x] 2. Recognized complete built-in `if` applications with a direct
+  predicate on one bound variable, using catalog identities. Tested
+  written intermediate calls, import renaming, erased annotations,
+  generated `cond` branches and macro copies. A [generated node](lang/static-source.rkt)
+  without an ID uses a path from its registered ancestor or definition
+  root. Expanded copies stay distinct without adding source counts.
+- [x] 3. Recorded the checked test, predicate, conditional, arm, binding
+  identity and recursive assumption for each matching use. Verified
+  closure capture, shadowing of variables, `if` and all four predicates,
+  equal types, fresh parameters and instantiations, aliases, partial
+  calls, incomplete proofs and shared versus repeated reads.
+- [x] 4. Both arms still share one solution and must agree on the result.
+  The [focused tests](tests/static-occurrence-test.rkt) verify restoration
+  at joins, ordinary checking without facts on contradictory paths,
+  and withdrawal of evidence that depends on a failed recursive assumption
+  through successive `let` bindings. Independent facts, judgments, conflicts
+  and gaps survive.
+
+All 14 focused tests and 156 boundary tests passed. Rechecked the
+[72 examples](docs/design/occurrence-examples.md), including the
+two-module program. Each private analysis matched HM on all judgments.
+Each rendered report matched its OT1 HM report byte for byte.
+`./run-all-tests.sh` passed all 142 files with 27,934 Racket tests
+and 51 terminal tests in 37m59s on corrected Racket CS 9.3.
+Purity passed over 41 production files and the boundary check passed.
+No public selector or new verdicts yet. OT3 is next.
 
 ### Phase OT3 — Prove guarded List operations
 

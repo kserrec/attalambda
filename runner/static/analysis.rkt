@@ -3,9 +3,9 @@
 ;; Dependency order is for analysis only. No runtime module is reordered or run.
 (require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "inference.rkt" "proof.rkt" "types.rkt" "substitution.rkt" "unification.rkt"
-         "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt")
+         "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt" "occurrence.rkt")
 (provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
-         analyze-f-view system-f-analysis? omega-analysis? analysis-macros)
+         analyze-f-view system-f-analysis? omega-analysis? analysis-macros analyze-occurrence-view)
 (struct definition-result (binding signature proof) #:transparent)
 (struct analysis (view definitions expressions nodes) #:transparent)
 (struct system-f-analysis analysis () #:transparent)
@@ -31,7 +31,12 @@
 
 (define (analyze-f-view view) (analyze view #f #t))
 
-(define (analyze original system explicit?)
+;; Private until the new contracts, coverage and reports are complete.
+;; The first value is the ordinary HM analysis, the second its branch facts.
+(define (analyze-occurrence-view view)
+  (analyze view hm-system #f #t))
+
+(define (analyze original system explicit? [track? #f])
   (define normalize (and (equal? system system-f-omega) (make-omega-normalizer)))
   (define trace (and (macro-view? original) original))
   (define typed (if trace (macro-view-source trace) original))
@@ -52,6 +57,7 @@
   (define (advance! state) (unless generalize? (set! running state)))
   (validate-catalog catalog)
   (validate-source-view view (length (source-view-forms view)))
+  (define index (and track? (index-branches view)))
   (define bindings (source-view-bindings view))
   (define sources (for/hasheqv ([binding (in-list bindings)]) (values (source-binding-id binding) binding)))
   (define (global-references node)
@@ -104,7 +110,7 @@
           environment))
     (define-values (body classified state)
       (infer-expression (source-binding-value source) context #:fresh fresh #:owner id #:system system
-                        #:initial (initial-state)))
+                        #:initial (initial-state) #:branches index))
     (define consistency
       (and recursive?
            (let ([obligations (or (judgment-type body) (input-obligations (judgment-inputs body) fresh))])
@@ -180,7 +186,7 @@
             (explicit-form source #f)
             (let-values ([(item classified state)
                           (infer-expression source environment #:fresh fresh #:system system
-                                            #:initial (initial-state))])
+                                            #:initial (initial-state) #:branches index)])
               (advance! state)
               (values item classified))))
       (collect classified)
@@ -198,7 +204,14 @@
     (define signature (definition-result-signature item))
     (struct-copy definition-result item [signature (and signature (apply-scheme running signature))]))
   (define definitions (map (lambda (source) (hash-ref results (source-binding-id source))) bindings))
-  (if (or explicit? generalize?)
-      (finish definitions expressions nodes)
-      (finish (map finalize-definition definitions) (map finalize-judgment expressions)
-              (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))))
+  (cond
+    [index
+     (define failed
+       (for/hasheqv ([item (in-list definitions)]
+                     #:unless (eq? 'established (proof-status (definition-result-proof item))))
+         (values (source-binding-id (definition-result-binding item)) #t)))
+     (values (finish definitions expressions nodes) (confirmed-facts index failed))]
+    [(or explicit? generalize?) (finish definitions expressions nodes)]
+    [else
+     (finish (map finalize-definition definitions) (map finalize-judgment expressions)
+             (for/hasheqv ([(id item) (in-hash nodes)]) (values id (finalize-judgment item))))]))

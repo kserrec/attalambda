@@ -3,7 +3,7 @@
 ;; Syntax-directed inference over the trusted source view. A conditional input
 ;; cursor can check remaining arguments, but is never an established value type.
 (require racket/list "../../lang/static-data.rkt" "types.rkt" "proof.rkt"
-         "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt")
+         "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt" "occurrence.rkt")
 (provide (struct-out judgment) (struct-out call-inputs) (struct-out binding-contract)
          infer-expression bind-judgment input-obligations)
 (struct judgment (type proof inputs) #:transparent)
@@ -56,7 +56,7 @@
 
 (define (infer-expression root [environment (hasheqv)]
                           #:fresh [fresh (make-fresh)] #:initial [initial empty-solution]
-                          #:owner [owner #f] #:system [system hm-system])
+                          #:owner [owner #f] #:system [system hm-system] #:branches [index #f])
   (define state initial)
   (define nodes (hasheqv))
   (define (finish type proof [inputs #f])
@@ -84,9 +84,11 @@
     (if (and inputs (call-inputs-name inputs))
         (format "~s argument ~a" (call-inputs-name inputs) (call-inputs-position inputs))
         "application argument"))
-  (define (application node function argument environment)
-    (define operator (walk function environment))
-    (define operand (walk argument environment))
+  (define (application node function argument environment facts)
+    (define operator (walk function environment facts))
+    ;; Only a complete conditional can have indexed branch operands.
+    ;; Both arms still contribute equations to the same solution.
+    (define operand (walk argument environment (and facts (enter-arm index argument facts))))
     (define function-type (solved (judgment-type operator)))
     (define argument-type
       (solved (or (judgment-type operand) (input-obligations (judgment-inputs operand) fresh))))
@@ -118,7 +120,7 @@
        (finish #f (proof-join inherited
                               (check-equation (arrow-type (fresh) (fresh)) function-type function "callable value")))]
       [else (finish #f inherited)]))
-  (define (walk node environment)
+  (define (walk node environment facts)
     (define kind (source-node-kind node))
     (define data (source-node-data node))
     (define children (source-node-children node))
@@ -151,7 +153,8 @@
         [(lambda)
          (define parameter (fresh))
          (define body (walk (car children)
-                            (hash-set environment data (binding-contract (scheme '() parameter '()) established-proof #f))))
+                            (hash-set environment data (binding-contract (scheme '() parameter '()) established-proof #f))
+                            facts))
          (define body-inputs (judgment-inputs body))
          (define type
            (arrow-type (solved parameter)
@@ -161,12 +164,12 @@
                               (if (judgment-type body) (arrow-count type)
                                   (add1 (if body-inputs (call-inputs-remaining body-inputs) 0)))
                               #f 1))]
-        [(application) (application node (car children) (cadr children) environment)]
+        [(application) (application node (car children) (cadr children) environment facts)]
         [(let)
-         (define initializer (walk (car children) environment))
+         (define initializer (walk (car children) environment facts))
          (define binding
            (bind-judgment initializer state environment #:generalize? (type-system-generalize? system)))
-         (define body (walk (cadr children) (hash-set environment data binding)))
+         (define body (walk (cadr children) (hash-set environment data binding) facts))
          (finish (judgment-type body) (proof-join (judgment-proof initializer) (judgment-proof body))
                  (judgment-inputs body))]
         [(data-list)
@@ -178,7 +181,7 @@
            (for/list ([item (in-list children)])
              (define splice? (eq? (source-node-kind item) 'splice))
              (define operand (if splice? (car (source-node-children item)) item))
-             (define value (walk operand environment))
+             (define value (walk operand environment facts))
              (define type
                (solved (or (judgment-type value) (input-obligations (judgment-inputs value) fresh))))
              (proof-join (judgment-proof value)
@@ -186,14 +189,24 @@
                                                   (if splice? "List splice" "list element"))
                              established-proof))))
          (finish (solved output) (apply proof-join proofs))]
-        [(group) (walk (car children) environment)]
+        [(group) (walk (car children) environment facts)]
         [else (error 'static-inference "unsupported source node in elementary inference")]))
+    (when (and facts (established? (judgment-proof result)))
+      (case kind
+        [(reference) (record-reference! index node facts)]
+        [(application)
+         (define subject (tested-binding index node))
+         (when subject
+           ;; A fresh instance cannot inherit another instance's evidence.
+           (define signature (binding-contract-signature (hash-ref environment subject)))
+           (when (and signature (null? (scheme-variables signature)))
+             (enable-guard! index node)))]))
     (define id (source-node-id node))
     (when id
       (when (hash-has-key? nodes id) (error 'static-inference "duplicate expression classification"))
       (set! nodes (hash-set nodes id result)))
     result)
-  (define result (walk root environment))
+  (define result (walk root environment (and index (hasheqv))))
   (define (freeze item)
     (define inputs (judgment-inputs item))
     (judgment (solved (judgment-type item)) (judgment-proof item)

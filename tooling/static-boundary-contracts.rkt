@@ -1348,6 +1348,154 @@
       variables
       when
       xor))
+    (static-occurrence
+     "runner/static/occurrence.rkt"
+     ((require "../../lang/static-data.rkt"))
+     (provide (struct-out generated-site) (struct-out branch-fact)
+              index-branches tested-binding enable-guard! enter-arm
+              record-reference! confirmed-facts)
+     (a
+      address
+      and
+      andmap
+      application
+      application?
+      arm
+      arms
+      assumption
+      assumptions
+      b
+      binding
+      body
+      branch
+      branch-fact
+      branch-fact-assumption
+      branch-fact-binding
+      branch-fact-kind
+      branches
+      branches-arms
+      branches-guards
+      branches-sites
+      branches-uses
+      builtin
+      cadr
+      car
+      case
+      cdr
+      child
+      compatible?
+      cond
+      conditional
+      confirmed-facts
+      cons
+      data
+      define
+      define-values
+      definition
+      dep
+      dependency
+      else
+      empty
+      enable-guard!
+      enter-arm
+      entry
+      eq?
+      err
+      fact
+      facts
+      failed
+      filter
+      first
+      for
+      for/fold
+      for/hash
+      g
+      generated-site
+      guard
+      guard-assumption
+      guard-binding
+      guard-conditional
+      guard-no
+      guard-predicate
+      guard-test
+      guard-yes
+      guards
+      hash-has-key?
+      hash-ref
+      hash-remove!
+      hash-set
+      hash-set!
+      i
+      id
+      if
+      in-hash
+      in-list
+      in-naturals
+      index
+      index-branches
+      index-conditional!
+      init
+      is-err
+      is-list
+      is-nil
+      is-ok
+      item
+      kind
+      lambda
+      left
+      let
+      list
+      local
+      make-hash
+      make-hasheq
+      make-hasheqv
+      memq
+      negative
+      no
+      node
+      nonempty
+      not
+      not-list
+      ok
+      old
+      or
+      path
+      positive
+      positive?
+      predicate
+      previous
+      provide
+      quote
+      record-reference!
+      reference
+      require
+      reverse
+      right
+      root
+      second
+      site
+      sites
+      source-binding-id
+      source-binding-recursive?
+      source-binding-value
+      source-node-children
+      source-node-data
+      source-node-id
+      source-node-kind
+      source-view-bindings
+      source-view-expressions
+      struct
+      struct-out
+      tag?
+      test
+      tested-binding
+      unless
+      uses
+      values
+      view
+      visit
+      when
+      yes))
     (static-inference
      "runner/static/inference.rkt"
      ((require racket/list
@@ -1357,7 +1505,8 @@
                "substitution.rkt"
                "unification.rkt"
                "contracts.rkt"
-               "systems.rkt"))
+               "systems.rkt"
+               "occurrence.rkt"))
      (provide (struct-out judgment)
               (struct-out call-inputs)
               (struct-out binding-contract)
@@ -1545,7 +1694,16 @@
       generalize?
       hm-system
       system
-      type-system-generalize?))
+      type-system-generalize?
+      enable-guard!
+      enter-arm
+      facts
+      index
+      null?
+      record-reference!
+      scheme-variables
+      subject
+      tested-binding))
     (static-analysis
      "runner/static/analysis.rkt"
      ((require racket/list
@@ -1559,9 +1717,11 @@
                "contracts.rkt"
                "systems.rkt"
                "system-f.rkt"
-               "system-f-omega.rkt"))
+               "system-f-omega.rkt"
+               "occurrence.rkt"))
      (provide (struct-out definition-result) (struct-out analysis)
-              analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros)
+              analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros
+              analyze-occurrence-view)
      (<
       =
       _
@@ -1574,10 +1734,17 @@
       analysis-proof
       analyze
       analyze-f-view
+      analyze-occurrence-view
       analyze-view
       and
       append
       append-map
+      confirmed-facts
+      definition-result-binding
+      failed
+      index
+      index-branches
+      track?
       apply
       apply-scheme
       apply-type

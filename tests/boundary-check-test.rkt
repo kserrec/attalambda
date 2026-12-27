@@ -158,6 +158,7 @@
     (static-type-display "runner/static/type-display.rkt")
     (static-systems "runner/static/systems.rkt")
     (static-contracts "runner/static/contracts.rkt")
+    (static-occurrence "runner/static/occurrence.rkt")
     (static-inference "runner/static/inference.rkt")
     (static-analysis "runner/static/analysis.rkt")
     (static-coverage "runner/static/coverage.rkt")

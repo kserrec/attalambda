@@ -27,6 +27,7 @@
                     (static-system-f "system-f.rkt")
                     (static-system-f-library "system-f-library.rkt")
                     (static-contracts "contracts.rkt")
+                    (static-occurrence "occurrence.rkt")
                     (static-inference "inference.rkt")
                     (static-analysis "analysis.rkt")
                     (static-coverage "coverage.rkt")
