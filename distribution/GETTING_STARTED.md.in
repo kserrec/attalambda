@@ -3,8 +3,9 @@
 This guide covers the self-contained AttaLambda release archive and
 local builds for the target named above.
 Version 0.12.0 adds symbols, quotation, hygienic macros, modules and
-a fourth checker, System Fω. Check `BUILD-MANIFEST.txt` for the source
-commit and working tree status.
+a fourth checker, System Fω. This local candidate also includes
+[occurrence typing](#occurrence-typing). Check `BUILD-MANIFEST.txt` for
+the source commit and working tree status.
 Each archive contains the `attalambda` command, its private Racket CS 9.3 runtime,
 and five example programs. You do not need to install Racket, run `raco`, or
 register a package. To run an interpreter written in AttaLambda,
@@ -101,7 +102,8 @@ The checker reads one snapshot and reports coverage and signatures. It never
 executes the program, consumes its answers, performs program effects, or
 accesses shell history. Select a system with `--check=SYSTEM`. The default
 `hm` generalizes definitions. `simple` gives each definition one type.
-Both infer types after erasing annotations. The report says `Input: erased`
+The fifth checker, `occurrence`, starts from HM and uses facts from guards.
+All three infer types after erasing annotations. The report says `Input: erased`
 when it encounters live type syntax. Both `system-f` and `system-f-omega`
 check written types. System F reports a conflict on syntax requiring Fω.
 
@@ -120,7 +122,7 @@ Save this program as `identity.attl`.
 
 The first command checks the universal type `(forall (a) (-> a a))`.
 The second prints `7`. Change the call to `(print (identity 7))` and
-both explicit checkers report a missing type application. Both inference
+both explicit checkers report a missing type application. All three inference
 systems accept it and execution still prints `7`.
 
 | Check status | Meaning |
@@ -147,11 +149,10 @@ parameters and recursive self calls stay monomorphic. Lists and branch results
 have homogeneous static types. Variables marked `:data` exclude functions and
 Error from canonical container data; Error remains a separate type.
 
-This first version leaves `unwrap-ok` partial even behind `is-ok`, and `head`
-partial even on a visible nonempty List. It has no variant, nonempty, or numeric
-range refinements. Raw host protocols and unsupported data domains also remain
-unproved through aliases and callers. `div` returns Result(Rat), so division by
-zero is represented rather than a type conflict. Supported I/O wrappers retain
+Only `occurrence` can use a guard to prove the result of `unwrap-ok`, `head`
+or `tail`. A visible List literal alone leaves `head` partial. Numeric
+ranges, raw host protocols and unsupported data domains still leave gaps.
+Division by zero returns Err within Result(Rat). Supported I/O wrappers retain
 their Result shapes without performing effects during checking.
 
 FULL PASS relies on trusted built-in, recursive-lowering, and host/codec
@@ -163,6 +164,118 @@ runtime tags or guards and is not a formal-verification claim.
 Running afterward is a separate invocation that reads the file again. A check
 applies to the captured snapshot, not subsequent edits; checking and running
 are not an atomic operation.
+
+## Occurrence typing
+
+A test can tell us something about a variable in just one branch.
+Select `--check=occurrence` to use that information. It starts from
+Hindley–Milner (HM) inference and needs no annotations. The program
+runs the same way after any verdict. Use this guide with the command
+built from this checkout. The public 0.12.0 download has the original
+four checkers and rejects the new flag with status 64.
+
+### What makes it safe to take the head?
+
+Save this as `sum.attl`.
+
+```lisp
+#lang attalambda
+(rec sum xs =
+  (if (is-nil xs)
+      0
+      (add (head xs) (sum (tail xs)))))
+(print (sum (list 1 2 3)))
+```
+
+Run these commands separately. The first exits 2 because HM cannot
+prove that the List has a head or a tail.
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=hm sum.attl
+@EXECUTABLE@ --check=occurrence sum.attl
+@EXECUTABLE@ sum.attl
+```
+
+The second check passes. Read the two lines under `Evidence:`. Both
+uses on line 5 depend on the false arm of `is-nil` on line 3. The same
+`xs` must be nonempty there. The recursive call tests its own input
+again. The last command prints `6`.
+
+Change `(head xs)` to `(head (tail xs))`. For a one-element List, the
+tail exists but is empty. Both calls to `tail` still check. The new
+`head` stays unproved and the run prints an empty-List Error. A guard
+about one binding cannot prove a fact about a different expression.
+
+### Does the division have an answer?
+
+Save this as `ratio.attl`.
+
+```lisp
+#lang attalambda
+(def ratio r =
+  (if (is-ok r) (unwrap-ok r) 0))
+(print (ratio (div 6 2)))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=occurrence ratio.attl
+@EXECUTABLE@ ratio.attl
+```
+
+This prints `3`. Change the divisor to `0`. Division returns Err, so
+the program skips the unwrap and prints `0`. Both versions pass. Now
+replace `is-ok` with `is-err`, keeping the zero divisor. The unwrap
+runs on Err and produces a wrong-variant Error. The other arm still
+returns a number. The checker can prove the two results disagree.
+
+### Which inputs can this function handle?
+
+Save this as `process.attl`.
+
+```lisp
+#lang attalambda
+(def process x =
+  (if (is-list x)
+      (len x)
+      (mult x 2)))
+(print (process 5))
+(print (process (list 1 2 3)))
+```
+
+```@COMMAND_LANGUAGE@
+@EXECUTABLE@ --check=occurrence process.attl
+@EXECUTABLE@ process.attl
+```
+
+HM needs one input type for `x`. Occurrence checking can infer two
+here. The true arm uses `len`, which requires a List. The false arm
+uses `mult`, which requires a Rat. Both return Rat. Each direct call
+must now supply a homogeneous List of supported data or a Rat. The
+two prints write `10` and `3` with no separator.
+
+Replace both print lines with `(print (process TRUE))`. The call
+fails the check and running it prints an argument Error. A false
+`is-list` by itself cannot tell a number from a Boolean. The requirement
+for a number came from the multiplication.
+
+### Compare the five judgments
+
+Put any column name after `--check=` before the filename. The table
+uses the files above. Pass means FULL PASS, partial means an obligation
+is open, and fail means a conflict was proved.
+
+| Program | `simple` | `hm` | `system-f` | `system-f-omega` | `occurrence` |
+| --- | --- | --- | --- | --- | --- |
+| Sum | Partial | Partial | Partial | Partial | Pass |
+| Head of the tail | Partial | Partial | Partial | Partial | Partial |
+| Ratio with divisor 2 or 0 | Partial | Partial | Partial | Partial | Pass |
+| Ratio with the wrong guard | Partial | Partial | Partial | Partial | Fail |
+| Process a Rat and a List | Fail | Fail | Partial | Partial | Pass |
+| Process a Boolean | Fail | Fail | Partial | Partial | Fail |
+
+Simple and HM retain the general possibility of Error at each access.
+System F and Fω also need explicit types in these examples. A check
+that proves more can uncover a conflict as well as justify a call.
 
 ## System F and System Fω
 
@@ -254,16 +367,16 @@ with `(some (is-nil xs))` in the caller. The checker points to `change`.
 Choosing `List` requires the callback to return `(List Bool)`. The
 edited function returns `(Option Bool)` and execution prints `SOME(FALSE)`.
 
-| Program | `simple` | `hm` | `system-f` | `system-f-omega` |
-| --- | --- | --- | --- | --- |
-| `at-seven.attl` | Fail | Pass | Pass | Pass |
-| `seven.attl` with `List` | Pass | Pass | Fail | Pass |
-| `seven.attl` with `(List Rat)` | Pass | Pass | Fail | Fail |
-| Original client and library | Pass | Pass | Fail | Pass |
-| Edited client and library | Pass | Pass | Fail | Fail |
+| Program | `simple` | `hm` | `system-f` | `system-f-omega` | `occurrence` |
+| --- | --- | --- | --- | --- | --- |
+| `at-seven.attl` | Fail | Pass | Pass | Pass | Pass |
+| `seven.attl` with `List` | Pass | Pass | Fail | Pass | Pass |
+| `seven.attl` with `(List Rat)` | Pass | Pass | Fail | Fail | Pass |
+| Original client and library | Pass | Pass | Fail | Pass | Pass |
+| Edited client and library | Pass | Pass | Fail | Fail | Pass |
 
-`simple` needs one result type for both calls to `at-seven`. HM can
-generalize it. Both inference systems erase the type argument and the
+`simple` needs one result type for both calls to `at-seven`. HM and
+occurrence can generalize it. All three inference systems erase the type argument and the
 callback annotation, so they allow the change of container. System F
 can check an explicitly List-specific callback. Fω lets the caller
 choose which constructor the callback must preserve.
@@ -361,12 +474,12 @@ in a nested List. The String `"x"` keeps its original value.
 [SYMBOL("add"), SYMBOL("y"), [SYMBOL("mult"), SYMBOL("y"), 2], "x", []]
 ```
 
-Try `--check=simple`, `--check=hm`, `--check=system-f` and
-`--check=system-f-omega` before the filename. All four report a
+Try `--check=simple`, `--check=hm`, `--check=system-f`,
+`--check=system-f-omega` and `--check=occurrence` before the filename. All five report a
 conflict and exit 1. Each List needs a single
 element type. The inner List alone contains symbols and a number. The
-predicates guide execution, but the checkers cannot use them to narrow
-the type of `node`. The following version passes all four and prints
+two-input rule does not apply to this recursive definition. The
+following version passes all five and prints
 `[SYMBOL("y"), SYMBOL("z")]`.
 
 ```lisp
@@ -415,10 +528,11 @@ Predict the result before running these commands.
 @EXECUTABLE@ --check=hm if-zero.attl
 @EXECUTABLE@ --check=system-f if-zero.attl
 @EXECUTABLE@ --check=system-f-omega if-zero.attl
+@EXECUTABLE@ --check=occurrence if-zero.attl
 @EXECUTABLE@ if-zero.attl
 ```
 
-All four checks pass. The program prints `7`. The macro's `tmp` holds
+All five checks pass. The program prints `7`. The macro's `tmp` holds
 the test value `0`. The caller's `tmp` still means `7`, and the macro
 uses the original `zero?` even though the caller redefines it. This
 protection against accidental capture is called **hygiene**.
@@ -432,7 +546,7 @@ A caller can also supply a name to bind. Save this as `bind-one.attl`.
 (print (let ((x 20)) (bind-one (x (add x 1)) (add x 2))))
 ```
 
-All four checks pass. Running this file prints `23`. The initializer
+All five checks pass. Running this file prints `23`. The initializer
 adds 1 to the outer `x`, giving 21. The body adds 2 to the new `x`.
 At the prompt, `:load "bind-one.attl"` runs the file and makes
 `bind-one` available for further calls.
@@ -466,11 +580,11 @@ Here is a case where checking and execution tell you different things.
 (print (guard 7 (add TRUE 1)))
 ```
 
-This prints `7`. All four checkers still examine the skipped branch.
+This prints `7`. All five checkers still examine the skipped branch.
 They report a conflict at `4:21`, the `TRUE` supplied to `add`. The
 report also shows the call, definition and selected rule. Replacing
 the rule with `((_ x _) x)` discards the second argument entirely.
-All four checks then pass.
+All five checks then pass.
 
 A unit can have at most 64 active calls, 1,048,576 units of expansion
 work and 65,536 emitted syntax nodes. A rule that calls itself forever
@@ -552,6 +666,7 @@ to the executable if necessary.
 @EXECUTABLE@ --check=simple --program main.attl left.attl right.attl numbers.attl
 @EXECUTABLE@ --check=system-f --program main.attl left.attl right.attl numbers.attl
 @EXECUTABLE@ --check=system-f-omega --program main.attl left.attl right.attl numbers.attl
+@EXECUTABLE@ --check=occurrence --program main.attl left.attl right.attl numbers.attl
 ```
 
 Execution prints `[7, 8]`. Each checker gives a full pass. Read the
@@ -716,17 +831,17 @@ its value would keep evaluating the same application.
 
 Run each command separately. The first reports FAIL (status 1), the
 second PARTIAL (status 2). These are expected results. You can put
-any of the four check flags before `--program`.
+any of the five system selectors before `--program`.
 
-| Entry | Simple | HM or default | System F | System Fω |
-| --- | --- | --- | --- | --- |
-| `lambda-demo.attl` | FAIL | FAIL | FAIL | FAIL |
-| `lambda-check.attl` | FAIL | FAIL | PARTIAL | PARTIAL |
+| Entry | Simple | HM or default | System F | System Fω | Occurrence |
+| --- | --- | --- | --- | --- | --- |
+| `lambda-demo.attl` | FAIL | FAIL | FAIL | FAIL | FAIL |
+| `lambda-check.attl` | FAIL | FAIL | PARTIAL | PARTIAL | FAIL |
 
 Checking covers the AttaLambda files, including their libraries.
 It never runs the programs, reads the utility's input or assigns a
 type to a term being interpreted. For instance, the demo's quoted
-List mixes a Symbol and a List where all four checkers require
+List mixes a Symbol and a List where all five checkers require
 one element type. In the utility, the inference systems find
 conflicts such as returning a Symbol for success and a List for a
 diagnosis. The explicit systems lack parameter types and type

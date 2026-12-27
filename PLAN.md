@@ -16,7 +16,9 @@ It can [infer two inputs](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded
 for a definition like `process` and [check direct calls](#phase-ot6--check-callers-against-the-inferred-inputs).
 [OT7](#phase-ot7--explain-and-expose-the-fifth-check) added explanations
 to reports and a fifth row to the comparison tool.
-[OT8](#phase-ot8--review-the-guarantees-and-prepare-the-candidate) is next.
+[OT8](#phase-ot8--review-the-guarantees-and-prepare-the-candidate) compares
+[all five checkers](docs/static-checking-corpus.md#occurrence-typing-from-source)
+with execution. [OT9](#phase-ot9--verify-a-clean-candidate) is next.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -435,18 +437,44 @@ Packaged command verification remains in OT9.
 
 ### Phase OT8 — Review the guarantees and prepare the candidate
 
-- [ ] 1. Independently review every rule that turns a gap into a proof.
-  Enumerate small Lists, both Result variants and supported input tags.
-  Compare predicted shapes with observed values in isolated runtime
-  tests. Check erased terms, lazy demand, sharing, effect counts, purity
-  and boundaries. Record counterexamples as regressions before closing.
-  Compare coverage for the full corpus. Explain every new verdict at
-  the source and require identical results in the original modes.
-- [ ] 2. Write the five-way comparison in the candidate documentation.
-  Walk through the sum, ratio, `process` and their failures. Update the
-  reference, contracts, corpus, architecture and offline guide under
-  [candidate preparation](#candidate-preparation). Verify every example
-  and keep released 0.12.0 instructions accurate.
+- [x] 1. Reviewed guard recognition, evidence lifetime, recursive
+  assumptions, shared constraints, case selection and coverage against
+  the specification. [Independent runtime tests](tests/static-occurrence-runtime-test.rkt)
+  covered every List of zeros and ones through length three, Ok and Err,
+  both guard directions and all eleven data tags. Ten functions accepted
+  a List and one other tag. All 90 mismatched calls failed checking.
+  Checked effect counts, lazy demand, sharing and the exact Error origins.
+  A [renamed macro, hand expansion and typed variant](tests/learn-test.rkt)
+  gave identical erased terms, one proved copy and one gap. All printed
+  `4`. No counterexample surfaced. The structural checks passed.
+- [x] 2. Added the [five-way comparison](docs/static-checking-corpus.md#occurrence-typing-from-source)
+  and walked through the sum, ratio, `process` and their failures in
+  the [offline guide](distribution/GETTING_STARTED.md.in). Updated the
+  reference, contracts, architecture and acceptance evidence. Kept the
+  0.12.0 instructions separate. The [installation tests](tooling/test-linux-distribution.sh)
+  now read both tables of verdicts from the guide. Verified the examples
+  and edits against the source command, including the linked programs.
+
+Across [72 programs](docs/design/occurrence-examples.md), all 504 command
+comparisons matched the expected output and exit status. These covered
+the four released checks, occurrence, default HM and unchecked execution.
+A fresh source installation reproduced all 72 occurrence reports.
+Occurrence gave 35 full passes, 24 partial checks and 13 failures.
+It checked more expressions than HM in 48 programs, the same number
+in 23 and fewer in one. In [`recUse`](docs/design/occurrence-examples.md#recuseattl)
+the checker withdrew evidence that depended on a failed recursive
+assumption. Coverage fell from 10/16 to 7/16.
+
+All 23 focused runtime, learning and effect tests and 239 distribution
+tests passed. A separate probe generated 672 combinations of branches
+and nested guards. Every report rendered. Each analysis shared HM's
+source view and counted the same total number of definitions and
+expressions. No production code changed.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 148 files
+with 28,014 Racket tests and 51 terminal tests in 43m24s. Purity passed
+over 41 production files. The boundary check passed. OT9 will verify
+the clean Linux archive before and after relocation.
 
 ### Phase OT9 — Verify a clean candidate
 

@@ -1,5 +1,90 @@
 # Optional static checking: measured example corpus
 
+## Occurrence typing from source
+
+The [occurrence typing branch](../PLAN.md#phase-ot8--review-the-guarantees-and-prepare-the-candidate)
+adds a fifth optional checker. Measurements used `92b785d` on corrected
+Racket CS 9.3. The public 0.12.0 command has the original four checkers.
+The same file runs after any verdict. Each row below uses the program
+as written, without supplying any extra types to the explicit systems.
+
+| Program | Simple | HM | System F | System Fω | Occurrence | Run |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Sum](design/occurrence-examples.md#sumattl) | Partial | Partial | Partial | Partial | Pass | `6` |
+| Sum taking the head of the tail | Partial | Partial | Partial | Partial | Partial | Empty List Error |
+| [Ratio](design/occurrence-examples.md#divattl) | Partial | Partial | Partial | Partial | Pass | `3` |
+| [Wrong Result guard](design/occurrence-examples.md#failresultattl) | Partial | Partial | Partial | Partial | Fail | Wrong variant Error |
+| [Process a Rat and a List](design/occurrence-examples.md#processattl) | Fail | Fail | Partial | Partial | Pass | `103` |
+| [Process a Boolean](design/occurrence-examples.md#otherattl) | Fail | Fail | Partial | Partial | Fail | Argument Error |
+
+**Sum.** On line 3, `is-nil` tests the binding used by both `head` and
+`tail` on line 5. Only the false arm reaches them. Replacing `(head xs)`
+with `(head (tail xs))` changes the operand. The last nonempty List has
+an empty tail. Both calls to `tail` are proved, while the outer `head`
+at 5:12 keeps a gap. The edited file has 17 of 26 expressions checked.
+
+**Ratio.** The Ok arm extracts a Rat. The Err arm returns zero, so
+changing the divisor to zero also passes and prints `0`. If the guard
+instead selects Err for `unwrap-ok`, that call produces Error. The
+other arm has type Rat. Proving what the call returns reveals a conflict.
+
+**Process.** HM reports incompatible demands on `x` at `mult`. The
+occurrence checker infers two possible inputs from `len` at 4:11 and
+`mult` at 5:12. It checks the whole argument at each call. Replacing
+both prints with `(print (process TRUE))` moves the conflict to 6:16.
+The definition still checks. A Boolean fits neither input.
+
+System F and Fω leave obligations open for missing explicit types in
+these programs. A full pass in one column says nothing about termination.
+
+### All 72 comparisons
+
+The [source files, counts and evidence](design/occurrence-examples.md)
+cover branch checks, direct calls, conflicting inputs, partial contracts,
+macros, erasure, sharing and a linked program. The counts below sum the
+reports. A copied source expression counts once and needs every live
+copy proved. The explicit systems retain type abstractions and applications
+that the inference systems erase.
+
+| Checker | Full pass | Partial | Fail | Definitions checked | Expressions checked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 6 | 36 | 30 | 10/78 | 841/1,283 |
+| HM | 6 | 36 | 30 | 10/78 | 841/1,283 |
+| System F | 2 | 66 | 4 | 0/78 | 316/1,287 |
+| System Fω | 3 | 66 | 3 | 1/78 | 321/1,287 |
+| Occurrence | 35 | 24 | 13 | 50/78 | 1,083/1,283 |
+
+Compared with HM, 15 partial programs and 14 failing programs now pass.
+Seven failures become partial because a valid two-input definition still
+has a caller or use the checker cannot justify. Four partial programs
+now fail. Three expose incompatible arm results. In the fourth,
+[`recUse`](design/occurrence-examples.md#recuseattl), the recursive call
+must return a List for the guard to work, yet the body returns Rat.
+The checker withdraws evidence that depended on this assumption.
+That is the only decrease in expression coverage, from 10/16 to 7/16.
+Coverage increased in 48 files and stayed level in 23.
+
+### The five original example files
+
+The released selectors kept their measured verdicts and counts. A fresh
+local installation produced these results for `--check=occurrence`.
+The examples were checked without running them.
+
+| File | Verdict | Definitions | Expressions | Gaps | Conflicts |
+| --- | --- | --- | --- | ---: | ---: |
+| [file-round-trip.attl](../examples/file-round-trip.attl) | Fail | 2/2 | 28/32 | 0 | 1 |
+| [foundations.attl](../examples/foundations.attl) | Partial | 1/1 | 126/138 | 3 | 0 |
+| [hello.attl](../examples/hello.attl) | Full pass | 0/0 | 3/3 | 0 | 0 |
+| [http-server.attl](../examples/http-server.attl) | Partial | 3/5 | 134/199 | 9 | 0 |
+| [stdout.attl](../examples/stdout.attl) | Full pass | 0/0 | 3/3 | 0 | 0 |
+
+Only the file round trip changes verdict. The guard at 11:13 proves
+`unwrap-ok` at 12:38. Now the inner conditional must join the
+`(Result Unit)` from `stdout` with `read-result` at 13:12, whose
+declared result is `(Result (List Byte))`. Even in the Err arm the
+binding retains that type. The checker cannot equate Unit with a
+List of bytes. The runtime still propagates the original Err.
+
 ## System Fω from source
 
 On `milestone-system-f-omega`, checking each of the same five files

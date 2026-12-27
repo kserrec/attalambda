@@ -3,10 +3,11 @@
 AttaLambda is a programming language for learning type theory by writing
 and running programs. You can [compare type systems](#compare-two-programs)
 on the same source, then change how you write a function and see which
-rules explain a different result. Choose `simple`, `hm`,
-[System F](#try-system-f-from-source) or [System Fω](#try-system-fω-from-source).
+rules explain a different result. The 0.12.0 download offers `simple`,
+`hm`, [System F](#try-system-f-from-source) and [System Fω](#try-system-fω-from-source).
+This branch adds [occurrence typing](#what-does-a-guard-prove).
 The [guided lessons](https://attalambda.com/learn) start with one function call.
-From this checkout, [compare all four checks](#inspect-a-program-without-running-it)
+From this checkout, [compare all five checks](#inspect-a-program-without-running-it)
 and follow a macro call into its expansion.
 
 Our goal is to grow AttaLambda into a **full-fledged, general-purpose Lisp**.
@@ -85,7 +86,7 @@ Authenticode signing are not distributed.
 
 ## Optional static checking
 
-From the extracted archive, check a program without running it. The first
+From the extracted 0.12.0 archive, check a program without running it. The first
 command uses the default Hindley–Milner checker (`hm`). The other commands select simple types, System F and System Fω.
 
 ```sh
@@ -117,20 +118,52 @@ The [distribution ledger](docs/design/standalone-distribution.md#public-release-
 
 ### Inspect a program without running it
 
-The [learning tool](docs/design/learning-tools.md) is available from
-the `milestone-learning-tools` checkout with corrected Racket CS 9.3.
-Use this branch for the source setup below in place of the release
-tag. The 0.12.0 download contains the four individual checkers.
+Use the [source setup](#run-it-from-source) with the
+`milestone-occurrence-typing` branch for the five-way
+[learning tool](docs/design/learning-tools.md). It reads the file once.
 
 ```sh
 racket tooling/learn.rkt --at 3 0 examples/hello.attl
 ```
 
-All four checkers report a full pass. The tool shows the type of the
+All five checkers report a full pass. The tool shows the type of the
 call on line 3, column 0. The greeting appears in the displayed code.
 The call never writes it. Leave out `--at 3 0` to inspect the full file.
 Try [the same computation with two different type arguments](docs/design/learning-tools.md#one-function-applied-to-itself)
 or [trace an error through a macro](docs/design/learning-tools.md#one-call-two-bindings-with-the-same-spelling).
+
+### What does a guard prove?
+
+Save this as `sum.attl`. Could `head` ever receive an empty List here?
+
+```lisp
+#lang attalambda
+(rec sum xs =
+  (if (is-nil xs)
+      0
+      (add (head xs) (sum (tail xs)))))
+(print (sum (list 1 2 3)))
+```
+
+On the occurrence typing branch, run these commands separately.
+
+```sh
+racket tooling/learn.rkt --at 5 12 sum.attl
+racket runner/attalambda.rkt --check=occurrence sum.attl
+racket runner/attalambda.rkt sum.attl
+```
+
+The program prints `6`. Simple and HM leave both accesses unproved.
+System F and Fω also need explicit types. The fifth checker sees that
+the only way to reach line 5 is for `(is-nil xs)` to return false.
+That proves **this** `xs` is nonempty. The recursive call tests its
+own input again. The whole file passes.
+
+Try `(head (tail xs))` in place of `(head xs)`. The tail of a
+one-element List is empty. The new `head` stays unproved, and this
+run produces an Error. [Compare the five judgments](docs/static-checking-corpus.md#occurrence-typing-from-source)
+for this sum, division that can fail, and a function accepting either
+a List or a number. All five checks are optional.
 
 ### Compare two programs
 
@@ -223,6 +256,9 @@ promise and editor sources in that installation. It preserves shared
 lazy values after Ctrl+C and corrects source display, history and redraw.
 Never apply it to a personal or system runtime. The install command
 registers the checkout in the isolated environment's package registry.
+
+These commands reproduce the release. For the fifth checker and learning
+tool, replace `v0.12.0` with `milestone-occurrence-typing` in the clone command.
 
 ```sh
 git clone --branch v0.12.0 https://github.com/kserrec/attalambda.git
@@ -320,15 +356,16 @@ Running the edited file prints `SOME(FALSE)`.
 
 To try any column below, put its name after `--check=` in the checking
 command. For example, `--check=simple` selects the first column.
+The last column requires the occurrence typing branch.
 
-| Program | `simple` | `hm` | `system-f` | `system-f-omega` |
-| --- | --- | --- | --- | --- |
-| `at-seven.attl` | Fail | Pass | Pass | Pass |
-| `transform.attl` | Pass | Pass | Fail | Pass |
-| Edited `transform.attl` | Pass | Pass | Fail | Fail |
+| Program | `simple` | `hm` | `system-f` | `system-f-omega` | `occurrence` |
+| --- | --- | --- | --- | --- | --- |
+| `at-seven.attl` | Fail | Pass | Pass | Pass | Pass |
+| `transform.attl` | Pass | Pass | Fail | Pass | Pass |
+| Edited `transform.attl` | Pass | Pass | Fail | Fail | Pass |
 
 After erasure, `simple` needs one result type for both uses of
-`at-seven`. HM can generalize it. Both inference systems accept the
+`at-seven`. HM and occurrence can generalize it. All three inference systems accept the
 edited callback because the erased code lets the input and output
 types vary independently. System F rejects the constructor binder in
 both versions. It can [check a fixed List version](docs/design/system-f-omega.md#where-the-extra-power-matters).
@@ -465,11 +502,11 @@ Even `closed` is a variable when supplied as input.
 
 The interpreter checks the entire term before evaluating it on demand.
 A closed term can still loop. Try [other terms at the prompt](docs/design/practical-lisp.md#run-the-interpreter)
-and [compare the four type reports](docs/design/practical-lisp.md#checking-the-interpreter).
+and [compare the four released type reports](docs/design/practical-lisp.md#checking-the-interpreter).
 Adding `--check` before `--program` checks the AttaLambda files and
 leaves input unread. The type checkers see the quoted terms as data.
-For example, all four reject the mixed Lists in the demo, which
-still runs without a checker.
+All five reject the mixed Lists in the demo, which still runs without
+a checker. Occurrence agrees with HM on the scope checker too.
 
 ## What makes AttaLambda unusual?
 
@@ -533,6 +570,8 @@ particular, `file-round-trip.attl` creates or replaces
 
 Version 0.12.0 adds Lisp data, macros, modules and
 [higher kinds](#try-system-fω-from-source).
+[Occurrence typing](docs/design/occurrence-typing.md) is available
+from source on `milestone-occurrence-typing` and is unreleased.
 The default checker, runtime tags and pure lambda calculus remain in place.
 The language also supports `list-case`, interactive use, file execution,
 pure value renderers and generic `print` through the stdout boundary. See

@@ -52,9 +52,12 @@ attalambda --check=system-f-omega FILE.attl
 ```
 
 The [fourth checker](#system-f-omega) extends System F with type operators.
+The `milestone-occurrence-typing` checkout adds
+[`--check=occurrence`](#occurrence-typing) for files and closed programs.
+The released 0.12.0 command rejects this selector with status 64.
 An unknown system is command misuse (status 64). The `System:` line
 follows the scope and any module list. When type syntax is present,
-the two inference systems add `Input: erased` after that line. All existing
+the inference systems add `Input: erased` after that line. All existing
 source-path, lowercase-extension, UTF-8, declaration, reader, binding, symlink,
 and dotenv restrictions remain in force. Checking reads one validated snapshot,
 expands it through the real language frontend, and checks types without
@@ -99,7 +102,7 @@ The signatures are `identity : forall a. a -> a`,
 their surrounding environment. Lambda parameters and a recursive definition's
 self assumption remain monomorphic. Ordinary finite-typed `rec` works, even
 when it diverges; raw self-application can require unsupported recursive types.
-Higher-rank types, polymorphic recursion, unions, and refinements are outside the inference systems.
+HM does not infer higher-rank types, polymorphic recursion, unions or refinements.
 
 Static base types are Rat, Bool, String, Char, Byte, Unit and Error.
 The source language also includes `(Symbol)`. Containers
@@ -120,8 +123,8 @@ its computational failure is represented. The supported I/O contracts are
 performed during checking. `unwrap-err` has Error result type; deliberate Error
 values are compatible with a full pass where their consumers accept them.
 
-`unwrap-ok` remains partial even after `is-ok`, and `head` remains partial even
-on a visibly nonempty list: this version does not refine variants or emptiness.
+In the four released modes, `unwrap-ok` remains partial even after `is-ok`.
+A visibly nonempty List alone leaves `head` partial in every mode.
 Range/integrality-dependent operations and raw `host` similarly retain explicit
 gaps. A possible Error return cannot become a verified success signature through
 an alias, callback, partial application, nested function, or caller. Restricted
@@ -147,6 +150,60 @@ relative to trusted built-in contracts, recursive lowering, and host/codec
 contracts. Function types describe input preconditions and normal result shape.
 Coverage is neither a probability of correctness nor test coverage; no formal
 verification theorem is claimed. Runtime tags and strict checks are retained.
+
+### Occurrence typing
+
+On the occurrence typing branch, select this checker explicitly.
+Use the [sum example](../README.md#what-does-a-guard-prove) or the
+[two-file example](design/occurrence-examples.md#clientattl).
+
+```sh
+racket runner/attalambda.rkt --check=occurrence sum.attl
+racket runner/attalambda.rkt --check=occurrence --program client.attl choices.attl
+```
+
+The command starts from HM on the expanded program after type erasure.
+It keeps the same coverage totals, default selector and exit statuses.
+There is no new source syntax or shell command. Two rules matter.
+
+**What did the condition establish?** In a fully applied built-in `if`,
+the checker can use a direct, checked test of one binding. The following
+results apply to direct calls on that binding within the indicated arm.
+
+| Test | True arm | False arm |
+| --- | --- | --- |
+| `(is-nil xs)` | `(head xs)` and `(tail xs)` produce Error | The head has the element type and the tail has the List type |
+| `(is-ok r)` | `(unwrap-ok r)` has the success type | `(unwrap-ok r)` produces Error |
+| `(is-err r)` | `(unwrap-ok r)` produces Error | `(unwrap-ok r)` has the success type |
+
+The proof applies to one call. A closure may retain a tested binding.
+A shadowing parameter, alias, independently instantiated variable or
+fresh read needs its own proof. Curried applications, `cond` and macros
+qualify when they expand to the same structure. Both arms must still
+check and agree on a result. A contradictory path loses its refinements.
+It still contributes constraints and diagnostics.
+
+**Which arguments may a caller supply?** A nonrecursive `def` or `let`
+can bind a unary function whose body starts with `(if (is-list x) … …)`
+on its own parameter. The checker can infer two inputs when the true arm
+requires a List and the false arm requires a disjoint supported data type.
+For [`process`](design/occurrence-examples.md#processattl), `len` needs a
+List and `mult` needs a Rat. The false test alone never implies Rat.
+An `is-list` test also says nothing about emptiness.
+
+Captures keep one type across both arms. The results must agree. With
+no disjoint pair, ordinary HM constraints apply. Reversing the pair
+is a conflict. At a direct call, the argument must match an entire
+input, including its element types. A known incompatible data type
+fails. An unresolved tag, a value outside the data domain or a higher-order
+use of the function leaves a gap. A renamed import keeps the same binding.
+There are no user-written unions or general subtyping rules.
+
+In a report, `Evidence:` connects each proved use to the test, branch
+and, for a two-input call, the expression that imposed the requirement.
+Expansion numbers distinguish macro calls. Occurrence numbers distinguish
+copies within a call. See the [report examples](design/occurrence-typing.md#running-and-reporting-a-check)
+and the [five-way comparison](static-checking-corpus.md#occurrence-typing-from-source).
 
 <a id="system-f-on-the-development-branch"></a>
 
@@ -186,7 +243,7 @@ Files and REPL entries erase types before execution. Only shape errors,
 such as an arrow missing its result type, invalidate syntax in all modes.
 `hm` and `simple` check the erasure and add `Input: erased` to the report
 when type syntax was present. They never certify written types.
-See [one file under three of the four systems](../README.md#try-system-f-from-source).
+See [one file under three released systems](../README.md#try-system-f-from-source).
 
 ### System F Omega
 
@@ -237,8 +294,8 @@ source in every mode. System F reports a conflict on live Fω syntax,
 including an explicit kind `((: a *))`. Use `(a)` in shared code.
 
 Both explicit systems count each term `type-lambda` and `type-apply`
-once. Type expressions and kinds add no term counts. The two inference
-systems check the erasure. See the [same four checks on a callback](../README.md#keep-the-same-container).
+once. Type expressions and kinds add no term counts. The inference
+systems check the erasure. See the [five checks on a callback](../README.md#keep-the-same-container).
 
 ### Type systems
 
@@ -251,7 +308,7 @@ a library of polymorphic constants:
 - User definitions and source `let` bindings are monomorphic. Every reference
   to a definition shares the same type variables, so the whole file must agree
   on one type for it.
-- Built-in contracts keep their audited polymorphic types under both inference systems
+- Built-in contracts keep their audited polymorphic types under all three inference systems
   and are instantiated fresh at each reference; `NIL` can still be `List(Rat)`
   in one place and `List(String)` in another.
 - One solution state is shared across the file: definitions are checked first,
@@ -268,7 +325,7 @@ a library of polymorphic constants:
 
 Lambda parameters and a recursive definition's self assumption were already
 monomorphic under `hm`. Verdicts, counts, and statuses are computed the same
-way under both inference systems. Both retain library polymorphism.
+way under simple, HM and occurrence. All retain library polymorphism.
 Consider the following program.
 
 ```racket
@@ -310,9 +367,9 @@ e3.attl:4:10 [TYPE_CONFLICT]
 ```
 
 `(rec sum xs = (list-case xs (lambda (h t) (add h (sum t))) 0))` is `FULL PASS`
-with `sum : List(Rat) -> Rat` under both inference systems, while the `head`/`tail`
-formulation stays `PARTIAL` under both: `list-case` represents the empty case,
-`head` does not.
+with `sum : List(Rat) -> Rat` under all three inference systems.
+Simple and HM leave the guarded `head`/`tail` formulation partial.
+Occurrence proves both accesses in the nonempty arm.
 
 You may explicitly check and then run using two invocations:
 
@@ -505,7 +562,7 @@ A quoted call is a proper List, so `(len '(stdout "quiet"))` returns
 
 This prints `[1, 2, 3, 4]`. It runs like
 `(print (cons 1 (cons n (append (list 3 4) NIL))))`. The template
-passes all four checks. The hand-written `NIL` needs
+passes all five checks. The hand-written `NIL` needs
 `(type-apply NIL Rat)` for a full pass in either explicit system. A splice always uses
 `append`, even in the last position. A non-List such as `1` there
 fails all checks and produces an `append` Error if run.

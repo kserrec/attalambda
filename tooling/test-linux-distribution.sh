@@ -574,8 +574,9 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     # The two explicit checkers agree on the shared System F fragment.
     f = "--check=system-f"
     omega = "--check=system-f-omega"
-    inference = ("--check=simple", "--check=hm")
-    systems = (*inference, f, omega)
+    occurrence = "--check=occurrence"
+    inference = ("--check=simple", "--check=hm", occurrence)
+    systems = ("--check=simple", "--check=hm", f, omega, occurrence)
     poly = '(def identity = (type-lambda (a) (lambda ((: x a)) x)))\n'
     both = ('(def use-both (: f (forall (a) (-> a a))) = '
             '(if ((type-apply f Bool) TRUE) ((type-apply f Rat) 1) 0))\n')
@@ -608,6 +609,47 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
             (work / name).write_text(block, encoding="utf-8")
         return blocks
 
+    def verdicts(section):
+        rows = [[cell.strip() for cell in line.strip("|").split("|")]
+                for line in section.splitlines() if line.startswith("| ")]
+        assert rows[0] == ["Program", *["`" + flag.split("=")[1] + "`" for flag in systems]]
+        codes = {"Pass": 0, "Fail": 1, "Partial": 2}
+        return [tuple(codes[cell] for cell in row[1:]) for row in rows[2:]]
+
+    # Check the three guarded programs and their edits from this guide.
+    guard_files = ["sum.attl", "ratio.attl", "process.attl"]
+    guards = guide_section("Occurrence typing")
+    total, ratio, process = write_examples(guards, guard_files)
+    sum_ok, sum_gap, ratio_ok, ratio_bad, process_ok, process_bad = verdicts(guards)
+
+    def guarded(path, text, statuses, output, evidence):
+        (work / path).write_text(text, encoding="utf-8")
+        reports = {flag: check_file(path, status, flag=flag).stdout
+                   for flag, status in zip(systems, statuses, strict=True)}
+        assert check_file(path, statuses[1]).stdout == reports["--check=hm"]
+        assert evidence in reports[occurrence], reports[occurrence]
+        assert b"\nEvidence:\n" not in reports["--check=hm"]
+        result = invoke([path], 0)
+        assert (result.stdout, result.stderr) == (output, b""), result
+
+    guarded("sum.attl", total, sum_ok, b"6",
+            b"head uses nonempty xs from is-nil false at sum.attl:3:7")
+    guarded("sum.attl", total.replace("(head xs)", "(head (tail xs))"), sum_gap,
+            b"ERROR(EMPTY-LIST\n  -> head(result)\n  -> add(arg1 expected RAT)"
+            b"\n  -> add(arg2 expected RAT)\n  -> add(arg2 expected RAT))",
+            b"sum.attl:5:12 [UNREPRESENTED_ERROR_ALTERNATIVE]")
+    zero = ratio.replace("(div 6 2)", "(div 6 0)")
+    for text, output in ((ratio, b"3"), (zero, b"0")):
+        guarded("ratio.attl", text, ratio_ok, output, b"unwrap-ok uses Ok r from is-ok true")
+    guarded("ratio.attl", zero.replace("is-ok", "is-err"), ratio_bad,
+            b"ERROR(WRONG-RESULT-VARIANT\n  -> unwrap-ok(result))", b"unwrap-ok uses Err r from is-err true")
+    guarded("process.attl", process, process_ok, b"103",
+            b"process accepts (List a) or Rat and returns Rat for every data type a.")
+    guarded("process.attl", process.split("(print", 1)[0] + "(print (process TRUE))\n",
+            process_bad, b"ERROR(mult(arg1 expected RAT got BOOL))",
+            b"process.attl:6:16 [TYPE_CONFLICT]")
+    print("packaged_occurrence=passed")
+
     # Check each row of the guide's comparison table, then run without a checker.
     def compare(arguments, statuses, output):
         reports = {}
@@ -621,21 +663,22 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
         return reports[omega]
 
     lesson = guide_section("System F and System Fω")
+    at_seven, higher_kind, wrong_kind, original, edited = verdicts(lesson)
     files = ["at-seven.attl", "seven.attl", "transform.attl", "client.attl"]
     _, seven, _, client = write_examples(lesson, files)
-    assert b"Expressions: 22/22" in compare(["at-seven.attl"], (1, 0, 0, 0), b"[7]SOME(7)")
-    assert b"Expressions: 6/6" in compare(["seven.attl"], (0, 0, 1, 0), b"7")
+    assert b"Expressions: 22/22" in compare(["at-seven.attl"], at_seven, b"[7]SOME(7)")
+    assert b"Expressions: 6/6" in compare(["seven.attl"], higher_kind, b"7")
     (work / "seven.attl").write_text(seven.replace("seven List", "seven (List Rat)"))
-    kind = compare(["seven.attl"], (0, 0, 1, 1), b"7")
+    kind = compare(["seven.attl"], wrong_kind, b"7")
     assert b"seven.attl:3:25 [TYPE_CONFLICT]" in kind, kind
     assert b"Expected kind (-> * *), got *." in kind, kind
 
     linked = ["--program", "client.attl", "transform.attl"]
-    good = compare(linked, (0, 0, 1, 0), b"[FALSE]")
+    good = compare(linked, original, b"[FALSE]")
     assert b"Expressions: 18/18" in good and b"client.attl:answer : (List Bool)" in good, good
     caller = work / "client.attl"
     caller.write_text(client.replace("(list (is-nil xs))", "(some (is-nil xs))"))
-    bad = compare(linked, (0, 0, 1, 1), b"SOME(FALSE)")
+    bad = compare(linked, edited, b"SOME(FALSE)")
     assert b"client.attl:4:45 [TYPE_CONFLICT]" in bad and b"Expressions: 15/19" in bad, bad
     assert b"expects (-> (List Rat) (List Bool))" in bad, bad
     assert b"has type (-> (List Rat) (Option Bool))" in bad, bad
@@ -743,7 +786,7 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     default = invoke(["--check", *program], 0)
     assert not default.stderr and b"main (main.attl) -> left, right" in default.stdout
     assert invoke(["--check=hm", *program], 0).stdout == default.stdout
-    for flag in ("--check=simple", f, omega):
+    for flag in ("--check=simple", f, omega, occurrence):
         report = check_report(program, 0, flag=flag)
         assert b"Definitions: 5/5" in report.stdout and b"Expansions: 2" in report.stdout
     for client, name, value in (("left", "first", b"7"), ("right", "second", b"8")):
@@ -770,8 +813,8 @@ with tempfile.TemporaryDirectory(prefix="static-checks-", dir=sys.argv[2]) as te
     demo = ["--program", "lambda-demo.attl", "lambda-interpreter.attl", "lambda-terms.attl"]
     utility = ["--program", "lambda-check.attl", "lambda-line.attl", "lambda-terms.attl"]
     for args, data, expected, statuses in [
-            (demo, b"", answers, (1, 1, 1, 1)),
-            (utility, lines, replies, (1, 1, 2, 2))]:
+            (demo, b"", answers, (1, 1, 1, 1, 1)),
+            (utility, lines, replies, (1, 1, 2, 2, 1))]:
         run = invoke(args, 0, input=data)
         assert (run.stdout, run.stderr) == (expected, b""), run
         with tempfile.TemporaryFile(dir=work) as pending:

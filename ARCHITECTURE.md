@@ -199,6 +199,14 @@ source snapshot with all five systems. It uses the same evidence as the
 individual report, indexed by expanded occurrence so a proof for one
 copy of an expression cannot appear on another.
 
+The [runtime comparison](tests/static-occurrence-runtime-test.rkt)
+computes expected results from test data, checks the static judgments
+and runs ordinary files through the launcher in separate processes.
+The checker receives no observed value. Each program uses the same
+erased view and coverage totals as HM. An [example with recursion](docs/design/occurrence-examples.md#recuseattl)
+shows why a stronger check can reduce the numerator. When the recursive
+equation fails, coverage must exclude proofs that used its assumption.
+
 For [System F](docs/design/system-f.md), the frontend preserves the
 annotations, type binders and applications in the validated source view.
 `system-f.rkt` checks it directly. Term references use resolved binding

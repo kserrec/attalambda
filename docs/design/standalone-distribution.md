@@ -19,7 +19,14 @@ published artifacts.
 
 ## Local candidate builds
 
-Use a clean checkout of `main` for modules, System Fω and the [offline interpreter lesson](practical-lisp.md#use-the-linux-build).
+Use a clean checkout of `milestone-occurrence-typing` for the
+[fifth checker](../API.md#occurrence-typing). The [Linux consumer](../../tooling/test-linux-distribution.sh)
+extracts the sum, ratio and two-input function from the guide. It checks
+their original and edited forms under all five systems and runs each
+separately. It also checks the default against HM and exercises linked
+programs. [OT9](../../PLAN.md#phase-ot9--verify-a-clean-candidate)
+will record verification at both installation paths. The comparison
+tool stays in the checkout. The public 0.12.0 archive remains separate.
 Build using the same isolated
 [corrected Racket](../../tooling/patches/README.md) as the suite. Run
 these commands at the project root on Linux x86-64 with Docker available.
@@ -124,6 +131,10 @@ Replace any file operand above with `--program ENTRY.attl [LIB.attl ...]`
 to supply a [closed program](modules.md). For example, use
 `attalambda --check=system-f-omega --program main.attl lib.attl` to
 check two files together. The default for `--check` remains `hm`.
+
+This branch also accepts `attalambda --check=occurrence FILE.attl`
+and `attalambda --check=occurrence --program ENTRY.attl [LIB.attl ...]`.
+The released 0.12.0 command returns 64 for either invocation.
 
 The shell forms are released in 0.8.0. The exact Linux archive and fresh public
 download pass isolated terminal and relocation checks; the

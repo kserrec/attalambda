@@ -11,11 +11,42 @@ Complete contracts are trusted, audited input preconditions and normal result sh
 
 `a:data` restricts a quantified variable to canonical non-Error Rat, Bool, String, Char, Byte, Unit, `(Symbol)`, and recursively supported List, Option, Result, or Map shapes. Raw functions and Error payloads are outside this domain. A Result's fixed Err payload remains Error. Map also carries an audited key comparator returning Bool; its uncertainty taints the Map even while empty.
 
-**Partial rows never provide verified output types.** Their displayed shape retains audited input obligations plus an explanatory result hint. The input arity bounds that hint: after the known inputs are consumed, it cannot become another callable obligation or an inferred signature. The reason identifies the missing proof. Bare partial bindings, aliases, closures, and higher-order uses retain the gap.
+**A partial row alone never proves an output type.** Its displayed shape retains audited input obligations plus an explanatory result hint. After the known inputs are consumed, that hint cannot become another callable obligation or an inferred signature. Bare partial bindings, aliases and higher-order uses retain the gap.
 
 Generic rendering and print use the restricted data contract. Direct Error rendering has the explicit `error-to-string` contract; broader overloads are not silently inferred. Lists are homogeneous, String is nominally distinct from List(Char), and zip returns two-element Lists, not a Pair. Flatten's arbitrary change in nesting is outside the finite type relationship.
 
 The four complete I/O wrappers were traced through facade injection, pure wrappers, host branches, and canonical codec construction. Expected I/O failures return Result Err. TCP numeric validation can instead return Error before host dispatch, so those contracts remain partial. The HTTP parser and response renderer use Result Err for malformed requests or unsupported status values; the factories with an explicitly injected host retain an unsupported-protocol gap.
+
+## Proofs for individual calls
+
+The [occurrence checker](API.md#occurrence-typing) uses the same 136
+entries as 0.12.0. All 23 partial entries remain partial. In this mode
+the checker can combine the ordinary input contract with evidence from
+an enclosing conditional to account for the possible Error at one use.
+
+| Operator | Established input | Evidence and normal result |
+| --- | --- | --- |
+| `head` | `(List a)` | Nonempty gives `a`. Empty gives Error. |
+| `tail` | `(List a)` | Nonempty gives `(List a)`, possibly empty. Empty gives Error. |
+| `unwrap-ok` | `(Result a)` | Ok gives `a`. Err gives a wrong-variant Error. |
+
+The proof belongs to the operator in that application. It cannot turn
+`head` into a generally safe callback. A closure can still use the
+same tested binding inside its arm. `unwrap-err` already has a complete
+Error result. There is no new rule for numeric ranges or String access.
+
+`is-list` distinguishes outer tags within the data domain. It cannot
+establish a List's length or element type. A false result excludes List
+but leaves ten other supported tags. For a [two-input definition](design/occurrence-typing.md#inferring-two-inputs)
+the arms supply the requirements. A caller must satisfy a whole input.
+Even a partial operation can constrain an input without proving its own
+result. The [unguarded example](design/occurrence-examples.md#unguardeddomainattl)
+requires a List in one arm but still cannot promise a head.
+
+The [runtime comparison](../tests/static-occurrence-runtime-test.rkt)
+checks all ten alternatives against List, mismatched calls and both
+success and Error outcomes. These observations exercise the contracts.
+They do not prove the library implementations.
 
 ## Constructors and data
 

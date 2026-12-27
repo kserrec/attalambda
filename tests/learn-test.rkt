@@ -94,6 +94,29 @@
                          (report "both.attl" '("--at" "2" "57")))])
        (check-equal? (length (regexp-match* #rx"head uses nonempty xs from is-nil false" output)) 1)))))
 
+(test-case "a renamed macro and its expansion leave the same two calls after erasure"
+  (with-files
+   '(("access.attl" "(module access (import) (export twice)
+  (define-syntax twice (syntax-rules () ((_ xs e) (add (if (is-nil xs) 0 e) e)))))")
+     ("client.attl" "(module client (import (access (rename twice both))) (export)
+  (def double xs = (both xs (head xs)))
+  (print (double (list 2))))")
+     ("plain.attl" "(def double xs = (add (if (is-nil xs) 0 (head xs)) (head xs)))
+(print (double (list 2)))")
+     ("typed.attl" "(def double = (type-lambda ((: F (-> * *)))
+  (lambda ((: xs (List Rat))) (add (if (is-nil xs) 0 (head xs)) (head xs)))))
+(print ((type-apply double List) (list 2)))"))
+   (lambda ()
+     (define files '("client.attl" "access.attl"))
+     (define expanded (report files))
+     (compare-verdicts files expanded)
+     (check-true (string-contains? expanded "from is-nil false at access.attl:3:"))
+     (for ([result (list expanded (report "plain.attl") (report "typed.attl"))])
+       (check-equal? (erasure result) (erasure expanded))
+       (check-regexp-match #rx"occurrence +PARTIAL" result)
+       (check-equal? (length (regexp-match* #rx"head uses nonempty xs" result)) 1)
+       (check-equal? (length (regexp-match* #rx"No guard establishes" result)) 1)))))
+
 (test-case "a renamed call explains the requirement in its defining module"
   (with-files
    '(("client.attl" "(module client (import (choices (rename process use))) (export)

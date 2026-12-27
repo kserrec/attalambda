@@ -1,10 +1,10 @@
 # Occurrence typing
 
-**Approved design for a fifth optional checker.** See the
-[implementation plan](../../PLAN.md#occurrence-typing) for progress.
+**Implemented on `milestone-occurrence-typing`.** See the
+[implementation plan](../../PLAN.md#occurrence-typing) for verification.
 The 0.12.0 executable runs these programs and offers four checkers.
 It rejects `--check=occurrence` with exit 64. The [example tables](occurrence-examples.md)
-separate measured results from the fifth checker's expected judgments.
+show the released results alongside the fifth checker's measured judgments.
 
 ## What did the test tell us?
 
@@ -102,7 +102,7 @@ the List operations. The [curried form](occurrence-examples.md#curriedattl),
 [`cond` version](occurrence-examples.md#guardedcondattl) and
 [explicit type application](occurrence-examples.md#eraseattl) have
 the same erased body as this annotated version. Each prints `7`.
-The fifth checker should prove each surviving access.
+The fifth checker proves each surviving access.
 
 Analysis uses only inert metadata. It never instantiates user modules,
 reads program input, forces values, performs effects or changes a live
@@ -310,18 +310,18 @@ The [macro](occurrence-examples.md#guardscopeattl) substitutes one
 `(head xs)` twice. Its body becomes
 `(add (if (is-nil xs) 0 (head xs)) (head xs))`. The two operators have
 the same written line and column. Only occurrence 7 inherits nonempty.
-Occurrence 11 retains the empty-List gap. The learner should see both
+Occurrence 11 retains the empty-List gap. The comparison tool shows both
 judgments and a partial whole program. The same rule applies through
 a macro in a renamed library.
 
 ## Running and reporting a check
 
-The planned selector is `--check=occurrence`. Accept the same single
+The selector is `--check=occurrence`. Accept the same single
 file operand or `--program` with an entry file and its supplied libraries
 as the other selectors. Keep plain `--check` equivalent to `--check=hm`.
 No new alias, prompt command, source form, binding, public tag or runtime
 operation is involved. The [offline comparison](learning-tools.md)
-will append a fifth row after System Fω and retain its existing exit
+appends a fifth row after System Fω and retains its existing exit
 policy. Checking a file and running it remain separate commands.
 
 Use the [existing report](../../runner/static/report.rkt), including
@@ -410,7 +410,7 @@ of effects.
 ## Acceptance boundaries
 
 The [executable examples](occurrence-examples.md) fix the sources,
-current outcomes and expected new judgments. Apply the following
+released outcomes and measured occurrence judgments. Apply the following
 comparisons as well.
 
 - Replace a guarded call with its handwritten expansion. Change only
@@ -418,7 +418,7 @@ comparisons as well.
   same erasure up to binding names, runtime behavior and local judgment.
   Shadowing must follow the new identity. Keep the ordinary source counts
   for each spelling. Test both an active unquote and a discarded copy.
-- Preserve the [four-checker examples](learning-tools.md), the
+- Preserve the [comparison examples](learning-tools.md), the
   [static corpus](../static-checking-corpus.md) and every old command.
   For examples outside these new rules the fifth checker uses the HM
   judgment on the erasure. No behavior changes in the prompt or in

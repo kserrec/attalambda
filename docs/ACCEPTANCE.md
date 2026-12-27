@@ -7,10 +7,25 @@ and structural checkers show how the repository enforces it. The
 release facts are in the
 [standalone-distribution ledger](design/standalone-distribution.md).
 
+## Occurrence typing candidate
+
+The [fifth checker](API.md#occurrence-typing) is available from source
+on `milestone-occurrence-typing`. The [measured comparisons](static-checking-corpus.md#occurrence-typing-from-source)
+give the five verdicts, coverage counts and reasons for changes.
+The [phase record](../PLAN.md#phase-ot8--review-the-guarantees-and-prepare-the-candidate)
+distinguishes source testing from pending archive verification.
+
+| Question | Evidence |
+| --- | --- |
+| Does each proof refer to the right binding, branch and application? | [Tracking](../tests/static-occurrence-test.rkt), [Lists](../tests/static-occurrence-list-test.rkt), [Results](../tests/static-occurrence-result-test.rkt) and [report validation](../tests/static-occurrence-report-test.rkt) |
+| Do the arms establish two inputs before callers are checked? | [Definition constraints](../tests/static-occurrence-inputs-test.rkt) and [direct calls](../tests/static-occurrence-calls-test.rkt) |
+| Do the predicted shapes agree with execution? | [Enumerated examples, sharing and effects](../tests/static-occurrence-runtime-test.rkt) |
+| Can a check execute the program or report success after failed delivery? | [Isolated effects](../tests/static-effects-test.rkt), [CLI tests](../tests/static-cli-test.rkt) and [interruptions](../tests/static-cli-effects-test.rkt) |
+
 ## Offline comparisons
 
 The [learning tool](design/learning-tools.md) is available in this checkout.
-[Tests](../tests/learn-test.rkt) compare all four verdicts with the
+[Tests](../tests/learn-test.rkt) compare all five verdicts and local judgments with the
 individual checking commands. They check distinct binding identities,
 repeated macro substitutions and identical erasures after changing a type
 argument. Inspection of a program containing output, input and an infinite
