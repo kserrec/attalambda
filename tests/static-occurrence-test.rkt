@@ -12,7 +12,7 @@
 (define (track source)
   (define view (prepare-source source #:analysis? #t))
   (when (source-problem? view) (error 'track "~s" view))
-  (define-values (result facts) (analyze-occurrence-view view))
+  (define-values (result facts) (analyze-occurrence-view view #:refine? #f))
   (check-equal? result (analyze-view view))
   (values result facts))
 
@@ -29,7 +29,7 @@
     (define name (car row))
     (define source (inspect-source-file (path->string (build-path examples name))))
     (define view (prepare-source source #:analysis? #t))
-    (define-values (result facts) (analyze-occurrence-view view))
+    (define-values (result facts) (analyze-occurrence-view view #:refine? #f))
     (define hm (analyze-view view))
     (check-equal? result hm name)
     (define summary (summarize-analysis result))

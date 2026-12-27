@@ -78,7 +78,8 @@
 
 (define (render-report summary source-name [system hm-system] [modules '()])
   (define result (check-summary-analysis summary))
-  (unless (and (eq? (system-f-analysis? result) (equal? system system-f))
+  (unless (and (not (occurrence-analysis? result))
+               (eq? (system-f-analysis? result) (equal? system system-f))
                (eq? (omega-analysis? result) (equal? system system-f-omega)))
     (error 'static-report "inconsistent checking system"))
   (define display-types

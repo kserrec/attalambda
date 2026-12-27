@@ -5,15 +5,18 @@
          "inference.rkt" "proof.rkt" "types.rkt" "substitution.rkt" "unification.rkt"
          "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt" "occurrence.rkt")
 (provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
-         analyze-f-view system-f-analysis? omega-analysis? analysis-macros analyze-occurrence-view)
+         analyze-f-view system-f-analysis? omega-analysis? analysis-macros analyze-occurrence-view
+         (struct-out occurrence-analysis))
 (struct definition-result (binding signature proof) #:transparent)
 (struct analysis (view definitions expressions nodes) #:transparent)
 (struct system-f-analysis analysis () #:transparent)
 (struct omega-analysis analysis (trace) #:transparent)
 (struct expanded-analysis analysis (trace) #:transparent)
 (struct expanded-f-analysis system-f-analysis (trace) #:transparent)
+(struct occurrence-analysis analysis (trace facts) #:transparent)
 (define (analysis-macros result)
-  (cond [(omega-analysis? result) (omega-analysis-trace result)]
+  (cond [(occurrence-analysis? result) (occurrence-analysis-trace result)]
+        [(omega-analysis? result) (omega-analysis-trace result)]
         [(expanded-analysis? result) (expanded-analysis-trace result)]
         [(expanded-f-analysis? result) (expanded-f-analysis-trace result)]
         [else #f]))
@@ -32,11 +35,11 @@
 (define (analyze-f-view view) (analyze view #f #t))
 
 ;; Private until the new contracts, coverage and reports are complete.
-;; The first value is the ordinary HM analysis, the second its branch facts.
-(define (analyze-occurrence-view view)
-  (analyze view hm-system #f #t))
+;; Disabling refinement keeps the HM baseline for direct comparisons.
+(define (analyze-occurrence-view view #:refine? [refine? #t])
+  (analyze view hm-system #f (if refine? 'refine 'track)))
 
-(define (analyze original system explicit? [track? #f])
+(define (analyze original system explicit? [tracking #f])
   (define normalize (and (equal? system system-f-omega) (make-omega-normalizer)))
   (define trace (and (macro-view? original) original))
   (define typed (if trace (macro-view-source trace) original))
@@ -57,7 +60,8 @@
   (define (advance! state) (unless generalize? (set! running state)))
   (validate-catalog catalog)
   (validate-source-view view (length (source-view-forms view)))
-  (define index (and track? (index-branches view)))
+  (define refine? (eq? tracking 'refine))
+  (define index (and tracking (index-branches view refine?)))
   (define bindings (source-view-bindings view))
   (define sources (for/hasheqv ([binding (in-list bindings)]) (values (source-binding-id binding) binding)))
   (define (global-references node)
@@ -140,10 +144,17 @@
     (when (and recursive? (not complete?))
       (define (invalidate-self node)
         (define children (map invalidate-self (source-node-children node)))
-        (define depends?
-          (or (and (eq? (source-node-kind node) 'reference) (= (source-node-data node) id))
-              (ormap values children)))
         (define key (source-node-id node))
+        (define evidence (and refine? key (judgment-proof (hash-ref final-nodes key))))
+        ;; A let reference or a guarded operator can depend on self even
+        ;; when the self call belongs to a different subtree.
+        (define depends?
+          (or (and (eq? (source-node-kind node) 'reference)
+                   (or (= (source-node-data node) id)
+                       (and refine? (eqv? (assumed-binding index (source-node-data node)) id))))
+              (and (guarded-proof? evidence)
+                   (eqv? (branch-fact-assumption (guarded-proof-fact evidence)) id))
+              (ormap values children)))
         (when (and depends? key)
           (define item (hash-ref final-nodes key))
           (set! final-nodes
@@ -210,7 +221,10 @@
        (for/hasheqv ([item (in-list definitions)]
                      #:unless (eq? 'established (proof-status (definition-result-proof item))))
          (values (source-binding-id (definition-result-binding item)) #t)))
-     (values (finish definitions expressions nodes) (confirmed-facts index failed))]
+     (define facts (confirmed-facts index failed))
+     (values (if refine? (occurrence-analysis view definitions expressions nodes trace facts)
+                 (finish definitions expressions nodes))
+             facts)]
     [(or explicit? generalize?) (finish definitions expressions nodes)]
     [else
      (finish (map finalize-definition definitions) (map finalize-judgment expressions)

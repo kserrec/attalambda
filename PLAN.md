@@ -8,9 +8,10 @@ in its offline guide. The [website](https://attalambda.com/learn#kinds)
 covers the four released checkers. [Learning tools](#learning-tools)
 landed on `main` at `3a92792`. Try the [comparison guide](docs/design/learning-tools.md)
 from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md)
-is on `milestone-occurrence-typing`. [OT2](#phase-ot2--track-what-each-branch-knows)
-tracks branch facts privately alongside HM. [OT3](#phase-ot3--prove-guarded-list-operations)
-will use them to check individual `head` and `tail` applications.
+is on `milestone-occurrence-typing`. [OT3](#phase-ot3--prove-guarded-list-operations)
+checks guarded `head` and `tail` applications privately.
+[OT4](#phase-ot4--prove-guarded-result-operations) will apply the same
+reasoning to `unwrap-ok`.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -207,27 +208,40 @@ No public selector or new verdicts yet. OT3 is next.
 
 ### Phase OT3 — Prove guarded List operations
 
-- [ ] 1. For a checked List, `is-nil` establishes empty in the true arm
-  and nonempty in the false arm. Require proof of the test and input.
-  A partial contract's suggested output never supplies such proof.
-- [ ] 2. [Inference](runner/static/inference.rkt) currently records a gap
-  at the operator before seeing the operand. For a direct `head` or
-  `tail` application link the operator's proof to that exact argument
-  and guard. Validate this link in [coverage](runner/static/coverage.rkt)
-  before counting either node as checked. Record a proof specific to
-  this use at the operator. Never give `head` a reusable
-  promise to return an element for every List. Leave the shared catalog,
-  bare operators, aliases and unrelated obligations intact.
-- [ ] 3. For a nonempty List establish the element or List type. For an
-  empty List establish `Error`. Require both the reversed-guard conflict
-  and the successful `error-to-string` case in the table. Check the sum
-  against `list-case`, the macro example, a captured List, a shadowed
-  name, a second List and a possibly empty tail.
-- [ ] 4. Check the recursive self assumption before publishing results.
-  In `(rec bad x = (let ((xs (bad x))) (if (is-nil xs) 0 (head xs))))`
-  the self call must return a List but the body returns Rat. Require
-  FAIL and retract the dependent proof. Leave the function uncalled.
-  The valid sum must still pass without carrying facts into the next call.
+- [x] 1. Verified with the [branch tests](tests/static-occurrence-test.rkt)
+  that a checked `is-nil` establishes empty in the true arm and nonempty
+  in the false arm. An unchecked input, a failed test or a partial
+  contract’s suggested output supplies no evidence.
+- [x] 2. [Inference](runner/static/inference.rkt) checks the ordinary input
+  equation before replacing a direct `head` or `tail` gap. The operator’s
+  proof links the application, operand and guard and carries no reusable
+  arrow type. [Coverage](runner/static/coverage.rkt) checks the enclosing
+  branch, input, test and result before counting the use. Tested mismatched
+  and missing evidence, bare and aliased operators, higher-order uses
+  and unproved arguments. The shared catalog is unchanged.
+- [x] 3. Proved the element or List result for a nonempty input and
+  `Error` for an empty input. The [List tests](tests/static-occurrence-list-test.rkt)
+  cover reversed guards, explicit Error handling, data restrictions,
+  captures, shadowing, different Lists and a possibly empty tail.
+  Both sums infer `List(Rat) -> Rat`. Only the guarded macro copy
+  gets a proof. Its written position stays partial.
+- [x] 4. Verified that [the uncalled recursive example](docs/design/occurrence-examples.md#recuseattl)
+  fails because its self call must return a List while its body returns
+  Rat. Withdrew the dependent judgments, including a guard and access
+  reached through `let` aliases. Independent proofs survive. The valid
+  sum checks all 24 expressions and each call must test its own List.
+
+All 194 focused tests passed. Across the [72 examples](docs/design/occurrence-examples.md),
+private List checking changed 11 HM partial verdicts to full passes
+and three to failures. The four public modes reproduced all 288
+saved reports byte for byte. The [formatter](runner/static/report.rkt)
+rejects private results under those names. For 31 List examples,
+unchecked runs and default checks reproduced the saved output and
+exit statuses. The CLI still rejects `--check=occurrence` with exit 64.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 143 files
+with 27,945 Racket tests and 51 terminal tests in 38m16s. Purity passed
+over 41 production files. The boundary check passed. OT4 is next.
 
 ### Phase OT4 — Prove guarded Result operations
 

@@ -2,15 +2,18 @@
 
 ;; This index belongs to one validated, erased view. Node identity distinguishes
 ;; copies at the same location. Only stable addresses leave the traversal.
-(require "../../lang/static-data.rkt")
-(provide (struct-out generated-site) (struct-out branch-fact)
+(require "../../lang/static-data.rkt" "proof.rkt")
+(provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
          index-branches tested-binding enable-guard! enter-arm
-         record-reference! confirmed-facts)
+         record-reference! confirmed-facts branches-refine? assumed-binding list-access-proof)
 
 (struct generated-site (root path) #:transparent)
 (struct branch-fact (conditional test predicate binding positive? kind assumption) #:transparent)
+;; This proof belongs to one operator occurrence. It carries no arrow
+;; type that could be generalized or applied to a different argument.
+(struct guarded-proof proof (name operator application operand fact) #:transparent)
 (struct guard (conditional test predicate binding yes no assumption) #:transparent)
-(struct branches (sites guards arms uses))
+(struct branches (sites guards arms uses assumptions refine?))
 
 (define (site index node)
   (or (source-node-id node)
@@ -39,12 +42,13 @@
                         binding (right second) (right node)
                         (hash-ref assumptions binding #f))))))
 
-(define (index-branches view)
-  (define index (branches (make-hasheq) (make-hasheq) (make-hasheq) (make-hash)))
+(define (index-branches view [refine? #f])
   ;; The only provisional declaration in scope is the local recursive
   ;; self. A let initializer can carry that assumption into a later guard.
   ;; Binding IDs are unique across this view, including shadowed names.
   (define assumptions (make-hasheqv))
+  (define index (branches (make-hasheq) (make-hasheq) (make-hasheq) (make-hash)
+                          assumptions refine?))
   (define (visit node root path)
     (define id (source-node-id node))
     (define data (source-node-data node))
@@ -75,6 +79,9 @@
   (for ([node (in-list (source-view-expressions view))])
     (visit node (source-node-id node) '()))
   index)
+
+(define (assumed-binding index id)
+  (hash-ref (branches-assumptions index) id #f))
 
 (define (tested-binding index node)
   (define test (hash-ref (branches-guards index) node #f))
@@ -126,6 +133,18 @@
 (define (record-reference! index node facts)
   (define local (hash-ref facts (source-node-data node) #f))
   (when local (hash-set! (branches-uses index) (site index node) local)))
+
+;; Direct calls, operators and variables survive erasure with their own
+;; IDs. A generated enclosing conditional can instead have a path.
+(define (list-access-proof node facts)
+  (and facts (application? node)
+       (memq (builtin (left node)) '(head tail))
+       (eq? 'reference (source-node-kind (right node)))
+       (source-node-id node) (source-node-id (left node)) (source-node-id (right node))
+       (for/first ([fact (in-list (hash-ref facts (source-node-data (right node)) '()))]
+                   #:when (eq? (branch-fact-predicate fact) 'is-nil))
+         (guarded-proof '() '() (builtin (left node)) (source-node-id (left node))
+                        (source-node-id node) (source-node-id (right node)) fact))))
 
 ;; A guard may be in a sibling subtree of its use. Check its assumption
 ;; after solving the recursive equation, independently of syntax ancestry.

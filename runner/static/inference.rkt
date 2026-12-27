@@ -103,12 +103,24 @@
        (define codomain (cadr (type-form-arguments shape)))
        (define local
          (if argument-type (check-equation domain argument-type argument (call-detail inputs)) established-proof))
-       (define complete (proof-join inherited local))
-       (define output (solved codomain))
-       (define remaining (residual inputs output))
-       (finish output complete
-               (or remaining (and (established? complete) (arrow? output)
-                                  (call-inputs output (arrow-count output) #f 1))))]
+       ;; The ordinary input equation runs first, including its data
+       ;; restriction. A partial argument's input cursor cannot prove it.
+       (define access
+         (and facts (branches-refine? index) (established? local)
+              (established? (judgment-proof operand)) (list-access-proof node facts)))
+       (cond
+         [access
+          (set! nodes (hash-set nodes (guarded-proof-operator access) (judgment #f access #f)))
+          (finish (if (eq? (branch-fact-kind (guarded-proof-fact access)) 'empty)
+                      (base-type 'Error) (solved codomain))
+                  established-proof)]
+         [else
+          (define complete (proof-join inherited local))
+          (define output (solved codomain))
+          (define remaining (residual inputs output))
+          (finish output complete
+                  (or remaining (and (established? complete) (arrow? output)
+                                     (call-inputs output (arrow-count output) #f 1))))])]
       [(and function-type (type-variable? function-type))
        ;; An unproved argument still requires a callable operator; the
        ;; application's own result stays unproved through the joined proof.

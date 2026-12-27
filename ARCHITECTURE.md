@@ -144,14 +144,21 @@ and applies the final state to signatures; under `hm` each top-level inference
 still starts from the empty solution and schemes stay closed.
 
 On the [occurrence typing branch](PLAN.md#phase-ot2--track-what-each-branch-knows),
-the private `analyze-occurrence-view` entry point returns HM’s analysis
-and a separate table of facts for individual variable references.
+the private `analyze-occurrence-view` entry point starts with HM inference
+and tracks facts for individual variable references.
 [`occurrence.rkt`](runner/static/occurrence.rkt) identifies complete
 conditionals in the expanded, erased tree. Inference checks the test
 before adding facts to either arm. Both arms share type constraints.
 Each gets its own facts, including any facts inherited from an enclosing
 branch. A failed recursive assumption invalidates facts that depend on it.
-This table does not yet affect verdicts or coverage.
+
+After a checked `is-nil`, a direct `head` or `tail` on that binding can
+receive a proof for one application. On a nonempty List the application
+has the element or List type. On an empty List it has type `Error`.
+The operator itself has no reusable type. [Coverage](runner/static/coverage.rkt)
+reconstructs the enclosing branch and verifies the guard, operand and
+result before counting the operator. The four public checkers keep their
+original rules. Their report formatter rejects private results.
 
 For [System F](docs/design/system-f.md), the frontend preserves the
 annotations, type binders and applications in the validated source view.

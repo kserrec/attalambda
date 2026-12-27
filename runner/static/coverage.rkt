@@ -4,7 +4,7 @@
 ;; obligations, never library implementation coverage or execution probability.
 (require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "analysis.rkt" "inference.rkt" "proof.rkt" "types.rkt" "contracts.rkt"
-         "system-f-types.rkt" "system-f-omega.rkt")
+         "system-f-types.rkt" "system-f-omega.rkt" "occurrence.rkt" "unification.rkt")
 (provide (struct-out check-summary) summarize-analysis coverage-percentage)
 (struct check-summary (analysis verdict definitions-checked definitions-total
                                 expressions-checked expressions-total problems paths) #:transparent)
@@ -83,26 +83,78 @@
       (check (and (hash-has-key? by-id id)
                    (not (established? (definition-result-proof (hash-ref by-id id)))))
              "unresolved or established gap dependency")))
-  (define (validate-judgment item)
+  (define confirmed (and (occurrence-analysis? result) (occurrence-analysis-facts result)))
+  (define (validate-judgment item [id #f])
     (check (judgment? item) "missing source judgment")
     (validate-proof (judgment-proof item))
-    (check (if (established? (judgment-proof item))
-               (type? (judgment-type item)) (not (judgment-type item)))
+    (check (cond [(guarded-proof? (judgment-proof item))
+                  (and confirmed id (established? (judgment-proof item))
+                       (not (judgment-type item)) (not (judgment-inputs item)))]
+                 [(established? (judgment-proof item)) (type? (judgment-type item))]
+                 [else (not (judgment-type item))])
            "unfinished or speculative source type"))
   (for ([item (in-list definitions)])
     (validate-proof (definition-result-proof item))
+    (check (not (guarded-proof? (definition-result-proof item))) "operator proof on declaration")
     (check (if (established? (definition-result-proof item))
                (signature? (definition-result-signature item)) (not (definition-result-signature item)))
            "unfinished or speculative declaration signature"))
-  (for ([id (in-list ids)]) (validate-judgment (hash-ref nodes id)))
+  (for ([id (in-list ids)]) (validate-judgment (hash-ref nodes id) id))
   (for ([item (in-list expressions)]) (validate-judgment item))
-  (define (walk node)
-    (define children (map walk (source-node-children node)))
+
+  ;; Reconstruct arm membership from the erased tree. Only replay tests
+  ;; with surviving evidence, so a generalized binding cannot start a guard.
+  (define index (and confirmed (index-branches view)))
+  (define live-tests
+    (and confirmed
+         (for*/hasheqv ([uses (in-hash-values confirmed)] [fact (in-list uses)])
+           (values (branch-fact-test fact) #t))))
+  (define tests (make-hasheqv))
+  (define (node-type node)
+    (judgment-type (hash-ref nodes (source-node-id node))))
+  (define (validate-access node parent scope evidence)
+    (check (and parent (eq? 'application (source-node-kind parent))
+                (eq? node (car (source-node-children parent)))
+                (equal? evidence (list-access-proof parent scope)))
+           "operator proof outside its guarded application")
+    (define fact (guarded-proof-fact evidence))
+    (define test (hash-ref tests (branch-fact-test fact) #f))
+    (define assumption (branch-fact-assumption fact))
+    (check (and test (member fact (hash-ref confirmed (guarded-proof-operand evidence) '()))
+                (or (not assumption)
+                    (established? (definition-result-proof (hash-ref by-id assumption)))))
+           "missing guard or failed assumption")
+    (define input (node-type (cadr (source-node-children parent))))
+    (define bool (base-type 'Bool))
+    (check (and (type-form? input) (eq? (type-form-name input) 'List)
+                (not (unsatisfied? (restrict-data input)))
+                (equal? (node-type test) bool)
+                (equal? (node-type (car (source-node-children test))) (arrow-type input bool))
+                (equal? (node-type (cadr (source-node-children test))) input))
+           "guard and operand disagree")
+    (define expected
+      (cond [(branch-fact-positive? fact) (base-type 'Error)]
+            [(eq? (guarded-proof-name evidence) 'head) (car (type-form-arguments input))]
+            [else input]))
+    (check (equal? (node-type parent) expected) "incorrect guarded result"))
+
+  (define (walk node [parent #f] [scope (and index (hasheqv))])
+    (define children
+      (for/list ([child (in-list (source-node-children node))])
+        (walk child node (and scope (enter-arm index child scope)))))
     (define children-complete? (andmap values children))
     (define id (source-node-id node))
     (define complete? (or (not id) (established? (judgment-proof (hash-ref nodes id)))))
     (when (and id complete?)
       (check children-complete? "established parent has incomplete source children")
+      (define evidence (judgment-proof (hash-ref nodes id)))
+      (when (and scope (hash-has-key? live-tests id) (tested-binding index node))
+        (hash-set! tests id node)
+        (enable-guard! index node))
+      (cond [(guarded-proof? evidence) (validate-access node parent scope evidence)]
+            [(and (not explicit?) (eq? 'builtin (source-node-kind node))
+                  (memq (source-node-data node) '(head tail)))
+             (check #f "missing guarded operator proof")])
       (when (and (eq? (source-node-kind node) 'reference)
                  (hash-has-key? by-id (source-node-data node)))
         (check (established? (definition-result-proof (hash-ref by-id (source-node-data node))))

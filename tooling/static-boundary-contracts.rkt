@@ -1350,10 +1350,10 @@
       xor))
     (static-occurrence
      "runner/static/occurrence.rkt"
-     ((require "../../lang/static-data.rkt"))
-     (provide (struct-out generated-site) (struct-out branch-fact)
+     ((require "../../lang/static-data.rkt" "proof.rkt"))
+     (provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
               index-branches tested-binding enable-guard! enter-arm
-              record-reference! confirmed-facts)
+              record-reference! confirmed-facts branches-refine? assumed-binding list-access-proof)
      (a
       address
       and
@@ -1364,6 +1364,20 @@
       arms
       assumption
       assumptions
+      assumed-binding
+      branch-fact-predicate
+      branches-assumptions
+      branches-refine?
+      for/first
+      guarded-proof
+      head
+      list-access-proof
+      name
+      operand
+      operator
+      proof
+      refine?
+      tail
       b
       binding
       body
@@ -1703,6 +1717,14 @@
       record-reference!
       scheme-variables
       subject
+      Error
+      access
+      branch-fact-kind
+      branches-refine?
+      empty
+      guarded-proof-fact
+      guarded-proof-operator
+      list-access-proof
       tested-binding))
     (static-analysis
      "runner/static/analysis.rkt"
@@ -1721,7 +1743,7 @@
                "occurrence.rkt"))
      (provide (struct-out definition-result) (struct-out analysis)
               analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros
-              analyze-occurrence-view)
+              analyze-occurrence-view (struct-out occurrence-analysis))
      (<
       =
       _
@@ -1744,7 +1766,19 @@
       failed
       index
       index-branches
-      track?
+      assumed-binding
+      branch-fact-assumption
+      eqv?
+      facts
+      guarded-proof-fact
+      guarded-proof?
+      occurrence-analysis
+      occurrence-analysis-trace
+      occurrence-analysis?
+      refine
+      refine?
+      track
+      tracking
       apply
       apply-scheme
       apply-type
@@ -1941,7 +1975,9 @@
                "types.rkt"
                "contracts.rkt"
                "system-f-types.rkt"
-               "system-f-omega.rkt"))
+               "system-f-omega.rkt"
+               "occurrence.rkt"
+               "unification.rkt"))
      (provide (struct-out check-summary) summarize-analysis coverage-percentage)
      (*
       +
@@ -1949,6 +1985,59 @@
       <=
       =
       TYPE_CONFLICT
+      Bool
+      Error
+      List
+      application
+      arrow-type
+      assumption
+      base-type
+      bool
+      branch-fact-assumption
+      branch-fact-positive?
+      branch-fact-test
+      builtin
+      cadr
+      child
+      confirmed
+      enable-guard!
+      enter-arm
+      evidence
+      expected
+      fact
+      for*/hasheqv
+      for/list
+      guarded-proof-fact
+      guarded-proof-name
+      guarded-proof-operand
+      guarded-proof?
+      hasheqv
+      head
+      in-hash-values
+      index
+      index-branches
+      input
+      judgment-inputs
+      list-access-proof
+      live-tests
+      member
+      memq
+      node-type
+      occurrence-analysis-facts
+      occurrence-analysis?
+      parent
+      restrict-data
+      scope
+      tail
+      test
+      tested-binding
+      tests
+      type-form-arguments
+      type-form-name
+      type-form?
+      unsatisfied?
+      uses
+      validate-access
       all-proof
       analysis
       analysis-definitions
@@ -2150,7 +2239,7 @@
                "system-f-types.rkt"
                "system-f-omega.rkt"))
      (provide render-report)
-     (display-types omega-analysis? omega-types->strings system-f-omega
+     (display-types occurrence-analysis? omega-analysis? omega-types->strings system-f-omega
       for/hash macro-declaration-location modules binding source-binding-location imports
       +
       <
