@@ -11,6 +11,9 @@
 (struct call-inputs (type remaining name position) #:transparent)
 (struct binding-contract (signature proof inputs) #:transparent)
 (struct input-template (signature remaining name position) #:transparent)
+(struct pending (value) #:mutable)
+(define (current item)
+  (if (pending? item) (current (pending-value item)) item))
 (define (established? state) (eq? (proof-status state) 'established))
 (define (arrow? type) (and (type-form? type) (eq? (type-form-name type) 'Arrow)))
 (define (arrow-count type)
@@ -60,10 +63,50 @@
 
 (define (infer-expression root [environment (hasheqv)]
                           #:fresh [fresh (make-fresh)] #:initial [initial empty-solution]
-                          #:owner [owner #f] #:system [system hm-system] #:branches [index #f])
+                          #:owner [owner #f] #:system [system hm-system] #:branches [index #f]
+                          #:self [self #f])
   (define state initial)
   (define nodes (hasheqv))
   (define observe #f)
+  (define assumption #f)
+  ;; Pending calls initially contribute only a gap. Propagate changed
+  ;; judgments to their parents without rewalking any source expression.
+  (define tasks '())
+  (define (schedule! step)
+    (define observer observe)
+    (define (run)
+      (define saved observe)
+      (set! observe observer)
+      (define changed? (step))
+      (set! observe saved)
+      changed?)
+    (set! tasks (cons run tasks)))
+  (define (settle!)
+    (let loop ()
+      (when (for/fold ([changed? #f]) ([run (in-list (reverse tasks))])
+              (or (run) changed?))
+        (loop))))
+  (define (before-generalization visit)
+    (define saved tasks)
+    (set! tasks '())
+    (define result (visit))
+    (settle!)
+    (set! tasks saved)
+    (current result))
+  (define (after arguments build)
+    (cond
+      [(ormap pending? arguments)
+       (define previous (map current arguments))
+       (define result (pending (apply build previous)))
+       (schedule!
+        (lambda ()
+          (define inputs (map current arguments))
+          (and (not (andmap eq? previous inputs))
+               (begin (set! previous inputs)
+                      (set-pending-value! result (apply build inputs))
+                      #t))))
+       result]
+      [else (apply build arguments)]))
   (define (finish type proof [inputs #f])
     (when (and (established? proof) (not (monotype? type)))
       (error 'static-inference "established obligation has no monotype"))
@@ -93,11 +136,68 @@
         (format "~s argument ~a" (call-inputs-name inputs) (call-inputs-position inputs))
         "application argument"))
   (define (application node function argument environment facts)
-    (define operator (walk function environment facts))
+    (define signature
+      (and index (branches-refine? index) (eq? 'reference (source-node-kind function))
+           (binding-contract-signature (hash-ref environment (source-node-data function)))))
+    (define direct? (case-signature? signature))
+    (define operator (and (not direct?) (walk function environment facts)))
     ;; Only a complete conditional can have indexed branch operands.
     ;; Both arms still contribute equations to the same solution.
     (define operand (walk argument environment (and facts (enter-arm index argument facts))))
-    (combine node function argument operator operand facts))
+    (if direct?
+        (direct-call node function argument signature operand)
+        (after (list operator operand)
+               (lambda (op arg) (combine node function argument op arg facts)))))
+  (define (direct-call node function argument signature operand)
+    (define-values (replacements next) (instantiate-cases signature fresh state))
+    (set! state next)
+    (define-values (yes no output) (case-types signature replacements))
+    (define at (source-node-location argument))
+    (define operator (pending #f))
+    (record! function operator)
+    (define (reject reason)
+      (define failed (finish #f reason))
+      (set-pending-value! operator failed)
+      failed)
+    (define (decide item)
+      (define input (solved (judgment-type item)))
+      (cond
+        [(not input) (reject (judgment-proof item))]
+        [(type-variable? input)
+         ;; No equation mentions the output until the argument has a tag.
+         (define gap
+           (reject (proof (list (problem 'UNSUPPORTED_CONTRACT at owner
+                                         "unknown input to a two-input function" #f #f)) '())))
+         (define waiting (pending gap))
+         (schedule!
+          (lambda ()
+            (and (eq? gap (pending-value waiting)) (type-form? (solved input))
+                 (begin (set-pending-value! waiting (decide item)) #t))))
+         waiting]
+        [else (select input)]))
+    (define (select input)
+      (cond
+        [(unsatisfied? (restrict-data input))
+         (reject (proof (list (problem 'UNSUPPORTED_DATA_DOMAIN at owner
+                                       "two-input function requires data" #f input)) '()))]
+        [else
+         (define tag (type-form-name input))
+         (define positive? (eq? tag 'List))
+         (define selected (if positive? yes no))
+         (define agreement
+           (if (eq? tag (type-form-name selected))
+               (check-equation selected input argument (format "~s input of two-input function" tag))
+               (proof (list (input-conflict 'TYPE_CONFLICT at owner "neither input matches"
+                                            (solved yes) input (solved no))) '())))
+         (cond
+           [(not (established? agreement)) (reject agreement)]
+           [else
+            (define evidence
+              (case-use '() '() (source-node-data function) (site index function)
+                        (site index node) (site index argument) positive? replacements assumption))
+            (set-pending-value! operator (judgment #f evidence #f))
+            (finish (solved output) established-proof)])]))
+    (after (list operand) decide))
   (define (combine node function argument operator operand facts)
     (define function-type (solved (judgment-type operator)))
     (define argument-type
@@ -178,8 +278,11 @@
       (collect-arm id variable visit previous))
     ;; Keep the captured environment and solution shared. Defer both if
     ;; argument equations until the input constraints are known.
-    (define-values (positive left) (infer-arm yes))
-    (define-values (negative right) (infer-arm no))
+    (define-values (positive left-input) (infer-arm yes))
+    (define-values (negative right-input) (infer-arm no))
+    (settle!)
+    (define left (left-input))
+    (define right (right-input))
     (define order (input-order (solved (arm-variable left)) (solved (arm-variable right))))
     (define inputs-proof
       (case order
@@ -188,8 +291,9 @@
         [else
          (proof-join (check-equation parameter (arm-variable left) yes "true arm input")
                      (check-equation parameter (arm-variable right) no "false arm input"))]))
-    (define middle (record! second (combine second first yes start positive facts)))
-    (define end (combine whole second no middle negative facts))
+    (unless order (settle!))
+    (define middle (record! second (combine second first yes start (current positive) facts)))
+    (define end (combine whole second no middle (current negative) facts))
     (define result (finish (judgment-type end) (proof-join (judgment-proof end) inputs-proof)
                            (judgment-inputs end)))
     (record! whole result)
@@ -242,15 +346,18 @@
          (define split (and facts (branches-refine? index) (case-function-at index node)))
          (if split
              (guarded-lambda split environment facts data parameter (car children))
-             (plain-lambda parameter (walk (car children) (bind environment data parameter) facts)))]
+             (after (list (walk (car children) (bind environment data parameter) facts))
+                    (lambda (body) (plain-lambda parameter body))))]
         [(application) (application node (car children) (cadr children) environment facts)]
         [(let)
-         (define initializer (walk (car children) environment facts))
+         (define initializer (before-generalization (lambda () (walk (car children) environment facts))))
          (define binding
            (bind-judgment initializer state environment #:generalize? (type-system-generalize? system)))
          (define body (walk (cadr children) (hash-set environment data binding) facts))
-         (finish (judgment-type body) (proof-join (judgment-proof initializer) (judgment-proof body))
-                 (judgment-inputs body))]
+         (after (list body)
+                (lambda (value)
+                  (finish (judgment-type value) (proof-join (judgment-proof initializer) (judgment-proof value))
+                          (judgment-inputs value))))]
         [(data-list)
          ;; Constrain every element independently against the same List
          ;; contract, even if a neighboring insertion lacks a proof.
@@ -260,17 +367,18 @@
            (for/list ([item (in-list children)])
              (define splice? (eq? (source-node-kind item) 'splice))
              (define operand (if splice? (car (source-node-children item)) item))
-             (define value (walk operand environment facts))
-             (define type
-               (solved (or (judgment-type value) (input-obligations (judgment-inputs value) fresh))))
-             (proof-join (judgment-proof value)
-                         (if type (check-equation (if splice? output element) type operand
-                                                  (if splice? "List splice" "list element"))
-                             established-proof))))
-         (finish (solved output) (apply proof-join proofs))]
+             (after (list (walk operand environment facts))
+                    (lambda (value)
+                      (define type
+                        (solved (or (judgment-type value) (input-obligations (judgment-inputs value) fresh))))
+                      (proof-join (judgment-proof value)
+                                  (if type (check-equation (if splice? output element) type operand
+                                                           (if splice? "List splice" "list element"))
+                                      established-proof))))))
+         (after proofs (lambda states (finish (solved output) (apply proof-join states))))]
         [(group) (walk (car children) environment facts)]
         [else (error 'static-inference "unsupported source node in elementary inference")]))
-    (when (and facts (established? (judgment-proof result)))
+    (when (and facts (established? (judgment-proof (current result))))
       (case kind
         [(reference) (record-reference! index node facts)]
         [(application)
@@ -282,9 +390,21 @@
              (enable-guard! index node)))]))
     (record! node result))
   (define result (walk root environment (and index (hasheqv))))
-  (define (freeze item)
+  (settle!)
+  ;; A recursive call can independently constrain a parameter. Connect
+  ;; only the audited inputs before closing the binding. Analysis still
+  ;; checks the full recursive equation and discharges this assumption.
+  (when (and self (pending? result) (not (judgment-type (current result))))
+    (define inputs (input-obligations (judgment-inputs (current result)) fresh))
+    (define linked (and inputs (unify self inputs state)))
+    (when (solution? linked)
+      (set! assumption owner)
+      (set! state linked)
+      (settle!)))
+  (define (freeze entry)
+    (define item (current entry))
     (define inputs (judgment-inputs item))
-    (judgment (apply-inferred-type state (judgment-type item)) (judgment-proof item)
+    (judgment (apply-inferred-type state (judgment-type item)) (solve-use state (judgment-proof item))
               (and inputs (struct-copy call-inputs inputs [type (solved (call-inputs-type inputs))]))))
   (values (freeze result)
           (for/hasheqv ([(id item) (in-hash nodes)]) (values id (freeze item))) state))

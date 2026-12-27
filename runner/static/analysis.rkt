@@ -115,7 +115,7 @@
           environment))
     (define-values (body classified state)
       (infer-expression (source-binding-value source) context #:fresh fresh #:owner id #:system system
-                        #:initial (initial-state) #:branches index))
+                        #:initial (initial-state) #:branches index #:self (and refine? assumption)))
     (define consistency
       (and recursive?
            (let ([obligations (or (judgment-type body) (input-obligations (judgment-inputs body) fresh))])
@@ -135,7 +135,7 @@
     (define (normalize item)
       (define inputs (judgment-inputs item))
       (judgment (apply-inferred-type final-state (judgment-type item))
-                (judgment-proof item)
+                (solve-use final-state (judgment-proof item))
                 (and inputs (struct-copy call-inputs inputs [type (apply-type final-state (call-inputs-type inputs))]))))
     (define final-nodes
       (for/hasheqv ([(key item) (in-hash classified)]) (values key (normalize item))))
@@ -155,7 +155,14 @@
                        (and refine? (eqv? (assumed-binding index (source-node-data node)) id))))
               (and (guarded-proof? evidence)
                    (eqv? (branch-fact-assumption (guarded-proof-fact evidence)) id))
+              (and (case-use? evidence) (eqv? (case-use-assumption evidence) id))
               (ormap values children)))
+        ;; A selection depends on its sibling argument, even when currying
+        ;; generated the enclosing application without a registry entry.
+        (when (and depends? refine? (eq? (source-node-kind node) 'application))
+          (define operator (source-node-id (car (source-node-children node))))
+          (when (and operator (case-use? (judgment-proof (hash-ref final-nodes operator))))
+            (set! final-nodes (hash-set final-nodes operator (judgment #f (proof '() (list id)) #f)))))
         (when (and depends? key)
           (define item (hash-ref final-nodes key))
           ;; A local function can capture self. Withdraw its paired input

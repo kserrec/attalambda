@@ -1530,7 +1530,9 @@
                "unification.rkt" "proof.rkt" "occurrence.rkt"))
      (provide (struct-out arm) collect-arm input-order reversed-inputs
               (struct-out input-case) (struct-out case-domain) (struct-out case-signature)
-              close-cases environment-schemes apply-inferred-type valid-signature?)
+              close-cases environment-schemes apply-inferred-type valid-signature?
+              (struct-out case-use) (struct-out input-conflict)
+              instantiate-cases case-types solve-use valid-use?)
      (<
       =
       List
@@ -1677,7 +1679,41 @@
       when
       yes
       actual
-      type-variable-id))
+      type-variable-id
+      application
+      argument
+      assumption
+      boolean?
+      case-types
+      case-use
+      case-use-positive?
+      case-use-replacements
+      case-use?
+      evidence
+      for/and
+      for/hasheqv
+      fresh
+      hash-count
+      hash-has-key?
+      hash-ref
+      hash?
+      immutable?
+      in-hash
+      input-conflict
+      instantiate-cases
+      length
+      let-values
+      operator
+      other
+      positive?
+      rename
+      replacements
+      solution
+      solution-bindings
+      solution-restricted
+      solve-use
+      substitute-type
+      valid-use?))
     (static-inference
      "runner/static/inference.rkt"
      ((require racket/list
@@ -1940,7 +1976,63 @@
       variable
       visit
       whole
-      yes))
+      yes
+      List
+      TYPE_CONFLICT
+      UNSUPPORTED_DATA_DOMAIN
+      after
+      agreement
+      andmap
+      arg
+      arguments
+      assumption
+      at
+      before-generalization
+      begin
+      build
+      case-types
+      case-use
+      changed?
+      cons
+      current
+      decide
+      direct-call
+      direct?
+      evidence
+      failed
+      for/fold
+      gap
+      input
+      input-conflict
+      instantiate-cases
+      left-input
+      linked
+      op
+      ormap
+      pending
+      pending-value
+      pending?
+      reason
+      reject
+      replacements
+      reverse
+      right-input
+      run
+      saved
+      schedule!
+      select
+      selected
+      self
+      set-pending-value!
+      settle!
+      site
+      solve-use
+      states
+      step
+      tag
+      tasks
+      unsatisfied?
+      waiting))
     (static-analysis
      "runner/static/analysis.rkt"
      ((require racket/list
@@ -2189,7 +2281,12 @@
       operands
       predicate
       test
-      type-form-arguments))
+      type-form-arguments
+      application
+      case-use-assumption
+      case-use?
+      operator
+      solve-use))
     (static-coverage
      "runner/static/coverage.rkt"
      ((require racket/list
@@ -2503,7 +2600,17 @@
       split
       subjects
       type-variable?
-      valid-signature?))
+      valid-signature?
+      argument
+      case-use-application
+      case-use-argument
+      case-use-assumption
+      case-use-binding
+      case-use-operator
+      case-use?
+      source-binding-recursive?
+      valid-use?
+      validate-call))
     (static-report
      "runner/static/report.rkt"
      ((require racket/list

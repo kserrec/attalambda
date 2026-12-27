@@ -12,8 +12,9 @@ is on `milestone-occurrence-typing`. The private checker now handles
 guarded [List](#phase-ot3--prove-guarded-list-operations) and
 [Result](#phase-ot4--prove-guarded-result-operations) operations.
 It can [infer two inputs](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded-function)
-for a definition like `process`. [OT6](#phase-ot6--check-callers-against-the-inferred-inputs)
-will check calls against those inputs.
+for a definition like `process` and [check direct calls](#phase-ot6--check-callers-against-the-inferred-inputs).
+[OT7](#phase-ot7--explain-and-expose-the-fifth-check) will add the
+command-line selector and explain the evidence in reports.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -328,28 +329,66 @@ over 41 production files. The boundary check passed. OT6 is next.
 
 ### Phase OT6 — Check callers against the inferred inputs
 
-- [ ] 1. At each direct call instantiate the entire signature freshly.
-  Use the established outer tag to select one case, then check its
-  complete input type. A disjoint supported type or incompatible element
-  is a conflict. A function, incoming Error or unproved argument retains
-  its gap. Never use a provisional result as evidence for its own input.
-- [ ] 2. Resolve calls with an unknown argument tag after independent
-  constraints in the same scope and before generalization. In a function
-  of `x`, both orders of `(add (process x) (mult x 1))` must establish
-  Rat. For `(def again x = (process x))` the tag remains unknown. Leave
-  that wrapper partial even if later callers supply a number. Bare,
-  aliased and higher-order uses of a two-case function stay partial.
-  Retain independent conflicts and ordinary HM polymorphism and recursion.
-- [ ] 3. Compare `process` with a variant whose List arm is
-  `(if (is-nil x) 0 (mult (head x) 2))`. Both accept `(list 3)`.
-  Only the original accepts `(list TRUE FALSE)`. Reject the latter at
-  the variant's argument. Test empty Lists, String, mixed elements,
-  reversed call order, forward definitions and renamed library imports.
-  A rename preserving binding identity must retain the signature.
-- [ ] 4. Measure time, memory, arm visits and case decisions against HM
-  on increasingly nested guards and repeated calls. Check that each
-  candidate keeps at most two inputs and that new callers never cause
-  the function body to be analyzed again.
+- [x] 1. [Direct calls](runner/static/inference.rkt) instantiate both inputs
+  and the result with one fresh substitution per call. The argument's
+  outer type selects a case. Only a complete match establishes the result.
+  [Coverage](runner/static/coverage.rkt) checks the declaration, operator,
+  application, argument, selected case and substituted result. A disjoint
+  data type or incompatible element conflicts at the argument. Functions,
+  incoming Errors and unproved arguments retain their gaps.
+- [x] 2. A pending call contributes no result type. Independent constraints
+  can settle it before generalization. Both orders of adding `(process x)`
+  and `(mult x 1)` infer Rat. Nested calls can supply new evidence.
+  A wrapper with only `(process x)` stays partial even if called on a number.
+  So do bare, aliased and higher-order uses of `process`. Verified independent
+  conflicts, HM polymorphism and recursive inputs. A failed recursive
+  equation withdraws dependent selections, including generated applications.
+- [x] 3. The [call tests](tests/static-occurrence-calls-test.rkt) compare
+  `process` with a variant that doubles the first element of a nonempty
+  List. Both accept an empty List and `(list 3)`. Only `process` accepts
+  `(list TRUE FALSE)`. The variant rejects the Boolean element type at
+  the List argument. Also checked String, mixed elements, both call
+  orders, forward definitions, local shadowing, macro copies and a
+  renamed library import that preserves the original signature.
+- [x] 4. Measured the nested and repeated programs below against HM.
+  Every function retained exactly two inputs. Both checkers visited
+  each arm once. The private checker instantiated and selected once
+  per call. Increasing the number of callers left body visits unchanged.
+
+The [test generators](tests/static-occurrence-calls-test.rkt) nest unary
+functions in the true arm or alternate calls to one definition on Rat and
+List. Each row gives the median time for inference and coverage on a
+prepared view over five fresh processes, then the largest peak resident
+memory for the whole process. Measurements used corrected Racket CS 9.3
+on Linux. The last two columns count visits across both arms in each
+checker and successful selections in occurrence mode.
+
+| Input | HM ms | Occurrence ms | HM MiB | Occurrence MiB | Arm visits | Selections |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 nested functions | 2.14 | 2.08 | 81.32 | 81.28 | 8 | 4 |
+| 8 nested functions | 7.44 | 8.34 | 82.52 | 82.56 | 16 | 8 |
+| 16 nested functions | 39.99 | 42.77 | 85.05 | 85.04 | 32 | 16 |
+| 16 calls | 1.13 | 1.38 | 81.36 | 81.34 | 2 | 16 |
+| 64 calls | 3.80 | 4.33 | 84.54 | 84.45 | 2 | 64 |
+| 256 calls | 19.45 | 21.97 | 84.50 | 85.02 | 2 | 256 |
+
+Counted visits, instantiations and selections separately in a temporary
+instrumented copy. HM rejected each program and made no case selections.
+Occurrence passed all six. Solving nested functions took more than twice
+as long at each doubling in both checkers, despite a single visit per arm.
+
+All [72 predicted verdicts](docs/design/occurrence-examples.md) matched.
+Of the 40 examples left partial in OT5, 13 now pass and three now fail.
+The Boolean and String arguments to `process` fit neither input. The
+numeric List variant rejects a List of Booleans. In total 35 pass,
+24 remain partial and 13 fail. All 233 focused tests passed.
+The 288 public reports matched the saved reports byte for byte. The
+72 unchecked runs and default checks reproduced the saved output and
+exit statuses. The CLI still rejects `--check=occurrence` with exit 64.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 146 files
+with 27,991 Racket tests and 51 terminal tests in 38m23s. Purity passed
+over 41 production files. The boundary check passed. OT7 is next.
 
 ### Phase OT7 — Explain and expose the fifth check
 

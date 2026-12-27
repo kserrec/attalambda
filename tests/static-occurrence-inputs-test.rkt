@@ -213,7 +213,7 @@
   (check-true (type-variable? (at result 6))))
 
 (test-case "no caller can prove a gap or use a case signature as an ordinary arrow"
-  (for ([text '("process" "(process 2)" "(let ((p process)) (p 2))" "(process (list 1))")])
+  (for ([text '("process" "(let ((p process)) (p 2))" "(list process)")])
     (define result (infer (string-append process "\n" text)))
     (check-equal? (signature result) (signature (infer process)))
     (check-equal? (codes result) '(UNSUPPORTED_CONTRACT))

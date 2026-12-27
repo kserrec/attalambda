@@ -174,11 +174,21 @@ one HM type. Both arms must agree on the result.
 
 Only a complete proof gives the binding a private signature. Inference
 generalizes the two inputs and result together, keeping captured types
-shared. Coverage checks the signature against the binder, test, arm
-uses and result. References to these functions remain partial until
-[OT6](PLAN.md#phase-ot6--check-callers-against-the-inferred-inputs).
-The four public checkers keep their original rules. Their report
-formatter rejects private results.
+shared. At each [direct call](PLAN.md#phase-ot6--check-callers-against-the-inferred-inputs)
+it makes one fresh substitution for the whole signature. The argument's
+outer type selects an input. The complete argument must match that
+input before the result can contribute any constraints. For example,
+checking a List of numbers also requires checking its element type.
+
+A call with an unknown argument type starts with a gap. Independent
+equations in the same binding or top-level expression can supply its
+type. Inference revisits affected judgments until no more calls resolve,
+without walking the source again. It closes each binding before checking
+its callers. Bare references, ordinary aliases and higher-order uses
+of a two-input function stay partial. A renamed import keeps the
+original binding. Coverage verifies each selection against the exact
+operator, argument, declaration and result. The four public checkers
+keep their original rules. Their report formatter rejects private results.
 
 For [System F](docs/design/system-f.md), the frontend preserves the
 annotations, type binders and applications in the validated source view.

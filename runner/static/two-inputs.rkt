@@ -6,7 +6,9 @@
          "unification.rkt" "proof.rkt" "occurrence.rkt")
 (provide (struct-out arm) collect-arm input-order reversed-inputs
          (struct-out input-case) (struct-out case-domain) (struct-out case-signature)
-         close-cases environment-schemes apply-inferred-type valid-signature?)
+         close-cases environment-schemes apply-inferred-type valid-signature?
+         (struct-out case-use) (struct-out input-conflict)
+         instantiate-cases case-types solve-use valid-use?)
 (struct arm (variable uses nested) #:transparent)
 
 (define (collect-arm parameter variable visit outer)
@@ -38,7 +40,8 @@
   (define (ordered nodes)
     (sort (remove-duplicates (reverse nodes) eq?) <
           #:key (lambda (node) (or (source-node-id node) +inf.0))))
-  (values result (arm variable (ordered (if (null? uses) links uses)) (ordered nested))))
+  ;; Pending calls may still add constraints when the other arm has run.
+  (values result (lambda () (arm variable (ordered (if (null? uses) links uses)) (ordered nested)))))
 
 (define (input-order yes no)
   (and (type-form? yes) (type-form? no)
@@ -63,6 +66,52 @@
 (struct input-case (type uses nested) #:transparent)
 (struct case-domain (binding parameter test yes no) #:transparent)
 (struct case-signature (variables domain result restricted) #:transparent)
+
+;; Only the operator of this particular call gets this proof. Keep one
+;; substitution for both inputs and the result, including shared variables.
+(struct case-use proof (binding operator application argument positive? replacements assumption) #:transparent)
+(struct input-conflict problem (other) #:transparent)
+
+(define (instantiate-cases signature fresh state)
+  (define replacements
+    (for/hasheqv ([id (in-list (case-signature-variables signature))]) (values id (fresh))))
+  ;; Captures already share the surrounding solution. Only newly allocated
+  ;; variables need their data restrictions installed.
+  (define restricted
+    (for/list ([id (in-list (case-signature-restricted signature))]
+               #:when (hash-has-key? replacements id))
+      (type-variable-id (hash-ref replacements id))))
+  (values replacements
+          (solution (solution-bindings state) (append restricted (solution-restricted state)))))
+
+(define (case-types signature replacements)
+  (define domain (case-signature-domain signature))
+  (define (rename type) (substitute-type replacements type))
+  (values (rename (input-case-type (case-domain-yes domain)))
+          (rename (input-case-type (case-domain-no domain)))
+          (rename (case-signature-result signature))))
+
+(define (solve-use state evidence)
+  (if (case-use? evidence)
+      (struct-copy case-use evidence
+        [replacements (for/hasheqv ([(id type) (in-hash (case-use-replacements evidence))])
+                        (values id (apply-type state type)))])
+      evidence))
+
+(define (valid-use? signature evidence input output)
+  (define replacements (case-use-replacements evidence))
+  (and (case-signature? signature) (boolean? (case-use-positive? evidence))
+       (hash? replacements) (immutable? replacements)
+       (= (hash-count replacements) (length (case-signature-variables signature)))
+       (for/and ([id (in-list (case-signature-variables signature))])
+         (define type (hash-ref replacements id #f))
+         (and (monotype? type)
+              (or (not (memv id (case-signature-restricted signature)))
+                  (solution? (restrict-data type)))))
+       (let-values ([(yes no result) (case-types signature replacements)])
+         (and (equal? (if (case-use-positive? evidence) yes no) input)
+              (solution? (restrict-data input))
+              (or (not output) (equal? result output))))))
 
 (define (components domain result)
   (list (input-case-type (case-domain-yes domain))
