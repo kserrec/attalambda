@@ -885,3 +885,20 @@ Preserve the earlier checkers on all previously valid inputs. Keep
 erasure. System F reports a conflict on live syntax outside its
 fragment. Preserve malformed-source rejection in every mode.
 Introduce no new term binding, shell command or alias.
+
+---
+
+# Occurrence Typing Amendment (2026-12-27)
+
+Add exactly `--check=occurrence` for single files and explicit
+`--program` inputs under the existing check command conventions.
+Keep `--check` equivalent to `--check=hm` and preserve all previous
+selectors. Use the [specified reporting rules](../design/occurrence-typing.md#running-and-reporting-a-check),
+including `System: occurrence`, the HM erasure and coverage basis,
+evidence for individual uses and the existing exit statuses.
+
+The checkout comparison may show this fifth analysis on the same
+snapshot. Report descriptions of permitted inputs do not introduce
+type syntax. Preserve all Lisp source forms and existing bindings.
+Add no reserved name, alias, prompt command, implicit analysis,
+combined check-and-run mode or runtime operation.

@@ -5,11 +5,338 @@
 [AttaLambda 0.12.0](docs/releases/0.12.0.md) ships the reviewed
 [practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
 in its offline guide. The [website](https://attalambda.com/learn#kinds)
-covers all four checkers. [Learning tools](#learning-tools) are implemented
-and verified on `milestone-learning-tools`. Try the
-[comparison guide](docs/design/learning-tools.md). This work adds no
-object-language syntax or runtime behavior and has no release number.
+covers the four released checkers. [Learning tools](#learning-tools)
+landed on `main` at `3a92792`. Try the [comparison guide](docs/design/learning-tools.md)
+from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md)
+is on `milestone-occurrence-typing`. [OT2](#phase-ot2--track-what-each-branch-knows)
+will start private implementation.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
+
+## Occurrence typing
+
+**Planned fifth checker.** The review of [learning tools](#learning-tools)
+passed seven focused tests and both structural checks. Kyle approved
+the merge. Verified the fast-forward on GitHub and branched from
+`main` at `3a92792`. Follow the [execution rules](#how-to-execute-the-plan)
+and [verification for each phase](#verification-for-each-phase).
+No implementation or release number yet.
+
+A test can teach the checker something about a variable inside one branch
+of an `if`. This is occurrence typing. In this sum, the only way to reach
+`head` and `tail` is for the test on that very List to have returned
+false. Both operations are safe there.
+The recursive call must test its own input again. The tail could be empty.
+
+```racket
+#lang attalambda
+(rec sum xs =
+  (if (is-nil xs)
+      0
+      (add (head xs) (sum (tail xs)))))
+(print (sum (list 1 2 3)))
+```
+
+The same reasoning works for a Result. If division returns Err, the
+program selects zero without calling `unwrap-ok`.
+
+```racket
+#lang attalambda
+(def ratio r =
+  (if (is-ok r) (unwrap-ok r) 0))
+(print (ratio (div 6 2)))
+```
+
+### What can we infer about the input?
+
+```racket
+#lang attalambda
+(def process x =
+  (if (is-list x)
+      (len x)
+      (mult x 2)))
+(print (process 5))
+(print (process (list 1 2 3)))
+```
+
+`(is-list 5)` and `(is-list TRUE)` both return false. That rules out a List,
+but only one of these inputs can be doubled. How can the checker tell?
+
+The proposed checker learns **which inputs the function accepts** from
+both branches. `len` needs a List. Its elements can have any one supported
+data type. `mult` needs a Rat. Both branches return Rat. Check the body
+for those two alternatives, then require each caller to supply one of
+them. The definition alone must give the same answer before seeing a call.
+A List of Booleans qualifies. A single Boolean fails at the call. The
+guard alone proves nothing about element type, length or numeric input.
+
+This example needs two rules. Occurrence typing narrows a known set of
+possibilities inside a branch. Inferring that set for an unannotated
+parameter is a separate, deliberately limited extension in OT5–OT6.
+The sum and ratio must work without it.
+
+### What changes for a learner?
+
+Measured with the Linux 0.12.0 executable, running each file separately
+and checking it under each of the four explicit selectors. Only the
+last column is a target. The two adjacent prints in `process` produce
+`10` and `3` with no separator. Error entries summarize the output.
+
+| Program or single change | Run | Simple and HM | System F and Fω | Occurrence goal |
+| --- | --- | --- | --- | --- |
+| Guarded sum above | `6` | PARTIAL | PARTIAL | FULL PASS |
+| Same sum using `list-case` | `6` | FULL PASS | PARTIAL | FULL PASS |
+| Guarded ratio above | `3` | PARTIAL | PARTIAL | FULL PASS |
+| `(if (is-nil xs) 0 (head xs))` on `(list 7)` | `7` | PARTIAL | PARTIAL | FULL PASS |
+| Replace that body with `(head xs)` | `7` | PARTIAL | PARTIAL | PARTIAL |
+| `(if (is-nil xs) (head xs) 0)` on `(list)` | Empty List Error | PARTIAL | PARTIAL | FAIL |
+| Test `xs` but take `(head ys)` with `xs` set to `(list 7)` and `ys` to `(list)` | Empty List Error | PARTIAL | PARTIAL | PARTIAL |
+| Take `(head (tail xs))` in the nonempty arm on `(list 7)` | Empty List Error | PARTIAL | PARTIAL | PARTIAL |
+| Replace the empty arm with `(error-to-string (head xs))` and the other with `"ok"`, on `(list)` | Error text as a String | PARTIAL | PARTIAL | FULL PASS |
+| Use `(if (is-err r) 0 (unwrap-ok r))` on `(div 6 0)` | `0` | PARTIAL | PARTIAL | FULL PASS |
+| `process` above | `103` | FAIL | PARTIAL | FULL PASS |
+| `process` definition alone, or both calls without print | No output | FAIL | PARTIAL | FULL PASS |
+| Swap the branches of `process` | Two argument Errors | FAIL | PARTIAL | FAIL |
+| Replace both calls with `(print (process TRUE))` | Argument Error | FAIL | PARTIAL | FAIL |
+| Call `process` on `(list TRUE FALSE)` | `2` | FAIL | PARTIAL | FULL PASS |
+| Replace `(len x)` with `(head x)` and call on `(list)` | Empty List Error | FAIL | PARTIAL | PARTIAL |
+| Call `process` on `(head (list 2))` | `4` | FAIL | PARTIAL | PARTIAL |
+
+HM reports a possible Error at each of `head`, `tail` and `unwrap-ok`.
+For `process`, HM requires one input type and reports a conflict at
+the first argument of `mult`. The explicit checkers lack annotations
+in these examples. Preserve the original explanations in all four modes.
+
+### Can the same written expression be safe in only one place?
+
+```racket
+#lang attalambda
+(define-syntax both (syntax-rules () ((_ xs e) (add (if (is-nil xs) 0 e) e))))
+(def double xs = (both xs (head xs)))
+(print (double (list 2)))
+```
+
+The macro expands the body of `double` to
+`(add (if (is-nil xs) 0 (head xs)) (head xs))`. On 0.12.0 the program
+prints `4`. All four checkers report PARTIAL. HM points twice at the
+same written `head`, once for each copy. The new checker should prove
+the first access safe and leave the second unproved. The program and
+the written expression both stay partial. A learner must be able to
+inspect the two different reasons at the same source position.
+
+### Scope and specification decision
+
+The approved selector is `--check=occurrence` for files and `--program`.
+Start from Hindley–Milner (HM) inference on the same expanded, erased
+source. Keep `--check` equivalent to `--check=hm`. Add no source syntax,
+reserved names, annotations, implicit checks, runtime tags or shell commands.
+Every program still runs as the same lazy, pure untyped lambda term.
+Keep runtime contracts, Error propagation and the single host intact.
+Checking must never run the program.
+
+Kyle approved the [occurrence typing amendments](docs/specifications/README.md#occurrence-typing-amendments-2026-12-27).
+The [original checking limits](docs/specifications/01-greenfield-core-language.md#optional-static-checking-amendment-2026-09-17)
+and the [Lisp data predicate rules](docs/specifications/01-greenfield-core-language.md#lisp-data-amendment-2026-12-23)
+still govern the four released modes. Only the new checker can use
+branch evidence to discharge an individual operation's gap or infer
+two possible inputs for `process`. Keep proofs within the
+[static analysis boundary](docs/specifications/02-type-tags-and-absolute-lambda-purity.md#occurrence-typing-amendment-2026-12-27).
+
+Defer user-written unions, general subtyping, refinements such as nonzero
+divisors, arbitrary logical combinations of tests, user-defined predicates,
+effect analysis and termination proofs. A full pass concerns the checked
+contracts when values are produced. It cannot promise successful execution.
+
+### Phase OT1 — Settle the rules and record the comparison
+
+- [x] 1. Recorded the [18 comparisons, macro and 53 further cases](docs/design/occurrence-examples.md)
+  with exact sources, output, status, coverage and diagnostic positions.
+  Ran 72 programs under Linux 0.12.0 and made 360 independent checks.
+  Every default report matched HM byte for byte with the same exit code.
+  Replayed the 73 source listings at `3a92792`. All 72 outputs and 288
+  comparison-tool verdicts and coverage counts matched the release.
+  Verified erasure on 13 examples. The checkout tool distinguished
+  copies 7 and 11 at the same written `head`. The fifth verdicts are
+  predictions.
+- [x] 2. The [design](docs/design/occurrence-typing.md) derives the
+  guarded accesses, the two input cases and each call obligation.
+  It specifies erasure, lazy demand, recursive assumptions, coverage,
+  diagnostics and limits against all three specifications and the
+  [audited contracts](docs/static-checking-contracts.md).
+- [x] 3. Appended the approved amendments and updated the index and
+  hashes. Verified the original bytes against `3a92792`, both sets of
+  hashes and all local links in the design and comparison. On the
+  same executable inputs, `./run-all-tests.sh` passed 141 files with
+  27,920 Racket tests and 51 terminal tests in 46m51s on corrected
+  Racket CS 9.3. Purity passed over 41 production files. The boundary
+  check passed. Only documentation changed. OT2 is next.
+
+### Phase OT2 — Track what each branch knows
+
+- [ ] 1. Reuse the validated, erased source view, HM solver and source
+  accounting on a private path. With the new rules disabled, require
+  the same judgments, gaps and counts as HM on the [corpus](docs/static-checking-corpus.md).
+  Classify each new unit and test the import boundary as it is added.
+- [ ] 2. Recognize a fully applied built-in `if` with a direct predicate
+  on one bound variable. Resolve operators by catalog identity. Follow
+  unary applications, including written intermediate calls and generated
+  `cond` branches. [Generated nodes](lang/static-source.rkt) can lack
+  their own source ID. Identify the test and use in the expanded tree
+  without inventing counted expressions or relying on source positions.
+- [ ] 3. Record the checked guard, branch, binding identity and proof
+  dependencies. Only the same binding under the same assumptions can
+  use that fact. A closure may retain a fact about its captured value.
+  Shadowing, another parameter of the same type, a fresh invocation,
+  an alias or repeated computation supplies no such evidence. Test each,
+  including shadowing of `if` and the predicates themselves.
+- [ ] 4. Check both arms, including unselected code. Keep facts local
+  to the arm, solve constraints on outer bindings together and require
+  a common result type. At the join restore incoming facts. A contradictory
+  path grants no new facts. If an assumption fails, invalidate all evidence
+  derived from it, even when the use and guard occupy different subtrees.
+  Preserve independent diagnostics and judgments.
+
+### Phase OT3 — Prove guarded List operations
+
+- [ ] 1. For a checked List, `is-nil` establishes empty in the true arm
+  and nonempty in the false arm. Require proof of the test and input.
+  A partial contract's suggested output never supplies such proof.
+- [ ] 2. [Inference](runner/static/inference.rkt) currently records a gap
+  at the operator before seeing the operand. For a direct `head` or
+  `tail` application link the operator's proof to that exact argument
+  and guard. Validate this link in [coverage](runner/static/coverage.rkt)
+  before counting either node as checked. Record a proof specific to
+  this use at the operator. Never give `head` a reusable
+  promise to return an element for every List. Leave the shared catalog,
+  bare operators, aliases and unrelated obligations intact.
+- [ ] 3. For a nonempty List establish the element or List type. For an
+  empty List establish `Error`. Require both the reversed-guard conflict
+  and the successful `error-to-string` case in the table. Check the sum
+  against `list-case`, the macro example, a captured List, a shadowed
+  name, a second List and a possibly empty tail.
+- [ ] 4. Check the recursive self assumption before publishing results.
+  In `(rec bad x = (let ((xs (bad x))) (if (is-nil xs) 0 (head xs))))`
+  the self call must return a List but the body returns Rat. Require
+  FAIL and retract the dependent proof. Leave the function uncalled.
+  The valid sum must still pass without carrying facts into the next call.
+
+### Phase OT4 — Prove guarded Result operations
+
+- [ ] 1. For a checked Result, `is-ok` establishes Ok or Err in the
+  corresponding arms. Reverse them for `is-err`. Apply the same proof
+  checks to `unwrap-ok`. Establish the payload on Ok and `Error` on Err.
+  An unknown variant stays partial. Keep the `unwrap-err` contract.
+- [ ] 2. Test both outcomes of division, reversed guards and explicit
+  Error handling. Checking one Result and unwrapping another stays
+  partial. Compare one shared `let` binding with two calls written
+  identically. Only the shared value qualifies. Preserve unrelated gaps
+  and distinguish Result Err from a propagated Error.
+- [ ] 3. Verify that checking consumes no program input and performs
+  no program effects. Compare unchecked runs with a shared read and
+  two separate reads, and a branch that would diverge if forced.
+
+### Phase OT5 — Infer the two possible inputs of a guarded function
+
+- [ ] 1. Limit the rule to a nonrecursive unary function bound by `def`
+  or `let` whose body directly tests its fresh parameter with `is-list`
+  in the outer `if`. Use the expanded binding structure. A generated
+  equivalent must behave identically. Keep ordinary HM rules elsewhere.
+- [ ] 2. Give only the parameter a separate fresh, monomorphic data
+  variable in each arm. Collect the input requirements of both arms
+  before equating results or considering calls. Audited input contracts
+  count even if the output is unproved. In particular, `head` requires
+  a List but still needs a nonempty proof. Never use a success hint to
+  infer an alternative or turn a gap into a type.
+- [ ] 3. When the arms demand a List and a known disjoint data shape,
+  verify the List is required in the true arm and the other shape in
+  the false arm. Reject reversed demands at their uses. Otherwise equate
+  the parameter types as in HM. For `(if (is-list x) 1 0)` retain the
+  full supported data domain. Neither the test nor its negation implies
+  a particular element type or numeric input. Test the fallback against
+  HM with no demands, one demand and two compatible demands.
+- [ ] 4. Solve both arms with one shared environment for captured
+  variables. Reject a captured `y` used as `(len y)` in one arm and as
+  the multiplier in `(mult x y)` in the other. Check the common result
+  independently. Preserve occurs checks and discard all tentative
+  bindings from failed equations. Visit each arm once per inference,
+  including nested eligible definitions. Never search combinations of paths.
+- [ ] 5. Only for a complete proof, store the two inputs and one result
+  together as a private signature. Generalize them together, excluding
+  free variables in the solved environment. Preserve shared variables
+  and data restrictions. Validate the function, the tested parameter
+  and all uses against this signature in occurrence mode alone. Keep
+  [ordinary HM types](runner/static/types.rkt) unchanged. An incomplete
+  definition retains its reasons and dependencies and exports no
+  successful signature.
+
+### Phase OT6 — Check callers against the inferred inputs
+
+- [ ] 1. At each direct call instantiate the entire signature freshly.
+  Use the established outer tag to select one case, then check its
+  complete input type. A disjoint supported type or incompatible element
+  is a conflict. A function, incoming Error or unproved argument retains
+  its gap. Never use a provisional result as evidence for its own input.
+- [ ] 2. Resolve calls with an unknown argument tag after independent
+  constraints in the same scope and before generalization. In a function
+  of `x`, both orders of `(add (process x) (mult x 1))` must establish
+  Rat. For `(def again x = (process x))` the tag remains unknown. Leave
+  that wrapper partial even if later callers supply a number. Bare,
+  aliased and higher-order uses of a two-case function stay partial.
+  Retain independent conflicts and ordinary HM polymorphism and recursion.
+- [ ] 3. Compare `process` with a variant whose List arm is
+  `(if (is-nil x) 0 (mult (head x) 2))`. Both accept `(list 3)`.
+  Only the original accepts `(list TRUE FALSE)`. Reject the latter at
+  the variant's argument. Test empty Lists, String, mixed elements,
+  reversed call order, forward definitions and renamed library imports.
+  A rename preserving binding identity must retain the signature.
+- [ ] 4. Measure time, memory, arm visits and case decisions against HM
+  on increasingly nested guards and repeated calls. Check that each
+  candidate keeps at most two inputs and that new callers never cause
+  the function body to be analyzed again.
+
+### Phase OT7 — Explain and expose the fifth check
+
+- [ ] 1. Trace the checked fact through [proof](runner/static/proof.rkt),
+  [coverage](runner/static/coverage.rkt) and [report](runner/static/report.rkt).
+  Show the guard, selected arm and exact use. Explain how each input
+  requirement was inferred and which requirement a failed call violates.
+  Reject missing, duplicated, wrong-branch or unrelated evidence as
+  internal failure. Keep coverage denominators identical to HM.
+- [ ] 2. Add the selector to file and closed-program analysis. Exercise
+  help, invalid arguments and source, interruption, report delivery
+  failure and exit statuses. Conflicts outrank gaps while retaining
+  both. Compare the four old selectors, default checking, ordinary
+  execution and interactive behavior against the baseline.
+- [ ] 3. Add the fifth comparison to the [offline tool](tooling/learn.rkt).
+  Use the macro example to verify that only the guarded copy is proved.
+  Trace facts across a renamed library binding. Test quotation, discarded
+  syntax and erasure of System F and Fω annotations. Compare each local
+  judgment with the individual checker on the same snapshot.
+
+### Phase OT8 — Review the guarantees and prepare the candidate
+
+- [ ] 1. Independently review every rule that turns a gap into a proof.
+  Enumerate small Lists, both Result variants and supported input tags.
+  Compare predicted shapes with observed values in isolated runtime
+  tests. Check erased terms, lazy demand, sharing, effect counts, purity
+  and boundaries. Record counterexamples as regressions before closing.
+  Compare coverage for the full corpus. Explain every new verdict at
+  the source and require identical results in the original modes.
+- [ ] 2. Write the five-way comparison in the candidate documentation.
+  Walk through the sum, ratio, `process` and their failures. Update the
+  reference, contracts, corpus, architecture and offline guide under
+  [candidate preparation](#candidate-preparation). Verify every example
+  and keep released 0.12.0 instructions accurate.
+
+### Phase OT9 — Verify a clean candidate
+
+- [ ] 1. Follow [candidate verification](#candidate-verification). Repeat
+  the comparison and old-mode regressions from source and the relocated
+  Linux archive, including multi-file checks and ordinary unchecked runs.
+  Verify the checkout learning tool separately.
+- [ ] 2. Record the exact build, results, remaining limits and evidence
+  for all five modes. Repeat verification after any correction. Stop
+  with a reviewed candidate. Merge, release and website publication
+  remain separate decisions.
 
 ## Learning tools
 
@@ -121,7 +448,7 @@ for the first three milestones.
 | 4 | [System Fω](#system-f-omega) | Use one function over two different type constructors, such as List and Option. Supply the operation for each. |
 | 5 | [Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs) | Interpret a quoted lambda term and find free variables without running it. Test the limits of the existing libraries. |
 | 6 | Learning tools | Inspect expansion and compare checker explanations at the same source location without running a program. |
-| 7 | Occurrence typing and refinements | Compare a guarded List access with an unguarded one, then express a stronger requirement such as a nonzero divisor. |
+| 7 | [Occurrence typing](#occurrence-typing) and later refinements | Compare guarded and unguarded access. Infer the inputs of `process`. Later, express requirements such as a nonzero divisor. |
 | 8 | Effects and resources | Separate what a computation might do from how often a binding can be used. Compare affine and linear rules. |
 | 9 | Termination and dependent types | Contrast structural recursion with an unrestricted loop, then relate a valid index to a particular List's length. |
 | 10 | Calculus of Constructions | Explain how dependent functions, polymorphism and type operators fit together in a restricted proof language. |
@@ -130,8 +457,9 @@ These numbers describe the proposed order in this roadmap. Historical
 milestone numbers and released versions stay as recorded below.
 The first three milestones give the language its Lisp foundations.
 System Fω adds the fourth checker. The practical programs exercise
-those foundations. [Learning tools](#learning-tools) follow those programs. Later entries are
-[proposals to develop](#after-the-lisp-foundations),
+those foundations. [Learning tools](#learning-tools) follow those programs.
+[Occurrence typing](#occurrence-typing) is the next milestone. The
+[remaining proposals](#after-the-lisp-foundations) follow it,
 with no assigned versions. The [project direction](#direction) still sets
 the priorities.
 
@@ -2223,8 +2551,9 @@ current modes and give a runnable example where the rule makes a difference.
     and Fω accept one and reject the other while both erase to the
     same term and print `42` when run. Show what remains unproved
     under simple and HM.
-- **7–8. Stronger checks.** Start with the guarded List sum and guarded
-  Result unwrap. Keep occurrence typing separate from general refinements.
+- **7–8. Stronger checks.** Start [occurrence typing](#occurrence-typing)
+  with the guarded List sum and guarded Result unwrap. Infer the two
+  possible inputs of `process` separately. Defer general refinements.
   For effects, distinguish constructing a request from performing it.
   For affine and linear checking, distinguish using a binding at most
   once from using it exactly once. Explain what laziness and sharing mean

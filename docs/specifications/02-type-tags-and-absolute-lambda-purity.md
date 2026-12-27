@@ -947,3 +947,24 @@ analysis may check kinds or compute with type operators. It must use
 the existing closed snapshot without executing the program. No new
 source authority, runtime registry, evaluator for terms or dependency
 on the checker from object-language computation is authorized.
+
+---
+
+# Occurrence Typing Amendment (2026-12-27)
+
+The [occurrence checker](../design/occurrence-typing.md) may use
+the existing private static analysis boundary. Its branch facts,
+two-input signatures, substitutions, dependencies and proofs are
+inert checker metadata. Associate every proof with its resolved
+binding and exact expanded use, including generated and copied code.
+Validate projections, assumptions and proof dependencies before
+awarding coverage. Reject missing or inconsistent internal evidence
+as an operational failure.
+
+Retain the same erasure, lexical identities, unary applications,
+sharing, laziness, divergence, Error propagation and effect ordering
+whether a check succeeds, fails, remains partial or is never requested.
+Checking may neither execute user code nor perform a program effect.
+A proof authorizes no change to an object-language term, runtime
+contract, tag or host capability. Preserve individual classification
+of private tooling and the existing closed source boundary.

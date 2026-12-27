@@ -15,6 +15,8 @@ The [module amendments](#modules-and-libraries-amendments-2026-12-24)
 specify [modules and libraries](../design/modules.md), now on `main`.
 The [System Fω amendments](#system-f-omega-amendments-2026-12-25)
 define the fourth optional checker, available in [0.12.0](../releases/0.12.0.md).
+The [occurrence typing amendments](#occurrence-typing-amendments-2026-12-27)
+specify the planned fifth checker. It is unavailable in 0.12.0.
 
 These files are the canonical design inputs for AttaLambda. Phase 27 updated
 only the superseded project identity from the original brief. Step 31.1
@@ -81,9 +83,9 @@ and List contracts it explicitly changes; all other contracts remain in force.
 
 | File | SHA-256 |
 | --- | --- |
-| `01-greenfield-core-language.md` | `1c305280fe330b103792cddfee45cfc47c5aa09ce2ea827428cbe6b5dc3e28bc` |
-| `02-type-tags-and-absolute-lambda-purity.md` | `9f2df29576c321fb7a509511eda984d3f7aa4ce4b5b9dea5c74ed4eb3e5b3f53` |
-| `03-canonical-public-naming-and-host-isolation.md` | `e26fa613cc2de04cd410e901b0c664300fb62026444b91171b14cecb3202fae7` |
+| `01-greenfield-core-language.md` | `4236f0a0847c165fe4b84f3a697a094571a0ca76605d6844d24dd6ea9fb32b21` |
+| `02-type-tags-and-absolute-lambda-purity.md` | `1fb58af46ddc57f49f7f3bd018040c4c03801e5d1477632569c66e16de59fe8e` |
+| `03-canonical-public-naming-and-host-isolation.md` | `f4062a320da596ebb030e2018d4ea30ddc0a2911c6fb4bf7a8f476c48304e9b8` |
 
 If a specification copy changes intentionally, update its hash here in the
 same commit and explain why.
@@ -297,3 +299,17 @@ object-language runtime and host capabilities remain unchanged.
 | [Core language](01-greenfield-core-language.md#system-f-omega-amendment-2026-12-25) | Kinds, application, equality and contracts | `0ed02d2e65f80318c97f863d157918c3c17984d1c87585e58256ef927ac808b9` |
 | [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#system-f-omega-amendment-2026-12-25) | Erasure and the analysis boundary | `542f0a5c24edbe68cc6479fdcea3d638a2e623a078ae5554ea9114fdc7c0b76b` |
 | [Canonical naming](03-canonical-public-naming-and-host-isolation.md#system-f-omega-amendment-2026-12-25) | Type grammar, checker selection and reporting | `5dcd81a1549116eccffac748410d4267b3f795b0d3215ff864efa03faec6dafc` |
+
+## Occurrence typing amendments (2026-12-27)
+
+These amendments authorize the [design](../design/occurrence-typing.md)
+for an optional fifth checker on `milestone-occurrence-typing`.
+The [comparison](../design/occurrence-examples.md) distinguishes
+measured 0.12.0 behavior from the proposed judgments. The amendments
+preserve every preceding byte and add no source syntax or runtime behavior.
+
+| Amendment | Scope | SHA-256 before amendment at `3a92792` |
+| --- | --- | --- |
+| [Core language](01-greenfield-core-language.md#occurrence-typing-amendment-2026-12-27) | Guarded contracts, two possible inputs and direct calls | `1c305280fe330b103792cddfee45cfc47c5aa09ce2ea827428cbe6b5dc3e28bc` |
+| [Absolute purity](02-type-tags-and-absolute-lambda-purity.md#occurrence-typing-amendment-2026-12-27) | Evidence, erasure and the static analysis boundary | `9f2df29576c321fb7a509511eda984d3f7aa4ce4b5b9dea5c74ed4eb3e5b3f53` |
+| [Canonical naming](03-canonical-public-naming-and-host-isolation.md#occurrence-typing-amendment-2026-12-27) | Checker selection and reporting | `e26fa613cc2de04cd410e901b0c664300fb62026444b91171b14cecb3202fae7` |

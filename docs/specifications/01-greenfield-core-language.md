@@ -2917,3 +2917,37 @@ exposed obligations after substitution and normalization. A kind alone
 never proves a data contract. Keep existing partial results, recursive
 assumption rules, conflict precedence and coverage requirements.
 Do not infer missing term parameter types from expected types.
+
+---
+
+# Occurrence Typing Amendment (2026-12-27)
+
+Add a separate optional inference mode governed by the
+[occurrence typing design](../design/occurrence-typing.md).
+Only in this mode, supersede the earlier limits on predicate
+refinement, partial operations and unions to the extent below.
+The four existing modes retain their rules and verdicts.
+
+Start from HM on the validated erasure. In a fully applied built-in
+`if`, a direct, established test of a binding by `is-nil`, `is-ok`
+or `is-err` supplies a fact in each arm. At a direct application
+to that binding, establish the specific normal result of `head`,
+`tail` or `unwrap-ok` when the fact settles its possible Error.
+An empty List or wrong Result variant gives Error. Count the
+operator as proved only for that particular checked use. Keep the
+ordinary partial contract in every other context. Require a common
+result, check both arms and retain independent gaps and conflicts.
+
+`is-list` can discriminate outer tags. For a nonrecursive unary
+`def` or `let` function directly testing its own parameter, allow
+[exactly two inferred inputs](../design/occurrence-typing.md#inferring-two-inputs)
+when the arms require a List and a disjoint supported data shape.
+Validate their orientation, share all outer constraints and check one
+common result. At every direct call prove the entire argument fits
+one input. Preserve data restrictions and monomorphic recursive
+assumptions. An unknown tag supplies no proof. A false predicate
+alone never implies Rat.
+
+Use the [specified evidence and coverage](../design/occurrence-typing.md#evidence-and-coverage).
+Preserve source accounting and conflict precedence. Authorize no
+general union syntax, subtyping, new term form or runtime change.
