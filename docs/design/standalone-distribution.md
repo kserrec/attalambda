@@ -457,6 +457,33 @@ files, checksums, support claims, and public action.
 
 ## Public release ledger
 
+### AttaLambda 0.12.0 — 2026-12-26 UTC
+
+[Release 498990015](https://github.com/kserrec/attalambda/releases/tag/v0.12.0)
+was published at `2026-12-26T23:55:22Z`. Annotated tag `v0.12.0`,
+object `50c3e93eaf6f13180052dddc32642e41674e7ff8`, points to
+`5a66c8de58b0fab880aaa9b3e86bac72b89da0e5`, tree
+`aab1a695d71d748e497fba2767118cb06b9b503f`. The clean Linux x86-64 build
+used corrected Racket CS 9.3. The [release notes](../releases/0.12.0.md)
+compare all four checkers.
+
+| Asset | GitHub ID | Bytes | SHA-256 |
+| --- | ---: | ---: | --- |
+| `attalambda-0.12.0-linux-x86_64.tar.gz` | 949290304 | 20,483,479 | `1c15ab7964e643e90667af76fa2886eba2998c81f201b8390e7f8f91c193fb2f` |
+| `SHA256SUMS` | 949290311 | 104 | `8c4eb21018483f05b6cecb76702cdba42e3b37e44c694ddfb08ed1343099644c` |
+
+The internal manifest has SHA-256
+`653840df76041a0d9860c1c547f831e300ad53f322e26e951faa35c5f7046f31`.
+Both draft and unauthenticated public downloads matched the build byte
+for byte. The download directory created files with mode 0664. We set
+both local files to 0644 as required by the consumer harness. The
+original and public archives passed isolated installation and relocation
+on Ubuntu 24.04 without a system Racket. Both paths passed all four
+checks of the guide programs with the expected verdicts, the default
+mode, practical Lisp programs and 26 terminal tests. The ten earlier
+releases retained their tags, publication dates, asset IDs, sizes and
+digests. See the [handoff](../../HANDOFF.md) for site verification.
+
 ### AttaLambda 0.11.0 — 2026-12-23 UTC
 
 [Release 494892851](https://github.com/kserrec/attalambda/releases/tag/v0.11.0)

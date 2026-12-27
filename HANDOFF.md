@@ -1,4 +1,37 @@
-# AttaLambda 0.11.0 — explicit System F
+# AttaLambda 0.12.0 — Lisp programs and System Fω
+
+[Published 2026-12-26 UTC](https://github.com/kserrec/attalambda/releases/tag/v0.12.0).
+The tag points to `5a66c8de58b0fab880aaa9b3e86bac72b89da0e5` on
+`main`. The [release ledger](docs/design/standalone-distribution.md#public-release-ledger)
+identifies the two public assets and their checksums. Linux x86-64 is
+the only supported binary. The downloaded archive passed installation
+and relocation checks without an installed Racket.
+
+The [main workflow](https://github.com/kserrec/attalambda/actions/runs/52025470290)
+passed all ten jobs, including Linux, Windows, Intel Mac and Apple Silicon
+installation checks. The local source suite passed before the commit
+and again from a clean checkout of it. Both runs used corrected Racket
+CS 9.3 without a registered AttaLambda package. Each passed 140 files,
+27,913 Racket tests, 51 terminal tests, purity over 41 production files
+and the repository boundary check.
+
+The [website](https://attalambda.com/examples#kinds) now covers four
+checkers, Lisp data, hygienic macros, modules and the interpreter.
+[Site verification](https://github.com/kserrec/attalambda-site/blob/b60205d2fbdaf3a8249ea8c34b3bcd2c3bcf07a1/PLAN.md)
+covers 33 program runs and 120 checking commands per path. One initial
+source run of the `list-case` sum with `--check=simple` returned 70
+during concurrent testing. Its cause remains unknown. It passed unchanged
+on a direct repeat, 32 further source runs, the full repeated comparison
+and the packaged executable. No checker code or timeout changed.
+
+The [memory experiment](docs/design/practical-lisp-measurements.md#can-we-change-the-fixed-point-for-every-program)
+found a space saving that repeated an observable write. Recursion still
+shares demanded steps and long input streams can retain them. The
+[plan](PLAN.md#learning-tools) describes the next source-only work.
+
+---
+
+# AttaLambda 0.11.0 — historical publication record
 
 [Release 0.11.0](https://github.com/kserrec/attalambda/releases/tag/v0.11.0)
 was published on 2026-12-23. Linux x86-64 remains the only supported binary.

@@ -2,15 +2,37 @@
 
 ## Current work
 
-[Practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
-passed [review](#review-of-practical-lisp-programs) and
-[Linux verification](#verification-of-the-reviewed-practical-lisp-programs).
-Local `main` fast-forwarded from `6a5e9d0` to `978091a`.
-The approved sequence is to finish the memory investigation, ship
-[0.12.0](docs/releases/0.12.0.md), update the website, then build
-[learning tools](#after-the-lisp-foundations) before adding a checker.
-The [project direction](#direction) and [execution rules](#how-to-execute-the-plan)
-continue to apply. No new runtime forms or effects are planned.
+[AttaLambda 0.12.0](docs/releases/0.12.0.md) ships the reviewed
+[practical Lisp programs](#lisp-milestone-5--practical-lisp-programs)
+in its offline guide. The [website](https://attalambda.com/learn#kinds)
+covers all four checkers. The next milestone is [learning tools](#learning-tools).
+Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
+
+## Learning tools
+
+This milestone adds an offline tool for a checkout. Keep it independent
+of the 0.12.0 executable, the AttaLambda prompt and all production imports.
+There is no language change or new binary release.
+
+### Phase T1 — Design the comparison
+
+- [ ] 1. Inspect the file and program loaders, the expander's recorded
+  macro replacements, validated source and erasure, expression registry,
+  proofs and coverage. Check the [two exercises](#after-the-lisp-foundations).
+- [ ] 2. Specify how to follow a call to its rule, distinguish identical
+  spellings, show the unary term and compare each surviving occurrence.
+  Keep execution, shell history and program input outside the tool.
+
+### Phase T2 — Compare four checks and show erasure
+
+- [ ] 1. Build the comparison from a single snapshot. Reuse the trusted
+  reader, expander, checks and final coverage validation. Support a file
+  or closed program, a selected location and repeated inspection.
+- [ ] 2. Cover the two exercises, repeated and discarded substitutions,
+  quotation, modules, higher kinds, invalid input and effectful bodies.
+  Compare with the four individual checkers and test the actual command.
+- [ ] 3. Teach the workflow, verify all examples and run the full suite,
+  purity and boundary checks. Preserve the published archive.
 
 ## Release 0.12.0
 
@@ -36,15 +58,22 @@ continue to apply. No new runtime forms or effects are planned.
 
 ### Phase R2 — Publish the Linux archive and update the site
 
-- [ ] 1. Build on a clean checkout, check both installation locations
-  and compare the examples against the exact executable.
-- [ ] 2. Tag the tested commit. Publish only the Linux x86-64 archive
-  and its checksum. Download both anonymously and repeat the tests.
-- [ ] 3. Publish the verified five pages in the site repository.
-  Preserve existing links and lessons, compare four checkers and add a
-  path through quotation, macros, modules and the interpreter. Verify
-  both domains, then record the [release ledger](docs/design/standalone-distribution.md#public-release-ledger)
-  and [handoff](HANDOFF.md).
+- [x] 1. Merged the reviewed work through `978091a` and release
+  preparation at `5a66c8d`. All ten [main jobs](https://github.com/kserrec/attalambda/actions/runs/52025470290)
+  passed. Built the Linux archive from a clean checkout of that commit.
+  Verified the installed command before and after relocation.
+- [x] 2. Published [v0.12.0](https://github.com/kserrec/attalambda/releases/tag/v0.12.0)
+  with only the Linux x86-64 archive and checksum. Draft and anonymous
+  downloads matched. The downloaded copy passed the same tests.
+  The [ledger](docs/design/standalone-distribution.md#public-release-ledger)
+  identifies all assets.
+- [x] 3. The [site](https://attalambda.com/learn#kinds) now covers
+  the four checkers, quotation, macros, modules and the interpreter.
+  Verified both domains against the five pages, stylesheet and license.
+  A clean checkout of the tag passed the 140-file suite again in 40m12s
+  with 27,913 Racket tests, 51 terminal tests and both structural checks.
+  The [handoff](HANDOFF.md) records the one intermittent source check
+  and the repeated results.
 
 ## Lisp roadmap
 
@@ -86,7 +115,7 @@ These numbers describe the proposed order in this roadmap. Historical
 milestone numbers and released versions stay as recorded below.
 The first three milestones give the language its Lisp foundations.
 System Fω adds the fourth checker. The practical programs exercise
-those foundations. Learning tools and later entries are
+those foundations. [Learning tools](#learning-tools) come next. Later entries are
 [proposals to develop](#after-the-lisp-foundations),
 with no assigned versions. The [project direction](#direction) still sets
 the priorities.
