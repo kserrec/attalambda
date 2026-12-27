@@ -3,7 +3,8 @@
 ;; Dependency order is for analysis only. No runtime module is reordered or run.
 (require racket/list "../../lang/static-data.rkt" "../../lang/macro-data.rkt"
          "inference.rkt" "proof.rkt" "types.rkt" "substitution.rkt" "unification.rkt"
-         "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt" "occurrence.rkt")
+         "contracts.rkt" "systems.rkt" "system-f.rkt" "system-f-omega.rkt" "occurrence.rkt"
+         "two-inputs.rkt")
 (provide (struct-out definition-result) (struct-out analysis) analyze-view analysis-proof
          analyze-f-view system-f-analysis? omega-analysis? analysis-macros analyze-occurrence-view
          (struct-out occurrence-analysis))
@@ -133,7 +134,7 @@
     (define complete? (eq? (proof-status final-proof) 'established))
     (define (normalize item)
       (define inputs (judgment-inputs item))
-      (judgment (and (judgment-type item) (apply-type final-state (judgment-type item)))
+      (judgment (apply-inferred-type final-state (judgment-type item))
                 (judgment-proof item)
                 (and inputs (struct-copy call-inputs inputs [type (apply-type final-state (call-inputs-type inputs))]))))
     (define final-nodes
@@ -157,6 +158,16 @@
               (ormap values children)))
         (when (and depends? key)
           (define item (hash-ref final-nodes key))
+          ;; A local function can capture self. Withdraw its paired input
+          ;; evidence too, keeping the ordinary data input checked by is-list.
+          (when (case-signature? (judgment-type item))
+            (define test (case-function-test (case-function-at index node)))
+            (define operands (source-node-children test))
+            (define predicate (hash-ref final-nodes (source-node-id (car operands))))
+            (define input (car (type-form-arguments (judgment-type predicate))))
+            (set! final-nodes
+                  (hash-set final-nodes (source-node-id (cadr operands))
+                            (judgment input established-proof #f))))
           (set! final-nodes
                 (hash-set final-nodes key
                           (judgment #f (proof-join (judgment-proof item) (proof '() (list id))) #f))))

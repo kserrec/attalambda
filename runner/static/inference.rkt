@@ -3,7 +3,8 @@
 ;; Syntax-directed inference over the trusted source view. A conditional input
 ;; cursor can check remaining arguments, but is never an established value type.
 (require racket/list "../../lang/static-data.rkt" "types.rkt" "proof.rkt"
-         "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt" "occurrence.rkt")
+         "substitution.rkt" "unification.rkt" "contracts.rkt" "systems.rkt" "occurrence.rkt"
+         "two-inputs.rkt")
 (provide (struct-out judgment) (struct-out call-inputs) (struct-out binding-contract)
          infer-expression bind-judgment input-obligations)
 (struct judgment (type proof inputs) #:transparent)
@@ -25,20 +26,23 @@
              (arrow-type (car (type-form-arguments type))
                          (loop (cadr (type-form-arguments type)) (sub1 remaining)))))))
 
+(define (signatures environment)
+  (append-map
+   (lambda (binding)
+     (define inputs (binding-contract-inputs binding))
+     (environment-schemes (or (binding-contract-signature binding)
+                              (and (input-template? inputs) (input-template-signature inputs)))))
+   (hash-values environment)))
+
 ;; Under a non-generalizing system the binding keeps its solved monotype open:
 ;; every later reference shares the same variables through the shared state.
 (define (bind-judgment item state environment #:proof [proof (judgment-proof item)] #:name [name #f]
                        #:generalize? [generalize? #t])
-  (define signatures
-    (filter values
-            (for/list ([binding (in-hash-values environment)])
-              (define inputs (binding-contract-inputs binding))
-              (or (binding-contract-signature binding)
-                  (and (input-template? inputs) (input-template-signature inputs))))))
   (define (close type)
-    (if generalize? (generalize state signatures type) (scheme '() (apply-type state type) '())))
+    (if generalize? (generalize state (signatures environment) type) (scheme '() (apply-type state type) '())))
   (define inputs (judgment-inputs item))
   (cond
+    [(case-signature? (judgment-type item)) (binding-contract (judgment-type item) proof #f)]
     [(established? (judgment-proof item))
      (define signature (close (judgment-type item)))
      (binding-contract signature proof
@@ -59,13 +63,17 @@
                           #:owner [owner #f] #:system [system hm-system] #:branches [index #f])
   (define state initial)
   (define nodes (hasheqv))
+  (define observe #f)
   (define (finish type proof [inputs #f])
     (when (and (established? proof) (not (monotype? type)))
       (error 'static-inference "established obligation has no monotype"))
     (judgment (and (established? proof) type) proof inputs))
   (define (check-equation expected actual node detail)
     (define result (unify expected actual state))
-    (cond [(solution? result) (set! state result) established-proof]
+    (cond [(solution? result)
+           (when observe (observe state result expected actual node))
+           (set! state result)
+           established-proof]
           [else
            (proof (map (lambda (item)
                          (problem (equation-problem-code item) (source-node-location node) owner detail
@@ -89,6 +97,8 @@
     ;; Only a complete conditional can have indexed branch operands.
     ;; Both arms still contribute equations to the same solution.
     (define operand (walk argument environment (and facts (enter-arm index argument facts))))
+    (combine node function argument operator operand facts))
+  (define (combine node function argument operator operand facts)
     (define function-type (solved (judgment-type operator)))
     (define argument-type
       (solved (or (judgment-type operand) (input-obligations (judgment-inputs operand) fresh))))
@@ -132,6 +142,68 @@
        (finish #f (proof-join inherited
                               (check-equation (arrow-type (fresh) (fresh)) function-type function "callable value")))]
       [else (finish #f inherited)]))
+  (define (record! node result)
+    (define id (source-node-id node))
+    (when id
+      (when (hash-has-key? nodes id) (error 'static-inference "duplicate expression classification"))
+      (set! nodes (hash-set nodes id result)))
+    result)
+  (define (bind environment id variable)
+    (hash-set environment id (binding-contract (scheme '() variable '()) established-proof #f)))
+  (define (plain-lambda parameter body)
+    (define inputs (judgment-inputs body))
+    (define type
+      (arrow-type (solved parameter)
+                  (solved (or (judgment-type body) (input-obligations inputs fresh) (fresh)))))
+    (finish type (judgment-proof body)
+            (call-inputs type (if (judgment-type body) (arrow-count type)
+                                  (add1 (if inputs (call-inputs-remaining inputs) 0)))
+                         #f 1)))
+  (define (guarded-lambda split environment facts id parameter body)
+    (define whole (case-function-conditional split))
+    (define second (car (source-node-children whole)))
+    (define first (car (source-node-children second)))
+    (define yes (case-function-yes split))
+    (define no (case-function-no split))
+    (define start (walk first (bind environment id parameter) facts))
+    (define (infer-arm node)
+      (define variable (fresh))
+      (set! state (restrict-data variable state))
+      (define previous observe)
+      (define (visit observer)
+        (set! observe observer)
+        (define result (walk node (bind environment id variable) (enter-arm index node facts)))
+        (set! observe previous)
+        result)
+      (collect-arm id variable visit previous))
+    ;; Keep the captured environment and solution shared. Defer both if
+    ;; argument equations until the input constraints are known.
+    (define-values (positive left) (infer-arm yes))
+    (define-values (negative right) (infer-arm no))
+    (define order (input-order (solved (arm-variable left)) (solved (arm-variable right))))
+    (define inputs-proof
+      (case order
+        [(ordered) established-proof]
+        [(reversed) (reversed-inputs owner (case-function-test split) left right solved)]
+        [else
+         (proof-join (check-equation parameter (arm-variable left) yes "true arm input")
+                     (check-equation parameter (arm-variable right) no "false arm input"))]))
+    (define middle (record! second (combine second first yes start positive facts)))
+    (define end (combine whole second no middle negative facts))
+    (define result (finish (judgment-type end) (proof-join (judgment-proof end) inputs-proof)
+                           (judgment-inputs end)))
+    (record! whole result)
+    (unless (eq? body whole) (record! body result))
+    (cond
+      [(not order) (plain-lambda parameter result)]
+      [(not (established? (judgment-proof result))) (judgment #f (judgment-proof result) #f)]
+      [else
+       (define signature
+         (close-cases state (signatures environment) index split id left right (judgment-type result)))
+       (define subject (cadr (source-node-children (case-function-test split))))
+       (set! nodes (hash-set nodes (source-node-id subject)
+                             (judgment (case-signature-domain signature) established-proof #f)))
+       (judgment signature established-proof #f)]))
   (define (walk node environment facts)
     (define kind (source-node-kind node))
     (define data (source-node-data node))
@@ -153,7 +225,7 @@
         [(reference)
          (define binding (hash-ref environment data (lambda () (error 'static-inference "unresolved binding token"))))
          (define signature (binding-contract-signature binding))
-         (define type (and signature (instantiate-here signature)))
+         (define type (and (scheme? signature) (instantiate-here signature)))
          (define inputs (binding-contract-inputs binding))
          (define current-inputs
            (cond [(input-template? inputs)
@@ -161,21 +233,16 @@
                                (input-template-remaining inputs) (input-template-name inputs) (input-template-position inputs))]
                  [inputs (struct-copy call-inputs inputs [type type])]
                  [else #f]))
-         (finish type (binding-contract-proof binding) current-inputs)]
+         (if (case-signature? signature)
+             (finish #f (proof (list (problem 'UNSUPPORTED_CONTRACT (source-node-location node) owner
+                                              "two-input function requires a checked direct call" #f #f)) '()))
+             (finish type (binding-contract-proof binding) current-inputs))]
         [(lambda)
          (define parameter (fresh))
-         (define body (walk (car children)
-                            (hash-set environment data (binding-contract (scheme '() parameter '()) established-proof #f))
-                            facts))
-         (define body-inputs (judgment-inputs body))
-         (define type
-           (arrow-type (solved parameter)
-                       (solved (or (judgment-type body) (input-obligations body-inputs fresh) (fresh)))))
-         (finish type (judgment-proof body)
-                 (call-inputs type
-                              (if (judgment-type body) (arrow-count type)
-                                  (add1 (if body-inputs (call-inputs-remaining body-inputs) 0)))
-                              #f 1))]
+         (define split (and facts (branches-refine? index) (case-function-at index node)))
+         (if split
+             (guarded-lambda split environment facts data parameter (car children))
+             (plain-lambda parameter (walk (car children) (bind environment data parameter) facts)))]
         [(application) (application node (car children) (cadr children) environment facts)]
         [(let)
          (define initializer (walk (car children) environment facts))
@@ -211,17 +278,13 @@
          (when subject
            ;; A fresh instance cannot inherit another instance's evidence.
            (define signature (binding-contract-signature (hash-ref environment subject)))
-           (when (and signature (null? (scheme-variables signature)))
+           (when (and (scheme? signature) (null? (scheme-variables signature)))
              (enable-guard! index node)))]))
-    (define id (source-node-id node))
-    (when id
-      (when (hash-has-key? nodes id) (error 'static-inference "duplicate expression classification"))
-      (set! nodes (hash-set nodes id result)))
-    result)
+    (record! node result))
   (define result (walk root environment (and index (hasheqv))))
   (define (freeze item)
     (define inputs (judgment-inputs item))
-    (judgment (solved (judgment-type item)) (judgment-proof item)
+    (judgment (apply-inferred-type state (judgment-type item)) (judgment-proof item)
               (and inputs (struct-copy call-inputs inputs [type (solved (call-inputs-type inputs))]))))
   (values (freeze result)
           (for/hasheqv ([(id item) (in-hash nodes)]) (values id (freeze item))) state))

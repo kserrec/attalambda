@@ -4,6 +4,7 @@
 ;; copies at the same location. Only stable addresses leave the traversal.
 (require "../../lang/static-data.rkt" "proof.rkt")
 (provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
+         (struct-out case-function) case-function-at site
          index-branches tested-binding enable-guard! enter-arm
          record-reference! confirmed-facts branches-refine? assumed-binding access-proof)
 
@@ -13,7 +14,8 @@
 ;; type that could be generalized or applied to a different argument.
 (struct guarded-proof proof (name operator application operand fact) #:transparent)
 (struct guard (conditional test predicate binding yes no assumption) #:transparent)
-(struct branches (sites guards arms uses assumptions refine?))
+(struct case-function (binding conditional test yes no) #:transparent)
+(struct branches (sites guards arms uses assumptions functions refine?))
 
 (define (site index node)
   (or (source-node-id node)
@@ -28,19 +30,38 @@
 
 ;; Match (((if (predicate variable)) yes) no) regardless of where the
 ;; author wrote the parentheses. Partial or aliased operators do not match.
-(define (index-conditional! index node assumptions)
+(define (conditional-test node)
   (define second (and (application? node) (left node)))
   (define first (and second (application? second) (left second)))
-  (when (and first (application? first) (eq? 'if (builtin (left first))))
-    (define test (right first))
-    (when (and (application? test)
-               (memq (builtin (left test)) '(is-nil is-ok is-err is-list))
-               (eq? 'reference (source-node-kind (right test))))
-      (define binding (source-node-data (right test)))
-      (hash-set! (branches-guards index) test
-                 (guard (site index node) (site index test) (builtin (left test))
-                        binding (right second) (right node)
-                        (hash-ref assumptions binding #f))))))
+  (and first (application? first) (eq? 'if (builtin (left first))) (right first)))
+
+(define (index-conditional! index node assumptions)
+  (define test (conditional-test node))
+  (when (and test (application? test)
+             (memq (builtin (left test)) '(is-nil is-ok is-err is-list))
+             (eq? 'reference (source-node-kind (right test))))
+    (define binding (source-node-data (right test)))
+    (hash-set! (branches-guards index) test
+               (guard (site index node) (site index test) (builtin (left test))
+                      binding (right (left node)) (right node)
+                      (hash-ref assumptions binding #f)))))
+
+;; Only the immediate initializer of a nonrecursive binding qualifies.
+;; A cond group owns the written occurrence of its generated conditional.
+(define (index-function! index id node)
+  (when (eq? 'lambda (source-node-kind node))
+    (define body (left node))
+    (define conditional
+      (if (and (eq? 'group (source-node-kind body)) (eq? 'cond (source-node-data body)))
+          (left body) body))
+    (define test (conditional-test conditional))
+    (define g (and test (hash-ref (branches-guards index) test #f)))
+    (when (and g (eq? 'is-list (guard-predicate g)) (= (guard-binding g) (source-node-data node)))
+      (hash-set! (branches-functions index) node
+                 (case-function id conditional test (guard-yes g) (guard-no g))))))
+
+(define (case-function-at index node)
+  (hash-ref (branches-functions index) node #f))
 
 (define (index-branches view [refine? #f])
   ;; The only provisional declaration in scope is the local recursive
@@ -48,7 +69,7 @@
   ;; Binding IDs are unique across this view, including shadowed names.
   (define assumptions (make-hasheqv))
   (define index (branches (make-hasheq) (make-hasheq) (make-hasheq) (make-hash)
-                          assumptions refine?))
+                          assumptions (make-hasheq) refine?))
   (define (visit node root path)
     (define id (source-node-id node))
     (define data (source-node-data node))
@@ -62,6 +83,7 @@
         [(reference) (hash-ref assumptions data #f)]
         [(let)
          (define init (child (left node) 0))
+         (index-function! index data (left node))
          (when init (hash-set! assumptions data init))
          (define body (child (right node) 1))
          (or init body)]
@@ -75,6 +97,8 @@
     (define id (source-binding-id entry))
     (when (source-binding-recursive? entry) (hash-set! assumptions id id))
     (visit (source-binding-value entry) (list 'definition id) '())
+    (unless (source-binding-recursive? entry)
+      (index-function! index id (source-binding-value entry)))
     (hash-remove! assumptions id))
   (for ([node (in-list (source-view-expressions view))])
     (visit node (source-node-id node) '()))

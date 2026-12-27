@@ -161,8 +161,24 @@ a second read safe. A `let` binding lets both operations use one Result.
 
 The operator itself has no reusable type. [Coverage](runner/static/coverage.rkt)
 reconstructs the enclosing branch and verifies the guard, operand and
-result before counting the operator. The four public checkers keep their
-original rules. Their report formatter rejects private results.
+result before counting the operator.
+
+For a nonrecursive unary `def` or `let` function that starts by testing
+its own parameter with `is-list`, inference checks each arm once with a
+fresh type for that parameter. Captures still share one solution.
+[`two-inputs.rkt`](runner/static/two-inputs.rkt) records where each arm
+constrains the input. A List requirement in the true arm and a disjoint
+data requirement in the false arm can prove two inputs. Reversing them
+gives conflicts at the uses. Without such a pair the parameter keeps
+one HM type. Both arms must agree on the result.
+
+Only a complete proof gives the binding a private signature. Inference
+generalizes the two inputs and result together, keeping captured types
+shared. Coverage checks the signature against the binder, test, arm
+uses and result. References to these functions remain partial until
+[OT6](PLAN.md#phase-ot6--check-callers-against-the-inferred-inputs).
+The four public checkers keep their original rules. Their report
+formatter rejects private results.
 
 For [System F](docs/design/system-f.md), the frontend preserves the
 annotations, type binders and applications in the validated source view.

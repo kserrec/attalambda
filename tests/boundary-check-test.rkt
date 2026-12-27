@@ -159,6 +159,7 @@
     (static-systems "runner/static/systems.rkt")
     (static-contracts "runner/static/contracts.rkt")
     (static-occurrence "runner/static/occurrence.rkt")
+    (static-two-inputs "runner/static/two-inputs.rkt")
     (static-inference "runner/static/inference.rkt")
     (static-analysis "runner/static/analysis.rkt")
     (static-coverage "runner/static/coverage.rkt")

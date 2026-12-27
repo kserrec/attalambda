@@ -11,8 +11,9 @@ from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md
 is on `milestone-occurrence-typing`. The private checker now handles
 guarded [List](#phase-ot3--prove-guarded-list-operations) and
 [Result](#phase-ot4--prove-guarded-result-operations) operations.
-[OT5](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded-function)
-will infer the two input cases of functions like `process`.
+It can [infer two inputs](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded-function)
+for a definition like `process`. [OT6](#phase-ot6--check-callers-against-the-inferred-inputs)
+will check calls against those inputs.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -279,37 +280,51 @@ over 41 production files. The boundary check passed. OT5 is next.
 
 ### Phase OT5 — Infer the two possible inputs of a guarded function
 
-- [ ] 1. Limit the rule to a nonrecursive unary function bound by `def`
-  or `let` whose body directly tests its fresh parameter with `is-list`
-  in the outer `if`. Use the expanded binding structure. A generated
-  equivalent must behave identically. Keep ordinary HM rules elsewhere.
-- [ ] 2. Give only the parameter a separate fresh, monomorphic data
-  variable in each arm. Collect the input requirements of both arms
-  before equating results or considering calls. Audited input contracts
-  count even if the output is unproved. In particular, `head` requires
-  a List but still needs a nonempty proof. Never use a success hint to
-  infer an alternative or turn a gap into a type.
-- [ ] 3. When the arms demand a List and a known disjoint data shape,
-  verify the List is required in the true arm and the other shape in
-  the false arm. Reject reversed demands at their uses. Otherwise equate
-  the parameter types as in HM. For `(if (is-list x) 1 0)` retain the
-  full supported data domain. Neither the test nor its negation implies
-  a particular element type or numeric input. Test the fallback against
-  HM with no demands, one demand and two compatible demands.
-- [ ] 4. Solve both arms with one shared environment for captured
-  variables. Reject a captured `y` used as `(len y)` in one arm and as
-  the multiplier in `(mult x y)` in the other. Check the common result
-  independently. Preserve occurs checks and discard all tentative
-  bindings from failed equations. Visit each arm once per inference,
-  including nested eligible definitions. Never search combinations of paths.
-- [ ] 5. Only for a complete proof, store the two inputs and one result
-  together as a private signature. Generalize them together, excluding
-  free variables in the solved environment. Preserve shared variables
-  and data restrictions. Validate the function, the tested parameter
-  and all uses against this signature in occurrence mode alone. Keep
-  [ordinary HM types](runner/static/types.rkt) unchanged. An incomplete
-  definition retains its reasons and dependencies and exports no
-  successful signature.
+- [x] 1. [Branch indexing](runner/static/occurrence.rkt) recognizes a
+  nonrecursive unary `def` or `let` function whose outer `if` directly
+  tests its own parameter with the built-in `is-list`. The
+  [tests](tests/static-occurrence-inputs-test.rkt) cover erasure, shorthand,
+  curried calls, `cond`, macros, shadowing, aliases and captured subjects.
+- [x] 2. [Inference](runner/static/inference.rkt) gives just that parameter
+  a fresh monomorphic data variable per arm. It collects input equations
+  before comparing results, independently of callers. A bare `head`
+  requires a List and leaves the result unproved. Verified that its
+  success hint supplies no element type.
+- [x] 3. [Input evidence](runner/static/two-inputs.rkt) records where
+  each arm requires an outer type and where nested constraints arise.
+  List on the true side and a disjoint data shape on the false side
+  qualify. Tested Rat and Bool alternatives, reversed requirements at
+  each incompatible use and agreement with HM on no demands, one demand
+  and compatible demands. Two literal arms leave the full data domain.
+- [x] 4. Each arm is visited once, including in nested definitions.
+  Both share one solution for captures and must agree on the result.
+  Verified the conflict between `(len y)` and `(mult x y)`, an indirect
+  constraint through a local alias, an infinite type and a failed
+  result equation that must discard a tentative binding.
+- [x] 5. Only a proved pair receives a private signature. Inputs and
+  result [generalize together](runner/static/substitution.rkt), retaining
+  shared variables, data restrictions and solved captures. [Coverage](runner/static/coverage.rkt)
+  checks the binder, guard, argument sites, uses and result. A failed
+  recursive assumption also withdraws dependent local signatures.
+  Incomplete definitions retain their reasons and dependencies.
+  The [ordinary HM types](runner/static/types.rkt) are unchanged.
+
+All 216 focused tests passed. Of the [72 examples](docs/design/occurrence-examples.md),
+24 changed private verdict relative to OT4. The definition of
+`process` alone now passes all 12 expression checks. Its List arm
+requires a List of any data type at line 4, column 11. The other arm
+requires Rat at line 5, column 12. Both return Rat. The other 23 moved
+from failure to partial. Calling or passing a two-input function still
+leaves an unsupported use, and `unguardedDomain` still lacks a nonempty
+proof. Reversed inputs, incompatible captures, incompatible results and
+mixed List elements still fail. The 288 reports from the four public
+checkers matched the saved reports byte for byte. All 72 unchecked
+runs and default checks reproduced the saved output and exit statuses.
+The CLI still rejects `--check=occurrence` with exit 64.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 145 files
+with 27,976 Racket tests and 51 terminal tests in 41m09s. Purity passed
+over 41 production files. The boundary check passed. OT6 is next.
 
 ### Phase OT6 — Check callers against the inferred inputs
 

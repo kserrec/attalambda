@@ -813,7 +813,7 @@
               apply-type
               apply-scheme
               instantiate
-              generalize)
+              generalize generalize-variables)
      (add1
       and
       andmap
@@ -909,7 +909,10 @@
       values
       walk
       who
-      without))
+      without
+      define-values
+      generalize-variables
+      variables))
     (static-unification
      "runner/static/unification.rkt"
      ((require racket/list "types.rkt" "substitution.rkt"))
@@ -1352,9 +1355,18 @@
      "runner/static/occurrence.rkt"
      ((require "../../lang/static-data.rkt" "proof.rkt"))
      (provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
+              (struct-out case-function) case-function-at site
               index-branches tested-binding enable-guard! enter-arm
               record-reference! confirmed-facts branches-refine? assumed-binding access-proof)
-     (a
+     (=
+      branches-functions
+      case-function
+      case-function-at
+      conditional-test
+      functions
+      group
+      index-function!
+      a
       address
       and
       andmap
@@ -1512,6 +1524,160 @@
       visit
       when
       yes))
+    (static-two-inputs
+     "runner/static/two-inputs.rkt"
+     ((require racket/list "../../lang/static-data.rkt" "types.rkt" "substitution.rkt"
+               "unification.rkt" "proof.rkt" "occurrence.rkt"))
+     (provide (struct-out arm) collect-arm input-order reversed-inputs
+              (struct-out input-case) (struct-out case-domain) (struct-out case-signature)
+              close-cases environment-schemes apply-inferred-type valid-signature?)
+     (<
+      =
+      List
+      TYPE_CONFLICT
+      _
+      addresses
+      after
+      all
+      and
+      andmap
+      append
+      append-map
+      apply-inferred-type
+      apply-type
+      arm
+      arm-nested
+      arm-uses
+      arm-variable
+      before
+      binding
+      case-domain
+      case-domain-no
+      case-domain-yes
+      case-domain?
+      case-function-binding
+      case-function-test
+      case-signature
+      case-signature-domain
+      case-signature-restricted
+      case-signature-result
+      case-signature-variables
+      case-signature?
+      case-variables
+      close-cases
+      collect-arm
+      components
+      cond
+      condition
+      conflicts
+      cons
+      current
+      define
+      define-values
+      direct?
+      domain
+      else
+      entry
+      environment
+      environment-schemes
+      eq?
+      equal?
+      expected
+      filter
+      for/list
+      format
+      generalize-variables
+      global?
+      id
+      ids
+      if
+      in-list
+      index
+      input
+      input-case
+      input-case-nested
+      input-case-type
+      input-case-uses
+      input-case?
+      input-order
+      lambda
+      left
+      let
+      links
+      list
+      list?
+      location
+      map
+      memv
+      monotype?
+      nested
+      no
+      node
+      nodes
+      not
+      null?
+      observe
+      or
+      ordered
+      ordered-subset?
+      outer
+      output
+      owner
+      pair?
+      parameter
+      previous
+      problem
+      proof
+      provide
+      quote
+      racket/list
+      reference
+      remove-duplicates
+      require
+      restrict-data
+      restricted
+      result
+      reverse
+      reversed
+      reversed-inputs
+      right
+      scheme
+      set!
+      signature
+      site
+      solution?
+      solve
+      solve-domain
+      solved
+      sort
+      source-location-column
+      source-location-line
+      source-node-data
+      source-node-id
+      source-node-kind
+      source-node-location
+      split
+      state
+      struct
+      struct-copy
+      struct-out
+      test
+      type
+      type-form-name
+      type-form?
+      type-variable?
+      type-variables
+      uses
+      valid-input?
+      valid-signature?
+      values
+      variable
+      variables
+      visit
+      when
+      yes
+      actual
+      type-variable-id))
     (static-inference
      "runner/static/inference.rkt"
      ((require racket/list
@@ -1522,7 +1688,8 @@
                "unification.rkt"
                "contracts.rkt"
                "systems.rkt"
-               "occurrence.rkt"))
+               "occurrence.rkt"
+               "two-inputs.rkt"))
      (provide (struct-out judgment)
               (struct-out call-inputs)
               (struct-out binding-contract)
@@ -1551,7 +1718,6 @@
       binding-contract-proof
       binding-contract-signature
       body
-      body-inputs
       builtin
       cadr
       call-detail
@@ -1590,7 +1756,6 @@
       established-proof
       established?
       expected
-      filter
       finish
       for/hasheqv
       for/list
@@ -1609,7 +1774,6 @@
       id
       if
       in-hash
-      in-hash-values
       in-list
       infer-expression
       inherited
@@ -1729,7 +1893,54 @@
       guarded-proof-operator
       access-proof
       memq
-      tested-binding))
+      tested-binding
+      UNSUPPORTED_CONTRACT
+      append-map
+      apply-inferred-type
+      arm-variable
+      bind
+      case-function-at
+      case-function-conditional
+      case-function-no
+      case-function-test
+      case-function-yes
+      case-signature-domain
+      case-signature?
+      close-cases
+      collect-arm
+      combine
+      end
+      environment-schemes
+      first
+      guarded-lambda
+      infer-arm
+      input-order
+      inputs-proof
+      left
+      middle
+      negative
+      no
+      observe
+      observer
+      order
+      ordered
+      plain-lambda
+      positive
+      previous
+      record!
+      restrict-data
+      reversed
+      reversed-inputs
+      right
+      scheme?
+      second
+      split
+      start
+      unless
+      variable
+      visit
+      whole
+      yes))
     (static-analysis
      "runner/static/analysis.rkt"
      ((require racket/list
@@ -1744,7 +1955,8 @@
                "systems.rkt"
                "system-f.rkt"
                "system-f-omega.rkt"
-               "occurrence.rkt"))
+               "occurrence.rkt"
+               "two-inputs.rkt"))
      (provide (struct-out definition-result) (struct-out analysis)
               analyze-view analysis-proof analyze-f-view system-f-analysis? omega-analysis? analysis-macros
               analyze-occurrence-view (struct-out occurrence-analysis))
@@ -1967,7 +2179,17 @@
       view
       visit
       visiting
-      when))
+      when
+      apply-inferred-type
+      cadr
+      case-function-at
+      case-function-test
+      case-signature?
+      input
+      operands
+      predicate
+      test
+      type-form-arguments))
     (static-coverage
      "runner/static/coverage.rkt"
      ((require racket/list
@@ -1981,7 +2203,8 @@
                "system-f-types.rkt"
                "system-f-omega.rkt"
                "occurrence.rkt"
-               "unification.rkt"))
+               "unification.rkt"
+               "two-inputs.rkt"))
      (provide (struct-out check-summary) summarize-analysis coverage-percentage)
      (*
       +
@@ -2236,7 +2459,51 @@
       when
       written
       written-counts
-      zero?))
+      zero?
+      Arrow
+      active
+      address
+      arms
+      binding
+      branch
+      case-domain-binding
+      case-domain-no
+      case-domain-parameter
+      case-domain-test
+      case-domain-yes
+      case-domain?
+      case-function-at
+      case-function-binding
+      case-function-no
+      case-function-test
+      case-function-yes
+      case-signature-domain
+      case-signature-result
+      case-signature?
+      case-tests
+      cdr
+      check-cases
+      domain
+      entries
+      global
+      hash-update!
+      input-case-nested
+      input-case-type
+      input-case-uses
+      local-functions
+      make-hash
+      make-hasheq
+      operands
+      parameter
+      predicate
+      register-arm
+      register-cases
+      requirements
+      signature
+      split
+      subjects
+      type-variable?
+      valid-signature?))
     (static-report
      "runner/static/report.rkt"
      ((require racket/list

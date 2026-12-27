@@ -4,7 +4,7 @@
 (require racket/list "types.rkt")
 (provide (struct-out solution) empty-solution make-fresh
          type-variables scheme-variables-free substitute-type substitute-scheme
-         compose-substitutions apply-type apply-scheme instantiate generalize)
+         compose-substitutions apply-type apply-scheme instantiate generalize generalize-variables)
 
 (struct solution (bindings restricted) #:transparent
   #:guard
@@ -76,10 +76,15 @@
 
 (define (generalize state environment type)
   (define solved (apply-type state type))
-  (define free (type-variables solved))
+  (define-values (variables restricted)
+    (generalize-variables state environment (type-variables solved)))
+  (scheme variables solved restricted))
+
+;; A two-input signature quantifies one ordered set across three monotypes.
+(define (generalize-variables state environment free)
   (define environment-free
     (remove-duplicates
      (append-map (lambda (entry) (scheme-variables-free (apply-scheme state entry))) environment)))
   (define restricted (substituted-restrictions (solution-bindings state) (solution-restricted state)))
-  (scheme (without free environment-free) solved
+  (values (without free environment-free)
           (filter (lambda (id) (memv id restricted)) free)))
