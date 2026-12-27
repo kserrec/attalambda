@@ -107,11 +107,11 @@
        ;; restriction. A partial argument's input cursor cannot prove it.
        (define access
          (and facts (branches-refine? index) (established? local)
-              (established? (judgment-proof operand)) (list-access-proof node facts)))
+              (established? (judgment-proof operand)) (access-proof node facts)))
        (cond
          [access
           (set! nodes (hash-set nodes (guarded-proof-operator access) (judgment #f access #f)))
-          (finish (if (eq? (branch-fact-kind (guarded-proof-fact access)) 'empty)
+          (finish (if (memq (branch-fact-kind (guarded-proof-fact access)) '(empty err))
                       (base-type 'Error) (solved codomain))
                   established-proof)]
          [else

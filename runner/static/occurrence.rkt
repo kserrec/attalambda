@@ -5,7 +5,7 @@
 (require "../../lang/static-data.rkt" "proof.rkt")
 (provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
          index-branches tested-binding enable-guard! enter-arm
-         record-reference! confirmed-facts branches-refine? assumed-binding list-access-proof)
+         record-reference! confirmed-facts branches-refine? assumed-binding access-proof)
 
 (struct generated-site (root path) #:transparent)
 (struct branch-fact (conditional test predicate binding positive? kind assumption) #:transparent)
@@ -136,14 +136,19 @@
 
 ;; Direct calls, operators and variables survive erasure with their own
 ;; IDs. A generated enclosing conditional can instead have a path.
-(define (list-access-proof node facts)
-  (and facts (application? node)
-       (memq (builtin (left node)) '(head tail))
+(define (access-proof node facts)
+  (define name (and facts (application? node) (builtin (left node))))
+  (define predicates
+    (case name
+      [(head tail) '(is-nil)]
+      [(unwrap-ok) '(is-ok is-err)]
+      [else #f]))
+  (and predicates
        (eq? 'reference (source-node-kind (right node)))
        (source-node-id node) (source-node-id (left node)) (source-node-id (right node))
        (for/first ([fact (in-list (hash-ref facts (source-node-data (right node)) '()))]
-                   #:when (eq? (branch-fact-predicate fact) 'is-nil))
-         (guarded-proof '() '() (builtin (left node)) (source-node-id (left node))
+                   #:when (memq (branch-fact-predicate fact) predicates))
+         (guarded-proof '() '() name (source-node-id (left node))
                         (source-node-id node) (source-node-id (right node)) fact))))
 
 ;; A guard may be in a sibling subtree of its use. Check its assumption

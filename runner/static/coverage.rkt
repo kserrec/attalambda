@@ -115,7 +115,7 @@
   (define (validate-access node parent scope evidence)
     (check (and parent (eq? 'application (source-node-kind parent))
                 (eq? node (car (source-node-children parent)))
-                (equal? evidence (list-access-proof parent scope)))
+                (equal? evidence (access-proof parent scope)))
            "operator proof outside its guarded application")
     (define fact (guarded-proof-fact evidence))
     (define test (hash-ref tests (branch-fact-test fact) #f))
@@ -124,18 +124,26 @@
                 (or (not assumption)
                     (established? (definition-result-proof (hash-ref by-id assumption)))))
            "missing guard or failed assumption")
+    (define name (guarded-proof-name evidence))
     (define input (node-type (cadr (source-node-children parent))))
     (define bool (base-type 'Bool))
-    (check (and (type-form? input) (eq? (type-form-name input) 'List)
+    (check (and (type-form? input)
+                (eq? (type-form-name input) (if (eq? name 'unwrap-ok) 'Result 'List))
                 (not (unsatisfied? (restrict-data input)))
                 (equal? (node-type test) bool)
                 (equal? (node-type (car (source-node-children test))) (arrow-type input bool))
                 (equal? (node-type (cadr (source-node-children test))) input))
            "guard and operand disagree")
+    ;; Reconstruct the outcome from the actual test and arm independently
+    ;; of the variant used by inference.
+    (define success?
+      (case (branch-fact-predicate fact)
+        [(is-ok) (branch-fact-positive? fact)]
+        [(is-err is-nil) (not (branch-fact-positive? fact))]))
     (define expected
-      (cond [(branch-fact-positive? fact) (base-type 'Error)]
-            [(eq? (guarded-proof-name evidence) 'head) (car (type-form-arguments input))]
-            [else input]))
+      (cond [(not success?) (base-type 'Error)]
+            [(eq? name 'tail) input]
+            [else (car (type-form-arguments input))]))
     (check (equal? (node-type parent) expected) "incorrect guarded result"))
 
   (define (walk node [parent #f] [scope (and index (hasheqv))])
@@ -153,7 +161,7 @@
         (enable-guard! index node))
       (cond [(guarded-proof? evidence) (validate-access node parent scope evidence)]
             [(and (not explicit?) (eq? 'builtin (source-node-kind node))
-                  (memq (source-node-data node) '(head tail)))
+                  (memq (source-node-data node) '(head tail unwrap-ok)))
              (check #f "missing guarded operator proof")])
       (when (and (eq? (source-node-kind node) 'reference)
                  (hash-has-key? by-id (source-node-data node)))

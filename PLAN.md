@@ -8,10 +8,11 @@ in its offline guide. The [website](https://attalambda.com/learn#kinds)
 covers the four released checkers. [Learning tools](#learning-tools)
 landed on `main` at `3a92792`. Try the [comparison guide](docs/design/learning-tools.md)
 from a checkout. The [occurrence typing design](docs/design/occurrence-typing.md)
-is on `milestone-occurrence-typing`. [OT3](#phase-ot3--prove-guarded-list-operations)
-checks guarded `head` and `tail` applications privately.
-[OT4](#phase-ot4--prove-guarded-result-operations) will apply the same
-reasoning to `unwrap-ok`.
+is on `milestone-occurrence-typing`. The private checker now handles
+guarded [List](#phase-ot3--prove-guarded-list-operations) and
+[Result](#phase-ot4--prove-guarded-result-operations) operations.
+[OT5](#phase-ot5--infer-the-two-possible-inputs-of-a-guarded-function)
+will infer the two input cases of functions like `process`.
 Follow the [project direction](#direction) and [execution rules](#how-to-execute-the-plan).
 
 ## Occurrence typing
@@ -245,18 +246,36 @@ over 41 production files. The boundary check passed. OT4 is next.
 
 ### Phase OT4 — Prove guarded Result operations
 
-- [ ] 1. For a checked Result, `is-ok` establishes Ok or Err in the
-  corresponding arms. Reverse them for `is-err`. Apply the same proof
-  checks to `unwrap-ok`. Establish the payload on Ok and `Error` on Err.
-  An unknown variant stays partial. Keep the `unwrap-err` contract.
-- [ ] 2. Test both outcomes of division, reversed guards and explicit
-  Error handling. Checking one Result and unwrapping another stays
-  partial. Compare one shared `let` binding with two calls written
-  identically. Only the shared value qualifies. Preserve unrelated gaps
-  and distinguish Result Err from a propagated Error.
-- [ ] 3. Verify that checking consumes no program input and performs
-  no program effects. Compare unchecked runs with a shared read and
-  two separate reads, and a branch that would diverge if forced.
+- [x] 1. [Inference](runner/static/inference.rkt) proves a direct `unwrap-ok`
+  on the tested binding. Ok gives the payload and Err gives `Error`.
+  [Coverage](runner/static/coverage.rkt) verifies the input and reconstructs
+  the outcome from the enclosing arm of `is-ok` or `is-err`. Checked both
+  directions, rejected mismatched proofs and kept unknown variants partial.
+  The existing `unwrap-err` contract still returns `Error` in both cases.
+- [x] 2. The [Result tests](tests/static-occurrence-result-test.rkt) cover
+  division by zero and successful division in both guard directions,
+  explicit Error handling and the distinction between carrying an Error
+  in Err and propagating it. The shared read passes. Separate reads,
+  another binding and aliases remain partial. A proved unwrap leaves
+  unrelated gaps intact.
+- [x] 3. The [effect tests](tests/static-effects-test.rkt) verified that
+  private analysis and coverage consumed no input and attempted no
+  program output, file access, network connection or exit. Unchecked,
+  one shared read yielded the first line and two reads yielded the second.
+  The program with a diverging alternative returned `3` without forcing it.
+
+All 195 focused tests passed. Relative to OT3, only five private
+verdicts changed in the [72 examples](docs/design/occurrence-examples.md).
+`div`, `revguard`, `shared` and `handledResult` now pass. In `failResult`,
+the unwrap on Err gives Error while the other arm gives Rat, so the
+conditional fails. All 288 reports from the four public modes matched
+the saved reports byte for byte. The command line also reproduced
+all 72 unchecked runs and default checks, including output and exit
+statuses. The private checker remains unavailable from the CLI.
+
+On corrected Racket CS 9.3, `./run-all-tests.sh` passed all 144 files
+with 27,957 Racket tests and 51 terminal tests in 40m07s. Purity passed
+over 41 production files. The boundary check passed. OT5 is next.
 
 ### Phase OT5 — Infer the two possible inputs of a guarded function
 

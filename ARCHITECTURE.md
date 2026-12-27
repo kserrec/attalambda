@@ -152,9 +152,13 @@ before adding facts to either arm. Both arms share type constraints.
 Each gets its own facts, including any facts inherited from an enclosing
 branch. A failed recursive assumption invalidates facts that depend on it.
 
-After a checked `is-nil`, a direct `head` or `tail` on that binding can
-receive a proof for one application. On a nonempty List the application
+A direct application to the tested binding can receive a proof for
+that use alone. After `is-nil`, a `head` or `tail` on a nonempty List
 has the element or List type. On an empty List it has type `Error`.
+After `is-ok` or `is-err`, `unwrap-ok` on Ok has the payload type.
+On Err it produces a wrong-variant Error. Testing one read cannot prove
+a second read safe. A `let` binding lets both operations use one Result.
+
 The operator itself has no reusable type. [Coverage](runner/static/coverage.rkt)
 reconstructs the enclosing branch and verifies the guard, operand and
 result before counting the operator. The four public checkers keep their

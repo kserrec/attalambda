@@ -1353,7 +1353,7 @@
      ((require "../../lang/static-data.rkt" "proof.rkt"))
      (provide (struct-out generated-site) (struct-out branch-fact) (struct-out guarded-proof)
               index-branches tested-binding enable-guard! enter-arm
-              record-reference! confirmed-facts branches-refine? assumed-binding list-access-proof)
+              record-reference! confirmed-facts branches-refine? assumed-binding access-proof)
      (a
       address
       and
@@ -1371,7 +1371,9 @@
       for/first
       guarded-proof
       head
-      list-access-proof
+      access-proof
+      predicates
+      unwrap-ok
       name
       operand
       operator
@@ -1722,9 +1724,11 @@
       branch-fact-kind
       branches-refine?
       empty
+      err
       guarded-proof-fact
       guarded-proof-operator
-      list-access-proof
+      access-proof
+      memq
       tested-binding))
     (static-analysis
      "runner/static/analysis.rkt"
@@ -1988,6 +1992,8 @@
       Bool
       Error
       List
+      Result
+      access-proof
       application
       arrow-type
       assumption
@@ -1995,9 +2001,11 @@
       bool
       branch-fact-assumption
       branch-fact-positive?
+      branch-fact-predicate
       branch-fact-test
       builtin
       cadr
+      case
       child
       confirmed
       enable-guard!
@@ -2017,17 +2025,21 @@
       index
       index-branches
       input
+      is-err
+      is-nil
+      is-ok
       judgment-inputs
-      list-access-proof
       live-tests
       member
       memq
+      name
       node-type
       occurrence-analysis-facts
       occurrence-analysis?
       parent
       restrict-data
       scope
+      success?
       tail
       test
       tested-binding
@@ -2035,6 +2047,7 @@
       type-form-arguments
       type-form-name
       type-form?
+      unwrap-ok
       unsatisfied?
       uses
       validate-access

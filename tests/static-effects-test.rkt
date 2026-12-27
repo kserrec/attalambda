@@ -2,7 +2,7 @@
 
 (require rackunit racket/async-channel racket/file racket/tcp
          "../runner/static/frontend.rkt" "../runner/source-file.rkt"
-         "../lang/static-data.rkt" "../runner/static/analysis.rkt")
+         "../lang/static-data.rkt" "../runner/static/analysis.rkt" "../runner/static/coverage.rkt")
 
 (define directory (make-temporary-file "attalambda-static-effects-~a" 'directory))
 (define marker (build-path directory "marker.txt"))
@@ -25,7 +25,11 @@
      (set! network-attempts (add1 network-attempts))
      (error 'test "program network access during analysis"))))
 
-(define (bounded-prepare text)
+(define (occurrence-summary view)
+  (define-values (result facts) (analyze-occurrence-view view))
+  (summarize-analysis result))
+
+(define (bounded-prepare text [analyze analyze-view])
   (define owner (make-custodian))
   (define channel (make-async-channel))
   (dynamic-wind
@@ -37,7 +41,7 @@
                   channel
                   (with-handlers ([exn? values])
                     (define view (prepare-source (validated-source 'effects.attl text 2 0 17) #:analysis? #t))
-                    (if (source-problem? view) view (analyze-view view)))))))
+                    (if (source-problem? view) view (analyze view)))))))
      (define result (sync/timeout 20 channel))
      (unless result (error 'test "source analysis exceeded its deadline"))
      (when (exn? result) (raise result))
@@ -69,7 +73,14 @@
                          (format "(tcp-connect \"127.0.0.1\" ~a)" port)
                          "(rec loop x = (loop x)) (loop 0)"
                          "(rec loop = loop) loop")])
-         (check-true (analysis? (bounded-prepare text)) text))
+         (check-true (analysis? (bounded-prepare text)) text)
+         (check-true (check-summary? (bounded-prepare text occurrence-summary)) text))
+       (for ([text (list
+                    "(let ((r (read-line UNIT))) (print (if (is-ok r) (unwrap-ok r) NONE)))"
+                    "(print (if (is-ok (read-line UNIT)) (unwrap-ok (read-line UNIT)) NONE))"
+                    (format "(let ((r (write-file ~s (string-to-bytes \"marker\"))))
+                               (if (is-err r) UNIT (unwrap-ok r)))" (path->string marker)))])
+         (check-true (check-summary? (bounded-prepare text occurrence-summary)) text))
        (for ([text '("(stdout \"prefix\") missing" "(stdout \"prefix\") (")])
          (check-true (source-problem? (bounded-prepare text)) text)))
      (check-equal? (file-position input) 0)
